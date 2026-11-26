@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 
 import httpx
@@ -9,18 +10,35 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.adapters.system_registry import SystemRegistry
+from app.agents.monitoring_agent import MonitoringAgent
 from app.api.routes import router
 from app.config.settings import get_settings
+from app.database.incidents import IncidentRepository
 
 
-def create_app(registry: SystemRegistry | None = None, http: httpx.AsyncClient | None = None) -> FastAPI:
+def create_app(
+    registry: SystemRegistry | None = None,
+    http: httpx.AsyncClient | None = None,
+    incidents: IncidentRepository | None = None,
+    start_monitoring: bool = False,
+) -> FastAPI:
     settings = get_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
         app.state.registry = registry or SystemRegistry.from_directory(settings.systems_dir)
         app.state.http = http or httpx.AsyncClient(timeout=settings.http_timeout_s)
+        app.state.incidents = incidents or IncidentRepository(settings.db_path)
+        tasks: list[asyncio.Task[None]] = []
+        if start_monitoring:
+            for system in app.state.registry.all():
+                if system.monitoring is not None:
+                    agent = MonitoringAgent(system, app.state.http, app.state.incidents)
+                    tasks.append(asyncio.create_task(agent.run_forever(), name=f"monitoring-{system.system_id}"))
         yield
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         if http is None:
             await app.state.http.aclose()
 
@@ -40,4 +58,4 @@ def create_app(registry: SystemRegistry | None = None, http: httpx.AsyncClient |
     return app
 
 
-app = create_app()
+app = create_app(start_monitoring=True)

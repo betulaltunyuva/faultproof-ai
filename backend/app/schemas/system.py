@@ -27,11 +27,24 @@ class VerificationConfig(BaseModel):
     expected_status: int = 200
 
 
+class MonitoringConfig(BaseModel):
+    """Thresholds and cadence for the Monitoring Agent (per system, from YAML)."""
+
+    interval_s: float = Field(10.0, gt=0, description="Seconds between checks.")
+    window: str = Field("30s", pattern=r"^\d+[smh]$", description="Prometheus range window for rates.")
+    error_rate_threshold: float = Field(0.2, ge=0, le=1, description="5xx fraction above which a service is faulty.")
+    p95_latency_s: float | None = Field(1.0, gt=0, description="p95 latency (seconds) above which a service is faulty.")
+    min_requests: int = Field(5, ge=1, description="Minimum requests in the window before rates are trusted.")
+    confirm_checks: int = Field(2, ge=1, description="Consecutive bad checks required to open an incident.")
+    resolve_checks: int = Field(3, ge=1, description="Consecutive clean checks required to resolve an incident.")
+
+
 class SystemConfig(BaseModel):
     system_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")
     name: str
     description: str = ""
     prometheus_url: HttpUrl | None = None
+    monitoring: MonitoringConfig | None = None
     services: list[ServiceConfig] = Field(min_length=1)
     verification: VerificationConfig
 

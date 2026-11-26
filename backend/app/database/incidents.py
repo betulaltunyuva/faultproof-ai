@@ -1,0 +1,102 @@
+"""Incident history repository: plain SQL over the stdlib ``sqlite3`` module."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+from contextlib import closing
+from pathlib import Path
+
+from app.schemas.incident import IncidentRecord
+
+SCHEMA_PATH = Path(__file__).with_name("schema.sql")
+
+_JSON_COLUMNS = ("affected_services", "symptoms", "root_cause_candidates")
+
+
+def _to_record(row: sqlite3.Row) -> IncidentRecord:
+    data = {k: row[k] for k in row.keys() if k != "seq"}
+    for column in _JSON_COLUMNS:
+        data[column] = json.loads(data[column])
+    return IncidentRecord.model_validate(data)
+
+
+class IncidentRepository:
+    """Opens a short-lived connection per call, so it is safe to use from any thread.
+
+    The database file and schema are created lazily on first use.
+    """
+
+    def __init__(self, db_path: Path | str) -> None:
+        self.db_path = Path(db_path)
+        self._ready = False
+        self._lock = threading.Lock()
+
+    def _connect(self) -> sqlite3.Connection:
+        with self._lock:
+            if not self._ready:
+                self.db_path.parent.mkdir(parents=True, exist_ok=True)
+                with closing(sqlite3.connect(self.db_path)) as conn:
+                    conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+                self._ready = True
+        conn = sqlite3.connect(self.db_path, timeout=5.0)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def create(self, system_id: str, affected_services: list[str], symptoms: list[str], now: str) -> IncidentRecord:
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
+                """
+                INSERT INTO incidents (incident_id, system_id, affected_services, symptoms, detected_at, updated_at)
+                VALUES (
+                    (SELECT printf('INC-%03d', COALESCE(MAX(seq), 0) + 1) FROM incidents),
+                    ?, ?, ?, ?, ?
+                )
+                """,
+                (system_id, json.dumps(affected_services), json.dumps(symptoms), now, now),
+            )
+            row = conn.execute("SELECT * FROM incidents WHERE seq = ?", (cur.lastrowid,)).fetchone()
+        return _to_record(row)
+
+    def update_findings(self, incident_id: str, affected_services: list[str], symptoms: list[str], now: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE incidents SET affected_services = ?, symptoms = ?, updated_at = ? WHERE incident_id = ?",
+                (json.dumps(affected_services), json.dumps(symptoms), now, incident_id),
+            )
+
+    def resolve(self, incident_id: str, now: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE incidents SET status = 'resolved', resolved_at = ?, updated_at = ? WHERE incident_id = ?",
+                (now, now, incident_id),
+            )
+
+    def get(self, incident_id: str) -> IncidentRecord | None:
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT * FROM incidents WHERE incident_id = ?", (incident_id,)).fetchone()
+        return _to_record(row) if row else None
+
+    def get_open(self, system_id: str) -> IncidentRecord | None:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM incidents WHERE system_id = ? AND status = 'open' ORDER BY seq DESC LIMIT 1",
+                (system_id,),
+            ).fetchone()
+        return _to_record(row) if row else None
+
+    def list(self, system_id: str | None = None, status: str | None = None, limit: int = 100) -> list[IncidentRecord]:
+        clauses, params = [], []
+        if system_id:
+            clauses.append("system_id = ?")
+            params.append(system_id)
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                f"SELECT * FROM incidents {where} ORDER BY seq DESC LIMIT ?", (*params, limit)
+            ).fetchall()
+        return [_to_record(r) for r in rows]

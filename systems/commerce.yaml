@@ -6,6 +6,16 @@ description: Gateway → Order → Inventory → Redis checkout flow.
 
 prometheus_url: http://127.0.0.1:9090
 
+# Thresholds used by the Monitoring Agent.
+monitoring:
+  interval_s: 10          # seconds between checks
+  window: 30s             # Prometheus range window (Prometheus scrapes every 5s)
+  error_rate_threshold: 0.2   # >20% 5xx responses => faulty
+  p95_latency_s: 1.0      # p95 above 1s => faulty
+  min_requests: 5         # ignore rates computed from fewer requests in the window
+  confirm_checks: 2       # consecutive bad checks before an incident is opened
+  resolve_checks: 3       # consecutive clean checks before it is marked resolved
+
 services:
   - id: gateway
     kind: http
