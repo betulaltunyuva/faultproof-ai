@@ -16,31 +16,46 @@ export default function App() {
   const [error, setError] = useState<string | null>(null)
   const system = systems[0]
 
+  // One polling loop: keeps retrying until the backend answers, so the page recovers
+  // on its own when the backend is started (or restarted) after the dashboard.
   useEffect(() => {
-    api.systems().then(setSystems).catch((e: Error) => setError(e.message))
-  }, [])
-
-  useEffect(() => {
-    if (!system) return
     let cancelled = false
+    let inFlight = false
+    let current: SystemConfig | undefined
+
     const tick = async () => {
+      if (inFlight) return
+      inFlight = true
       try {
-        const s = await api.status(system.system_id)
+        if (!current) {
+          const list = await api.systems()
+          if (cancelled) return
+          setSystems(list)
+          current = list[0]
+          if (!current) return
+        }
+        const s = await api.status(current.system_id)
         if (!cancelled) {
           setStatus(s)
           setError(null)
         }
       } catch (e) {
-        if (!cancelled) setError((e as Error).message)
+        if (!cancelled) {
+          setError((e as Error).message)
+          setStatus(null) // never show a stale "working" state while the API is unreachable
+        }
+      } finally {
+        inFlight = false
       }
     }
+
     tick()
     const id = setInterval(tick, POLL_MS)
     return () => {
       cancelled = true
       clearInterval(id)
     }
-  }, [system])
+  }, [])
 
   const healthById = new Map(status?.services.map((s) => [s.service_id, s]))
 
@@ -60,7 +75,11 @@ export default function App() {
         )}
       </header>
 
-      {error && <div className="error">API error: {error}. Is the backend running on port 8000?</div>}
+      {error && (
+        <div className="error">
+          API error: {error}. Is the backend running on port 8000? Retrying every {POLL_MS / 1000}s…
+        </div>
+      )}
 
       {system && (
         <section>
