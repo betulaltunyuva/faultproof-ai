@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: commerce-demo
+    static_configs:
+      - targets: ["gateway:8000"]
+        labels: { system: commerce-demo, service: gateway }
+      - targets: ["order:8000"]
+        labels: { system: commerce-demo, service: order }
+      - targets: ["inventory:8000"]
+        labels: { system: commerce-demo, service: inventory }

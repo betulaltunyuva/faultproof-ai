@@ -1,0 +1,71 @@
+# Demo system that FaultProof AI monitors and repairs, plus Prometheus.
+# Containers intentionally have no restart policy: failures must persist until an agent fixes them.
+name: faultproof
+
+x-commerce-service: &commerce-service
+  restart: "no"
+  labels:
+    faultproof.system: commerce-demo
+    faultproof.managed: "true"
+
+services:
+  redis:
+    image: redis:7.2-alpine
+    container_name: demo-redis
+    restart: "no"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    labels:
+      faultproof.system: commerce-demo
+      faultproof.managed: "true"
+      faultproof.service: redis
+
+  inventory:
+    <<: *commerce-service
+    build:
+      context: ./demo-apps/commerce
+      args: { SERVICE: inventory-service }
+    image: faultproof/inventory-service:dev
+    container_name: demo-inventory
+    environment:
+      SERVICE_NAME: inventory
+      REDIS_URL: redis://redis:6379/0
+    ports: ["127.0.0.1:8102:8000"]
+    depends_on: [redis]
+
+  order:
+    <<: *commerce-service
+    build:
+      context: ./demo-apps/commerce
+      args: { SERVICE: order-service }
+    image: faultproof/order-service:dev
+    container_name: demo-order
+    environment:
+      SERVICE_NAME: order
+      INVENTORY_URL: http://inventory:8000
+    ports: ["127.0.0.1:8101:8000"]
+    depends_on: [inventory]
+
+  gateway:
+    <<: *commerce-service
+    build:
+      context: ./demo-apps/commerce
+      args: { SERVICE: gateway }
+    image: faultproof/gateway:dev
+    container_name: demo-gateway
+    environment:
+      SERVICE_NAME: gateway
+      ORDER_URL: http://order:8000
+    ports: ["127.0.0.1:8100:8000"]
+    depends_on: [order]
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    container_name: fp-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=2d
+      - --web.enable-lifecycle
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:9090:9090"]

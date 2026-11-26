@@ -1,0 +1,45 @@
+# System definition read by the agents. Nothing in the agent code is specific to this system:
+# to monitor a different application, write another file like this one.
+system_id: commerce-demo
+name: Commerce Microservices
+description: Gateway → Order → Inventory → Redis checkout flow.
+
+prometheus_url: http://127.0.0.1:9090
+
+services:
+  - id: gateway
+    kind: http
+    container: demo-gateway
+    base_url: http://127.0.0.1:8100
+    health_url: http://127.0.0.1:8100/health
+    logs_url: http://127.0.0.1:8100/logs
+    dependencies: [order]
+    allowed_actions: [restart]
+
+  - id: order
+    kind: http
+    container: demo-order
+    base_url: http://127.0.0.1:8101
+    health_url: http://127.0.0.1:8101/health
+    logs_url: http://127.0.0.1:8101/logs
+    dependencies: [inventory]
+    allowed_actions: [restart]
+
+  - id: inventory
+    kind: http
+    container: demo-inventory
+    base_url: http://127.0.0.1:8102
+    health_url: http://127.0.0.1:8102/health
+    logs_url: http://127.0.0.1:8102/logs
+    dependencies: [redis]
+    allowed_actions: [restart]
+
+  - id: redis
+    kind: datastore
+    container: demo-redis
+    dependencies: []
+    allowed_actions: [restart]
+
+verification:
+  endpoint: http://127.0.0.1:8100/checkout-test
+  expected_status: 200
