@@ -18,3 +18,17 @@ CREATE TABLE IF NOT EXISTS incidents (
 );
 
 CREATE INDEX IF NOT EXISTS idx_incidents_system_status ON incidents (system_id, status);
+
+-- One row per agent run (an attempt that failed validation is recorded too).
+CREATE TABLE IF NOT EXISTS agent_decisions (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    incident_id   TEXT NOT NULL REFERENCES incidents (incident_id),
+    agent         TEXT NOT NULL,
+    attempt       INTEGER NOT NULL,
+    status        TEXT NOT NULL CHECK (status IN ('ok', 'invalid_output', 'error')),
+    input_summary TEXT NOT NULL,
+    output        TEXT NOT NULL,
+    created_at    TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_decisions_incident ON agent_decisions (incident_id, id);

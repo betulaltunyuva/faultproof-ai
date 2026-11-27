@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 
 from app.adapters.system_registry import SystemRegistry
+from app.schemas.decision import AgentDecision
 from app.schemas.incident import IncidentRecord
 from app.schemas.system import SystemConfig, SystemStatus
 from app.tools.health import probe_system
@@ -51,6 +52,14 @@ async def get_incident(incident_id: str, request: Request) -> IncidentRecord:
     if incident is None:
         raise HTTPException(status_code=404, detail=f"unknown incident '{incident_id}'")
     return incident
+
+
+@router.get("/incidents/{incident_id}/decisions")
+async def get_incident_decisions(incident_id: str, request: Request) -> list[AgentDecision]:
+    """Every agent run on this incident (input summary, output, status, time), oldest first."""
+    if request.app.state.incidents.get(incident_id) is None:
+        raise HTTPException(status_code=404, detail=f"unknown incident '{incident_id}'")
+    return request.app.state.incidents.list_decisions(incident_id)
 
 
 @router.get("/systems/{system_id}/status")

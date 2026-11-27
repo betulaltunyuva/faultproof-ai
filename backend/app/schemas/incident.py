@@ -7,6 +7,24 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 
+ProposedActionType = Literal["restart", "rollback_config", "no_action"]
+
+
+class RootCauseCandidate(BaseModel):
+    """A possible root cause and the evidence it rests on (log record ids, metric ids)."""
+
+    service: str
+    reason: str
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class ProposedAction(BaseModel):
+    """A recovery proposal. ``target`` is a container name (None for ``no_action``)."""
+
+    type: ProposedActionType
+    target: str | None = None
+
+
 class IncidentState(BaseModel):
     """Shared agent state. Monitoring fills the first four fields; later phases fill the rest."""
 
@@ -14,8 +32,8 @@ class IncidentState(BaseModel):
     system_id: str
     affected_services: list[str] = Field(default_factory=list)
     symptoms: list[str] = Field(default_factory=list)
-    root_cause_candidates: list[str] = Field(default_factory=list)
-    proposed_action: str | None = None
+    root_cause_candidates: list[RootCauseCandidate] = Field(default_factory=list)
+    proposed_action: ProposedAction | None = None
     safety_decision: str = "pending"
     recovery_status: str = "not_started"
     verification_status: str = "not_started"

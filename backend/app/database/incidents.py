@@ -8,7 +8,8 @@ import threading
 from contextlib import closing
 from pathlib import Path
 
-from app.schemas.incident import IncidentRecord
+from app.schemas.decision import AgentDecision
+from app.schemas.incident import IncidentRecord, ProposedAction, RootCauseCandidate
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
@@ -19,7 +20,16 @@ def _to_record(row: sqlite3.Row) -> IncidentRecord:
     data = {k: row[k] for k in row.keys() if k != "seq"}
     for column in _JSON_COLUMNS:
         data[column] = json.loads(data[column])
+    if data["proposed_action"] is not None:
+        data["proposed_action"] = json.loads(data["proposed_action"])
     return IncidentRecord.model_validate(data)
+
+
+def _to_decision(row: sqlite3.Row) -> AgentDecision:
+    data = {k: row[k] for k in row.keys()}
+    data["input_summary"] = json.loads(data["input_summary"])
+    data["output"] = json.loads(data["output"])
+    return AgentDecision.model_validate(data)
 
 
 class IncidentRepository:
@@ -65,6 +75,60 @@ class IncidentRepository:
                 "UPDATE incidents SET affected_services = ?, symptoms = ?, updated_at = ? WHERE incident_id = ?",
                 (json.dumps(affected_services), json.dumps(symptoms), now, incident_id),
             )
+
+    def set_root_causes(self, incident_id: str, candidates: list[RootCauseCandidate], now: str) -> None:
+        payload = json.dumps([c.model_dump() for c in candidates])
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE incidents SET root_cause_candidates = ?, updated_at = ? WHERE incident_id = ?",
+                (payload, now, incident_id),
+            )
+
+    def set_proposed_action(self, incident_id: str, action: ProposedAction, now: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE incidents SET proposed_action = ?, updated_at = ? WHERE incident_id = ?",
+                (json.dumps(action.model_dump()), now, incident_id),
+            )
+
+    def add_decision(
+        self,
+        incident_id: str,
+        agent: str,
+        attempt: int,
+        status: str,
+        input_summary: dict,
+        output: dict,
+        now: str,
+    ) -> int:
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
+                """
+                INSERT INTO agent_decisions (incident_id, agent, attempt, status, input_summary, output, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (incident_id, agent, attempt, status, json.dumps(input_summary), json.dumps(output), now),
+            )
+        return int(cur.lastrowid)
+
+    def list_decisions(self, incident_id: str) -> list[AgentDecision]:
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT * FROM agent_decisions WHERE incident_id = ? ORDER BY id", (incident_id,)
+            ).fetchall()
+        return [_to_decision(r) for r in rows]
+
+    def open_incidents_without_decisions(self) -> list[IncidentRecord]:
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM incidents i
+                WHERE i.status = 'open'
+                  AND NOT EXISTS (SELECT 1 FROM agent_decisions d WHERE d.incident_id = i.incident_id)
+                ORDER BY i.seq
+                """
+            ).fetchall()
+        return [_to_record(r) for r in rows]
 
     def resolve(self, incident_id: str, now: str) -> None:
         with closing(self._connect()) as conn, conn:

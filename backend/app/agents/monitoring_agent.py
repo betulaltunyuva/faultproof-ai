@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -16,17 +17,10 @@ import httpx
 from app.database.incidents import IncidentRepository
 from app.schemas.system import MonitoringConfig, SystemConfig, SystemStatus
 from app.tools.health import probe_system
+from app.tools.metrics import MetricsSnapshot, collect_metrics
 from app.tools.prometheus import PrometheusClient, PrometheusError
 
 log = logging.getLogger("faultproof.monitoring")
-
-
-@dataclass
-class MetricsSnapshot:
-    requests: dict[str, float] = field(default_factory=dict)      # service -> requests in window
-    errors_5xx: dict[str, float] = field(default_factory=dict)    # service -> 5xx responses in window
-    p95_latency_s: dict[str, float] = field(default_factory=dict)
-    dependencies_down: list[tuple[str, str]] = field(default_factory=list)  # (service, dependency)
 
 
 @dataclass
@@ -81,6 +75,7 @@ class MonitoringAgent:
         system: SystemConfig,
         http: httpx.AsyncClient,
         repo: IncidentRepository,
+        on_incident_opened: Callable[[str], None] | None = None,
     ) -> None:
         if system.monitoring is None:
             raise ValueError(f"system '{system.system_id}' has no 'monitoring' section")
@@ -88,6 +83,7 @@ class MonitoringAgent:
         self.config: MonitoringConfig = system.monitoring
         self._http = http
         self._repo = repo
+        self._on_incident_opened = on_incident_opened
         self._prometheus = (
             PrometheusClient(http, str(system.prometheus_url)) if system.prometheus_url else None
         )
@@ -98,29 +94,11 @@ class MonitoringAgent:
         """Returns None when Prometheus is not configured or not reachable."""
         if self._prometheus is None:
             return None
-        w = self.config.window
-        queries = {
-            "requests": f"sum by (service) (increase(http_requests_total[{w}]))",
-            "errors": f'sum by (service) (increase(http_requests_total{{status=~"5.."}}[{w}]))',
-            "p95": (
-                "histogram_quantile(0.95, sum by (service, le) "
-                f"(rate(http_request_duration_seconds_bucket[{w}])))"
-            ),
-            "deps": "dependency_up == 0",
-        }
         try:
-            results = {name: await self._prometheus.query(q) for name, q in queries.items()}
+            return await collect_metrics(self._prometheus, self.config.window)
         except PrometheusError as exc:
             log.warning("%s: %s", self.system.system_id, exc)
             return None
-        return MetricsSnapshot(
-            requests={m["service"]: v for m, v in results["requests"] if "service" in m},
-            errors_5xx={m["service"]: v for m, v in results["errors"] if "service" in m},
-            p95_latency_s={m["service"]: v for m, v in results["p95"] if "service" in m},
-            dependencies_down=[
-                (m["service"], m["dependency"]) for m, _ in results["deps"] if "service" in m and "dependency" in m
-            ],
-        )
 
     async def check_once(self) -> CheckResult:
         health = await probe_system(self._http, self.system)
@@ -170,6 +148,8 @@ class MonitoringAgent:
                 result = await self.check_once()
                 if result.action in {"opened", "resolved"}:
                     log.info("%s: incident %s %s", self.system.system_id, result.incident_id, result.action)
+                if result.action == "opened" and self._on_incident_opened and result.incident_id:
+                    self._on_incident_opened(result.incident_id)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - a failed cycle must never kill the loop

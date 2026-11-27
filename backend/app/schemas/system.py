@@ -39,12 +39,21 @@ class MonitoringConfig(BaseModel):
     resolve_checks: int = Field(3, ge=1, description="Consecutive clean checks required to resolve an incident.")
 
 
+class AnalysisConfig(BaseModel):
+    """Limits for the Orchestrator and the Diagnosis Agent (per system, from YAML)."""
+
+    max_analysis_attempts: int = Field(2, ge=1, description="Attempts per agent before the analysis is marked failed.")
+    log_limit_per_service: int = Field(20, ge=1, le=500, description="Newest log records collected per service.")
+    log_min_level: Literal["WARNING", "ERROR"] = "WARNING"
+
+
 class SystemConfig(BaseModel):
     system_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")
     name: str
     description: str = ""
     prometheus_url: HttpUrl | None = None
     monitoring: MonitoringConfig | None = None
+    analysis: AnalysisConfig = Field(default_factory=AnalysisConfig)
     services: list[ServiceConfig] = Field(min_length=1)
     verification: VerificationConfig
 

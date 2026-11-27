@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -18,6 +18,7 @@ class Settings:
     db_path: Path
     llm_provider: str
     llm_model: str
+    llm_api_key: str = field(repr=False)  # never printed or logged
     http_timeout_s: float
     cors_origins: tuple[str, ...]
 
@@ -32,6 +33,7 @@ def get_settings() -> Settings:
         db_path=Path(db_path),
         llm_provider=os.getenv("LLM_PROVIDER", "mock"),
         llm_model=os.getenv("LLM_MODEL", ""),
+        llm_api_key=os.getenv("LLM_API_KEY", ""),
         http_timeout_s=float(os.getenv("FAULTPROOF_HTTP_TIMEOUT_S", "2.0")),
         cors_origins=("http://localhost:5173", "http://127.0.0.1:5173"),
     )

@@ -16,6 +16,12 @@ monitoring:
   confirm_checks: 2       # consecutive bad checks before an incident is opened
   resolve_checks: 3       # consecutive clean checks before it is marked resolved
 
+# Limits for the Orchestrator / Diagnosis Agent.
+analysis:
+  max_analysis_attempts: 2    # attempts per agent before the analysis is marked failed
+  log_limit_per_service: 20   # newest WARNING+ log records collected per service
+  log_min_level: WARNING
+
 services:
   - id: gateway
     kind: http
