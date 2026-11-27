@@ -49,6 +49,11 @@ class IncidentRepository:
                 self.db_path.parent.mkdir(parents=True, exist_ok=True)
                 with closing(sqlite3.connect(self.db_path)) as conn:
                     conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+                    # Databases created before phase 4 lack the "round" column.
+                    columns = {row[1] for row in conn.execute("PRAGMA table_info(agent_decisions)")}
+                    if "round" not in columns:
+                        conn.execute("ALTER TABLE agent_decisions ADD COLUMN round INTEGER NOT NULL DEFAULT 1")
+                        conn.commit()
                 self._ready = True
         conn = sqlite3.connect(self.db_path, timeout=5.0)
         conn.row_factory = sqlite3.Row
@@ -100,16 +105,49 @@ class IncidentRepository:
         input_summary: dict,
         output: dict,
         now: str,
+        round: int = 1,
     ) -> int:
         with closing(self._connect()) as conn, conn:
             cur = conn.execute(
                 """
-                INSERT INTO agent_decisions (incident_id, agent, attempt, status, input_summary, output, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO agent_decisions (incident_id, agent, attempt, round, status, input_summary, output, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (incident_id, agent, attempt, status, json.dumps(input_summary), json.dumps(output), now),
+                (incident_id, agent, attempt, round, status, json.dumps(input_summary), json.dumps(output), now),
             )
         return int(cur.lastrowid)
+
+    def count_decisions(self, incident_id: str, agent: str) -> int:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM agent_decisions WHERE incident_id = ? AND agent = ?", (incident_id, agent)
+            ).fetchone()
+        return int(row[0])
+
+    def set_stage_status(
+        self,
+        incident_id: str,
+        now: str,
+        *,
+        safety_decision: str | None = None,
+        recovery_status: str | None = None,
+        verification_status: str | None = None,
+    ) -> None:
+        """Update the phase-4 status fields of an incident (only the ones given)."""
+        updates = {
+            "safety_decision": safety_decision,
+            "recovery_status": recovery_status,
+            "verification_status": verification_status,
+        }
+        given = {column: value for column, value in updates.items() if value is not None}
+        if not given:
+            return
+        assignments = ", ".join(f"{column} = ?" for column in given)  # column names come from the dict above
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                f"UPDATE incidents SET {assignments}, updated_at = ? WHERE incident_id = ?",
+                (*given.values(), now, incident_id),
+            )
 
     def list_decisions(self, incident_id: str) -> list[AgentDecision]:
         with closing(self._connect()) as conn:

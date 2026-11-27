@@ -21,6 +21,7 @@ class Settings:
     llm_api_key: str = field(repr=False)  # never printed or logged
     http_timeout_s: float
     cors_origins: tuple[str, ...]
+    executor_url: str | None = None  # recovery-executor; unset = analysis only, no recovery
 
 
 @lru_cache
@@ -34,6 +35,7 @@ def get_settings() -> Settings:
         llm_provider=os.getenv("LLM_PROVIDER", "mock"),
         llm_model=os.getenv("LLM_MODEL", ""),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
+        executor_url=(os.getenv("FAULTPROOF_EXECUTOR_URL") or "").rstrip("/") or None,
         http_timeout_s=float(os.getenv("FAULTPROOF_HTTP_TIMEOUT_S", "2.0")),
         cors_origins=("http://localhost:5173", "http://127.0.0.1:5173"),
     )

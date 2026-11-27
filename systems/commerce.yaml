@@ -22,6 +22,15 @@ analysis:
   log_limit_per_service: 20   # newest WARNING+ log records collected per service
   log_min_level: WARNING
 
+# Policies enforced by the Safety Agent (rule-based, not decided by the LLM).
+safety:
+  allowed_action_types: [restart, rollback_config]
+  protected_services: []          # services that are never touched automatically
+  require_managed_container: true # target must carry the faultproof.managed label
+  require_evidence: true          # a root-cause candidate with evidence is required
+  require_target_in_candidates: true  # the action must target a diagnosed candidate
+  max_recovery_attempts: 2        # recovery actions per incident (retries included)
+
 services:
   - id: gateway
     kind: http
@@ -30,7 +39,7 @@ services:
     health_url: http://127.0.0.1:8100/health
     logs_url: http://127.0.0.1:8100/logs
     dependencies: [order]
-    allowed_actions: [restart]
+    allowed_actions: [restart, rollback_config]
 
   - id: order
     kind: http
@@ -39,7 +48,7 @@ services:
     health_url: http://127.0.0.1:8101/health
     logs_url: http://127.0.0.1:8101/logs
     dependencies: [inventory]
-    allowed_actions: [restart]
+    allowed_actions: [restart, rollback_config]
 
   - id: inventory
     kind: http
@@ -48,7 +57,7 @@ services:
     health_url: http://127.0.0.1:8102/health
     logs_url: http://127.0.0.1:8102/logs
     dependencies: [redis]
-    allowed_actions: [restart]
+    allowed_actions: [restart, rollback_config]
 
   - id: redis
     kind: datastore
@@ -59,3 +68,7 @@ services:
 verification:
   endpoint: http://127.0.0.1:8100/checkout-test
   expected_status: 200
+  settle_s: 3          # pause after a recovery action
+  timeout_s: 30        # keep checking this long before declaring failure
+  interval_s: 2
+  required_passes: 2   # consecutive healthy checks needed

@@ -16,6 +16,7 @@ from app.api.routes import router
 from app.config.settings import get_settings
 from app.database.incidents import IncidentRepository
 from app.llm import LLMProvider, create_provider
+from app.tools.executor_client import ExecutorClient
 
 
 def create_app(
@@ -37,7 +38,8 @@ def create_app(
         provider: LLMProvider | None = None
         if start_monitoring:
             provider = llm or create_provider(settings.llm_provider, settings.llm_model, settings.llm_api_key)
-            orchestrator = Orchestrator(app.state.registry, app.state.http, app.state.incidents, provider)
+            executor = ExecutorClient(app.state.http, settings.executor_url) if settings.executor_url else None
+            orchestrator = Orchestrator(app.state.registry, app.state.http, app.state.incidents, provider, executor)
             orchestrator.resume_pending()
             for system in app.state.registry.all():
                 if system.monitoring is not None:

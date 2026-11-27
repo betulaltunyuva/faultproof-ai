@@ -5,6 +5,7 @@ description = "FaultProof AI - multi-agent failure diagnosis and verified recove
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+# "../recovery-executor" lets the tests import the executor package (it is a separate component).
+pythonpath = [".", "../recovery-executor"]
 testpaths = ["tests"]
 addopts = "-q"

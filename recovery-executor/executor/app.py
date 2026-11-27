@@ -1,0 +1,162 @@
+"""Recovery executor: typed requests in, a few allow-listed Docker/HTTP actions out.
+
+Rules (checked here again even when the Safety Agent already approved):
+* only ``restart``, ``rollback_config`` and ``no_action``; the request model forbids extra fields;
+* the target must be a service container in ``systems/*.yaml`` whose ``allowed_actions`` lists the action;
+* the container must exist and carry the label ``faultproof.managed=true``;
+* ``no_action`` does nothing; ``rollback_config`` only resets the service's own ``/chaos`` settings.
+There is no endpoint that runs commands. Every request is written to the audit log with its outcome.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+
+from executor.audit import AuditLog
+from executor.docker_ops import DockerError, DockerOps, DockerSdkOps
+from executor.models import CONTAINER_NAME, ActionRequest, ActionResult, AuditRecord, ContainerInfo
+from executor.policy import MANAGED_LABEL, Policy
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+class RecoveryExecutor:
+    def __init__(self, policy: Policy, docker: DockerOps, audit: AuditLog, http: httpx.Client) -> None:
+        self.policy = policy
+        self.docker = docker
+        self.audit = audit
+        self.http = http
+
+    def container_info(self, name: str) -> ContainerInfo:
+        labels = self.docker.labels(name)
+        return ContainerInfo(
+            name=name,
+            exists=labels is not None,
+            managed=(labels or {}).get(MANAGED_LABEL) == "true",
+            in_allow_list=self.policy.lookup(name) is not None,
+        )
+
+    def handle(self, request: ActionRequest) -> ActionResult:
+        request_id = self.audit.begin(request.action, request.target, request.incident_id)
+        try:
+            status, detail = self._decide_and_act(request)
+        except DockerError as exc:
+            status, detail = "failed", f"docker error: {exc}"
+        except Exception as exc:  # noqa: BLE001 - nothing may escape without an audit entry
+            status, detail = "failed", f"unexpected error: {type(exc).__name__}"
+        self.audit.finish(request_id, status, detail)
+        return ActionResult(request_id=request_id, status=status, action=request.action, target=request.target, detail=detail)  # type: ignore[arg-type]
+
+    def _decide_and_act(self, request: ActionRequest) -> tuple[str, str]:
+        if request.action == "no_action":
+            return "noop", "no_action requested; nothing was changed"
+        if not request.target:
+            return "rejected", f"{request.action} needs a target container"
+
+        allowed = self.policy.lookup(request.target)
+        if allowed is None:
+            return "rejected", f"'{request.target}' is not a service container in any system definition"
+        if request.action not in allowed.actions:
+            return "rejected", f"action '{request.action}' is not in allowed_actions of service '{allowed.service_id}'"
+
+        labels = self.docker.labels(request.target)
+        if labels is None:
+            return "rejected", f"container '{request.target}' does not exist"
+        if labels.get(MANAGED_LABEL) != "true":
+            return "rejected", f"container '{request.target}' is not managed (label {MANAGED_LABEL}=true is missing)"
+
+        if request.action == "restart":
+            state = self.docker.restart(request.target)
+            if state != "running":
+                return "failed", f"restarted '{request.target}' but its status is '{state}'"
+            return "executed", f"restarted '{request.target}'; status is running"
+        return self._rollback_config(request.target, allowed.base_url)
+
+    def _rollback_config(self, container: str, base_url: str | None) -> tuple[str, str]:
+        if not base_url:
+            return "rejected", f"'{container}' has no base_url, so there is no configuration to roll back"
+        try:
+            resp = self.http.delete(f"{base_url}/chaos")
+            resp.raise_for_status()
+            current = self.http.get(f"{base_url}/chaos").json()
+        except (httpx.HTTPError, ValueError) as exc:
+            return "failed", f"could not reset the test configuration of '{container}': {type(exc).__name__}"
+        if current.get("error_rate") or current.get("latency_ms"):
+            return "failed", f"test configuration of '{container}' is still active: {current}"
+        return "executed", f"reset the test/fault-injection configuration of '{container}' (/chaos is now empty)"
+
+
+def create_app(
+    policy: Policy | None = None,
+    docker: DockerOps | None = None,
+    audit: AuditLog | None = None,
+    http: httpx.Client | None = None,
+) -> FastAPI:
+    systems_dir = Path(os.getenv("EXECUTOR_SYSTEMS_DIR") or REPO_ROOT / "systems")
+    executor = RecoveryExecutor(
+        policy or Policy.from_directory(systems_dir),
+        docker or DockerSdkOps(),
+        audit or AuditLog(os.getenv("EXECUTOR_AUDIT_DB") or REPO_ROOT / "executor_audit.db"),
+        http or httpx.Client(timeout=5.0),
+    )
+    app = FastAPI(title="FaultProof recovery executor", version="0.1.0")
+    app.state.executor = executor
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.post("/actions")
+    async def actions(request: Request) -> JSONResponse:
+        # Only JSON bodies. A web page can send a "simple" cross-site POST (text/plain, no CORS
+        # preflight) to 127.0.0.1; insisting on application/json makes the browser block that.
+        content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+        if content_type != "application/json":
+            request_id = executor.audit.begin(None, None, None)
+            detail = "unsupported content type: requests must be application/json"
+            executor.audit.finish(request_id, "rejected", detail)
+            return JSONResponse(
+                {"request_id": request_id, "status": "rejected", "action": None, "target": None, "detail": detail},
+                status_code=415,
+            )
+        raw: object = None
+        try:
+            raw = await request.json()
+            parsed = ActionRequest.model_validate(raw)
+        except (ValueError, ValidationError) as exc:
+            # Malformed or untyped requests are refused, but still audited.
+            fields = raw if isinstance(raw, dict) else {}
+            request_id = executor.audit.begin(
+                str(fields.get("action"))[:40] if fields.get("action") is not None else None,
+                str(fields.get("target"))[:100] if fields.get("target") is not None else None,
+                None,
+            )
+            detail = f"malformed request: {type(exc).__name__}"
+            executor.audit.finish(request_id, "rejected", detail)
+            return JSONResponse(
+                {"request_id": request_id, "status": "rejected", "action": None, "target": None, "detail": detail},
+                status_code=422,
+            )
+        return JSONResponse(executor.handle(parsed).model_dump())
+
+    @app.get("/containers/{name}")
+    def container(name: str) -> ContainerInfo:
+        if not re.fullmatch(CONTAINER_NAME, name):
+            raise HTTPException(status_code=422, detail="invalid container name")
+        try:
+            return executor.container_info(name)
+        except DockerError as exc:
+            raise HTTPException(status_code=503, detail=f"docker unavailable: {exc}") from exc
+
+    @app.get("/requests")
+    def requests_log(incident_id: str | None = None, limit: int = 200) -> list[AuditRecord]:
+        return executor.audit.list(incident_id=incident_id, limit=max(1, min(limit, 1000)))
+
+    return app

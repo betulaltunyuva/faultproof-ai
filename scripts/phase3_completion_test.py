@@ -126,7 +126,8 @@ def main() -> int:
             return 1
 
     tmp = tempfile.TemporaryDirectory()
-    env = {**os.environ, "FAULTPROOF_DB_PATH": str(Path(tmp.name) / "completion.db"), "LLM_PROVIDER": provider}
+    env = {**os.environ, "FAULTPROOF_DB_PATH": str(Path(tmp.name) / "completion.db"), "LLM_PROVIDER": provider,
+           "FAULTPROOF_EXECUTOR_URL": ""}  # phase 3 is analysis only: never recover anything here
     backend = subprocess.Popen(
         [PYTHON, "-m", "uvicorn", "app.main:app", "--port", "8010", "--log-level", "warning"],
         cwd=ROOT / "backend", env=env,

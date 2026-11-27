@@ -14,6 +14,7 @@ class AgentDecision(BaseModel):
     incident_id: str
     agent: str
     attempt: int
+    round: int = 1
     status: DecisionStatus
     input_summary: dict[str, Any]
     output: dict[str, Any]

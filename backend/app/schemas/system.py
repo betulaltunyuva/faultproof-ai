@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 
-ActionType = Literal["restart"]
+ActionType = Literal["restart", "rollback_config"]
 ServiceKind = Literal["http", "datastore", "worker"]
 HealthState = Literal["healthy", "unhealthy", "unreachable", "unknown"]
 
@@ -25,6 +25,10 @@ class ServiceConfig(BaseModel):
 class VerificationConfig(BaseModel):
     endpoint: HttpUrl
     expected_status: int = 200
+    settle_s: float = Field(3.0, ge=0, description="Pause after a recovery action before checking.")
+    timeout_s: float = Field(30.0, gt=0, description="How long to keep checking before declaring failure.")
+    interval_s: float = Field(2.0, gt=0, description="Pause between two checks.")
+    required_passes: int = Field(2, ge=1, description="Consecutive fully-healthy checks needed to pass.")
 
 
 class MonitoringConfig(BaseModel):
@@ -47,6 +51,17 @@ class AnalysisConfig(BaseModel):
     log_min_level: Literal["WARNING", "ERROR"] = "WARNING"
 
 
+class SafetyConfig(BaseModel):
+    """Policies the Safety Agent enforces (rule-based; the LLM has no say)."""
+
+    allowed_action_types: list[ActionType] = Field(default_factory=lambda: ["restart", "rollback_config"])
+    protected_services: list[str] = Field(default_factory=list, description="Never touched automatically.")
+    require_managed_container: bool = True
+    require_evidence: bool = True
+    require_target_in_candidates: bool = True
+    max_recovery_attempts: int = Field(2, ge=1, description="Recovery actions per incident, retries included.")
+
+
 class SystemConfig(BaseModel):
     system_id: str = Field(pattern=r"^[a-z0-9][a-z0-9_-]*$")
     name: str
@@ -54,6 +69,7 @@ class SystemConfig(BaseModel):
     prometheus_url: HttpUrl | None = None
     monitoring: MonitoringConfig | None = None
     analysis: AnalysisConfig = Field(default_factory=AnalysisConfig)
+    safety: SafetyConfig = Field(default_factory=SafetyConfig)
     services: list[ServiceConfig] = Field(min_length=1)
     verification: VerificationConfig
 
@@ -71,6 +87,10 @@ class SystemConfig(BaseModel):
                 raise ValueError(f"service '{svc.id}' depends on unknown services: {sorted(unknown)}")
             if svc.id in svc.dependencies:
                 raise ValueError(f"service '{svc.id}' depends on itself")
+
+        unknown_protected = set(self.safety.protected_services) - known
+        if unknown_protected:
+            raise ValueError(f"safety.protected_services names unknown services: {sorted(unknown_protected)}")
 
         cycle = _find_cycle({s.id: s.dependencies for s in self.services})
         if cycle:

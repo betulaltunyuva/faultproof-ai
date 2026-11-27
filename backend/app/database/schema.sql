@@ -25,6 +25,7 @@ CREATE TABLE IF NOT EXISTS agent_decisions (
     incident_id   TEXT NOT NULL REFERENCES incidents (incident_id),
     agent         TEXT NOT NULL,
     attempt       INTEGER NOT NULL,
+    round         INTEGER NOT NULL DEFAULT 1,  -- analysis round (a failed verification starts a new one)
     status        TEXT NOT NULL CHECK (status IN ('ok', 'invalid_output', 'error')),
     input_summary TEXT NOT NULL,
     output        TEXT NOT NULL,
