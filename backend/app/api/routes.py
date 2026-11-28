@@ -5,10 +5,12 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 
 from app.adapters.system_registry import SystemRegistry
+from app.api.history import MetricsHistory, fetch_history
 from app.schemas.decision import AgentDecision
 from app.schemas.incident import IncidentRecord
 from app.schemas.system import SystemConfig, SystemStatus
 from app.tools.health import probe_system
+from app.tools.prometheus import PrometheusError
 
 router = APIRouter(prefix="/api")
 
@@ -66,3 +68,19 @@ async def get_incident_decisions(incident_id: str, request: Request) -> list[Age
 async def system_status(system_id: str, request: Request) -> SystemStatus:
     system = _system_or_404(request, system_id)
     return await probe_system(request.app.state.http, system)
+
+
+@router.get("/systems/{system_id}/metrics/history")
+async def system_metrics_history(
+    system_id: str, request: Request, minutes: int = 15, step_s: int = 10
+) -> MetricsHistory:
+    """Per-service error rate and p95 latency over the last ``minutes`` (read from Prometheus)."""
+    system = _system_or_404(request, system_id)
+    if system.prometheus_url is None:
+        raise HTTPException(status_code=404, detail=f"system '{system_id}' has no prometheus_url")
+    minutes = max(1, min(minutes, 180))
+    step_s = max(5, min(step_s, 300))
+    try:
+        return await fetch_history(request.app.state.http, system, minutes, step_s)
+    except PrometheusError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc

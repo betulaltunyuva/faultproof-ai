@@ -98,3 +98,46 @@ def test_slow_transaction_fails_verification() -> None:
     assert slow_status.verification_latency_ms is not None and slow_status.verification_latency_ms >= 10
     assert asyncio.run(run(5.0)).verification_ok is True
     assert asyncio.run(run(None)).verification_ok is True
+
+
+def test_metrics_history_reads_prometheus() -> None:
+    """The chart endpoint queries the system's own prometheus_url and keeps only its services."""
+    system = SYSTEM.model_copy(update={"prometheus_url": "http://prom.test:9090"})  # type: ignore[arg-type]
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "prom.test" and request.url.path == "/api/v1/query_range"
+        query = request.url.params["query"]
+        seen.append(query)
+        values = [[100, "0.5"], [110, "NaN"]] if "histogram_quantile" not in query else [[100, "0.25"]]
+        result = [
+            {"metric": {"service": "api"}, "values": values},
+            {"metric": {"service": "not-in-system"}, "values": [[100, "1"]]},
+        ]
+        return httpx.Response(200, json={"status": "success", "data": {"resultType": "matrix", "result": result}})
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    app = create_app(registry=SystemRegistry({"fake": system}), http=http)
+    with TestClient(app) as client:
+        body = client.get("/api/systems/fake/metrics/history?minutes=5").json()
+        assert client.get("/api/systems/nope/metrics/history").status_code == 404
+    assert len(seen) == 2
+    assert [s["service_id"] for s in body["services"]] == ["api"]
+    assert body["services"][0]["points"] == [{"t": 100.0, "error_rate": 0.5, "p95_latency_s": 0.25}]
+
+
+def test_metrics_history_errors() -> None:
+    # no prometheus_url -> 404
+    with make_client(healthy) as client:
+        assert client.get("/api/systems/fake/metrics/history").status_code == 404
+
+    # prometheus down -> 502
+    system = SYSTEM.model_copy(update={"prometheus_url": "http://prom.test:9090"})  # type: ignore[arg-type]
+
+    def down(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(down))
+    app = create_app(registry=SystemRegistry({"fake": system}), http=http)
+    with TestClient(app) as client:
+        assert client.get("/api/systems/fake/metrics/history").status_code == 502
