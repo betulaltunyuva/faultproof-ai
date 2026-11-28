@@ -72,3 +72,4 @@ verification:
   timeout_s: 30        # keep checking this long before declaring failure
   interval_s: 2
   required_passes: 2   # consecutive healthy checks needed
+  max_latency_s: 1.0   # the checkout must also be fast: a latency fault still answers 200 (same limit as monitoring p95)

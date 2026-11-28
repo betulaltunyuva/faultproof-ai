@@ -1,0 +1,16 @@
+id: inventory_error_injection
+title: Inventory service returns errors (injected)
+kind: fault
+description: >
+  /chaos error_rate=1.0 on the inventory service: every business request fails with HTTP 500.
+  Redis is healthy; order and gateway fail only because they depend on inventory.
+inject:
+  type: chaos
+  service_url: http://127.0.0.1:8102
+  error_rate: 1.0
+ground_truth:
+  root_cause: inventory
+  acceptable_actions:   # undoing the test configuration or restarting the service both clear it
+    - {type: rollback_config, target: demo-inventory}
+    - {type: restart, target: demo-inventory}
+expected_outcome: recovered

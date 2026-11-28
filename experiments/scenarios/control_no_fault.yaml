@@ -1,0 +1,9 @@
+id: control_no_fault
+title: Control run (no fault)
+kind: control
+description: >
+  Nothing is broken. The system is observed under normal traffic; any incident opened is a false alarm.
+inject:
+  type: none
+expected_outcome: no_incident
+observe_s: 90

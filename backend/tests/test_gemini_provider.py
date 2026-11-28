@@ -99,6 +99,26 @@ async def test_retries_temporary_overload_503() -> None:
 
 
 @pytest.mark.anyio
+async def test_daily_quota_exhaustion_is_not_retried_and_says_so() -> None:
+    calls = 0
+    body = {"error": {"message": "You exceeded your current quota", "details": [
+        {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [
+            {"quotaMetric": "generate_content_free_tier_requests", "quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"}]},
+        {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": "49957s"}]}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(429, json=body)
+
+    sleeps: list[float] = []
+    with pytest.raises(LLMError, match="daily quota exhausted") as err:
+        await make(handler, sleeps).complete("diagnosis", "", {})
+    assert calls == 1 and sleeps == []  # no pointless waiting
+    assert "49957" in str(err.value) and KEY not in str(err.value)
+
+
+@pytest.mark.anyio
 async def test_other_http_errors_are_not_retried() -> None:
     calls = 0
 

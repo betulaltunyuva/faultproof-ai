@@ -29,6 +29,9 @@ class VerificationConfig(BaseModel):
     timeout_s: float = Field(30.0, gt=0, description="How long to keep checking before declaring failure.")
     interval_s: float = Field(2.0, gt=0, description="Pause between two checks.")
     required_passes: int = Field(2, ge=1, description="Consecutive fully-healthy checks needed to pass.")
+    max_latency_s: float | None = Field(
+        None, gt=0, description="The real transaction must also finish within this time (a slow system is not healthy)."
+    )
 
 
 class MonitoringConfig(BaseModel):
@@ -143,3 +146,4 @@ class SystemStatus(BaseModel):
     services: list[ServiceHealth]
     verification_ok: bool | None = None
     verification_status: int | None = None
+    verification_latency_ms: float | None = None

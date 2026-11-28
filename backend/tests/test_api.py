@@ -73,3 +73,28 @@ def test_status_detects_failures(worker_behaviour: str, expected_state: str) -> 
     assert states["api"] == "healthy"
     assert body["verification_ok"] is False
     assert body["verification_status"] == 502
+
+
+def test_slow_transaction_fails_verification() -> None:
+    """A latency fault still answers 200: verification must not call it healthy."""
+    import asyncio
+
+    from app.tools.health import probe_system
+
+    async def slow(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/check":
+            await asyncio.sleep(0.05)
+        return httpx.Response(200)
+
+    async def run(max_latency_s: float | None):  # type: ignore[no-untyped-def]
+        system = SYSTEM.model_copy(
+            update={"verification": SYSTEM.verification.model_copy(update={"max_latency_s": max_latency_s})}
+        )
+        async with httpx.AsyncClient(transport=httpx.MockTransport(slow)) as client:
+            return await probe_system(client, system)
+
+    slow_status = asyncio.run(run(0.01))
+    assert slow_status.verification_status == 200 and slow_status.verification_ok is False
+    assert slow_status.verification_latency_ms is not None and slow_status.verification_latency_ms >= 10
+    assert asyncio.run(run(5.0)).verification_ok is True
+    assert asyncio.run(run(None)).verification_ok is True

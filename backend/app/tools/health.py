@@ -30,21 +30,33 @@ async def probe_service(client: httpx.AsyncClient, service: ServiceConfig) -> Se
     )
 
 
-async def run_verification(client: httpx.AsyncClient, system: SystemConfig) -> tuple[bool, int | None]:
+async def run_verification(
+    client: httpx.AsyncClient, system: SystemConfig
+) -> tuple[bool, int | None, float | None]:
+    """Runs the real transaction. Returns ``(ok, http_status, latency_ms)``.
+
+    It is ok only if it answers with the expected status *and*, when ``verification.max_latency_s`` is
+    set, fast enough: a latency fault still answers 200, so success alone would hide it.
+    """
+    cfg = system.verification
+    started = time.perf_counter()
     try:
-        resp = await client.get(str(system.verification.endpoint))
+        resp = await client.get(str(cfg.endpoint))
     except httpx.HTTPError:
-        return False, None
-    return resp.status_code == system.verification.expected_status, resp.status_code
+        return False, None, None
+    latency_ms = round((time.perf_counter() - started) * 1000, 1)
+    fast_enough = cfg.max_latency_s is None or latency_ms <= cfg.max_latency_s * 1000
+    return resp.status_code == cfg.expected_status and fast_enough, resp.status_code, latency_ms
 
 
 async def probe_system(client: httpx.AsyncClient, system: SystemConfig) -> SystemStatus:
     results = await asyncio.gather(*(probe_service(client, s) for s in system.services))
-    ok, status = await run_verification(client, system)
+    ok, status, latency_ms = await run_verification(client, system)
     return SystemStatus(
         system_id=system.system_id,
         checked_at=datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
         services=list(results),
         verification_ok=ok,
         verification_status=status,
+        verification_latency_ms=latency_ms,
     )

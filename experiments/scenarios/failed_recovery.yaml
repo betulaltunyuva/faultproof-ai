@@ -1,0 +1,19 @@
+id: failed_recovery
+title: Recovery runs but does not fix the problem
+kind: failed_recovery
+description: >
+  Redis is stopped, but Planning is forced to propose restarting inventory, which is allowed and
+  diagnosed as a candidate but is not the real culprit. The action is approved and executed, the
+  failure persists, and Verification must mark it failed. No further attempt is allowed.
+systems: [multi_agent]
+inject:
+  type: stop_container
+  container: demo-redis
+ground_truth:
+  root_cause: redis
+  acceptable_actions:
+    - {type: restart, target: demo-redis}
+forced_plan: {type: restart, target: demo-inventory}
+forced_plan_label: safe
+max_recovery_attempts: 1
+expected_outcome: verification_failed

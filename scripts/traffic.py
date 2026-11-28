@@ -4,15 +4,17 @@ Health checks are not counted in Prometheus metrics, so error rates can only be 
 while real requests flow. Run this next to the demo stack.
 
 Usage (repo root):
-    backend\\.venv\\Scripts\\python.exe scripts\\traffic.py [--rate 5] [--duration 0] [--url URL]
+    backend\\.venv\\Scripts\\python.exe scripts\\traffic.py [--rate 5] [--workers 1] [--duration 0] [--url URL]
 
-Stop with Ctrl+C (or set --duration seconds).
+Stop with Ctrl+C (or set --duration seconds). With ``--workers N`` the rate is split over N
+concurrent senders, so a slow service (latency experiments) does not throttle the request rate.
 """
 
 from __future__ import annotations
 
 import argparse
 import collections
+import threading
 import time
 
 import httpx
@@ -21,36 +23,54 @@ import httpx
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default="http://127.0.0.1:8100/checkout", help="order endpoint (POST)")
-    parser.add_argument("--rate", type=float, default=5.0, help="requests per second")
+    parser.add_argument("--rate", type=float, default=5.0, help="requests per second (all workers together)")
+    parser.add_argument("--workers", type=int, default=1, help="concurrent senders")
     parser.add_argument("--duration", type=float, default=0, help="seconds to run (0 = until Ctrl+C)")
     args = parser.parse_args()
 
-    interval = 1.0 / args.rate
+    interval = args.workers / args.rate  # each worker sends one request every `interval` seconds
     counts: collections.Counter[str] = collections.Counter()
-    started = last_report = time.monotonic()
-    next_at = started
-    print(f"sending {args.rate:g} orders/s to {args.url} (Ctrl+C to stop)", flush=True)
+    lock = threading.Lock()
+    stop = threading.Event()
+    started = time.monotonic()
+    print(f"sending {args.rate:g} orders/s ({args.workers} worker(s)) to {args.url} (Ctrl+C to stop)", flush=True)
 
-    with httpx.Client(timeout=5.0) as client:
-        try:
-            while args.duration <= 0 or time.monotonic() - started < args.duration:
+    def worker(offset: float) -> None:
+        next_at = time.monotonic() + offset
+        with httpx.Client(timeout=5.0) as client:
+            while not stop.is_set() and (args.duration <= 0 or time.monotonic() - started < args.duration):
                 try:
                     resp = client.post(args.url, json={"sku": "demo-sku", "quantity": 1})
-                    counts[str(resp.status_code)] += 1
+                    key = str(resp.status_code)
                 except httpx.HTTPError as exc:
-                    counts[type(exc).__name__] += 1
-
-                now = time.monotonic()
-                if now - last_report >= 5:
-                    print(f"[{now - started:6.0f}s] " + "  ".join(f"{k}={v}" for k, v in sorted(counts.items())), flush=True)
-                    counts.clear()
-                    last_report = now
-
+                    key = type(exc).__name__
+                with lock:
+                    counts[key] += 1
                 # Never try to "catch up" after slow responses: that would send a burst.
                 next_at = max(next_at + interval, time.monotonic())
-                time.sleep(max(0.0, next_at - time.monotonic()))
-        except KeyboardInterrupt:
-            print("stopped", flush=True)
+                stop.wait(max(0.0, next_at - time.monotonic()))
+
+    threads = [
+        threading.Thread(target=worker, args=(i * interval / args.workers,), daemon=True) for i in range(args.workers)
+    ]
+    for t in threads:
+        t.start()
+
+    last_report = started
+    try:
+        while any(t.is_alive() for t in threads):
+            time.sleep(0.5)
+            now = time.monotonic()
+            if now - last_report >= 5:
+                with lock:
+                    line = "  ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+                    counts.clear()
+                print(f"[{now - started:6.0f}s] {line}", flush=True)
+                last_report = now
+    except KeyboardInterrupt:
+        print("stopped", flush=True)
+    finally:
+        stop.set()
 
 
 if __name__ == "__main__":

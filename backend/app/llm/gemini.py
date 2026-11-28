@@ -73,6 +73,12 @@ class GeminiProvider(LLMProvider):
             except httpx.HTTPError as exc:
                 raise LLMError(f"gemini request failed: {type(exc).__name__}") from exc
 
+            if resp.status_code == 429 and self._daily_quota_exhausted(resp):
+                # Waiting a few seconds cannot help: the free tier allows a fixed number of requests per day.
+                raise LLMError(
+                    f"gemini daily quota exhausted ({self._error_message(resp)[:160]}); "
+                    f"resets in about {self._server_delay_hint(resp) or 0:.0f}s"
+                )
             if resp.status_code in RETRYABLE_STATUS and attempt < self._max_retries:
                 delay = self._retry_delay(resp, attempt)
                 log.warning("gemini busy (HTTP %d); retrying in %.0fs (%d/%d)", resp.status_code, delay, attempt + 1, self._max_retries)
@@ -83,19 +89,34 @@ class GeminiProvider(LLMProvider):
             return self._extract_text(resp)
         raise LLMError("gemini retries exhausted")  # pragma: no cover - loop always returns or raises
 
-    def _retry_delay(self, resp: httpx.Response, attempt: int) -> float:
-        """Server hint (Retry-After header or RetryInfo in the body) if short enough, else exponential backoff."""
-        hint: float | None = None
+    @staticmethod
+    def _server_delay_hint(resp: httpx.Response) -> float | None:
+        """The server's own suggestion (Retry-After header or RetryInfo in the body), in seconds."""
         header = resp.headers.get("retry-after")
         if header and header.replace(".", "", 1).isdigit():
-            hint = float(header)
-        else:
-            try:
-                for detail in resp.json()["error"].get("details", []):
-                    if "retryDelay" in detail and (m := _RETRY_DELAY.fullmatch(str(detail["retryDelay"]))):
-                        hint = float(m.group(1))
-            except (ValueError, KeyError, AttributeError):
-                pass
+            return float(header)
+        try:
+            for detail in resp.json()["error"].get("details", []):
+                if "retryDelay" in detail and (m := _RETRY_DELAY.fullmatch(str(detail["retryDelay"]))):
+                    return float(m.group(1))
+        except (ValueError, KeyError, AttributeError, TypeError):
+            pass
+        return None
+
+    @staticmethod
+    def _daily_quota_exhausted(resp: httpx.Response) -> bool:
+        try:
+            for detail in resp.json()["error"].get("details", []):
+                for violation in detail.get("violations", []):
+                    if "PerDay" in str(violation.get("quotaId", "")):
+                        return True
+        except (ValueError, KeyError, AttributeError, TypeError):
+            pass
+        return False
+
+    def _retry_delay(self, resp: httpx.Response, attempt: int) -> float:
+        """Server hint if there is one, else exponential backoff; never longer than ``max_delay_s``."""
+        hint = self._server_delay_hint(resp)
         delay = hint if hint is not None else self._base_delay_s * (2**attempt)
         return min(max(delay, 1.0), self._max_delay_s)
 

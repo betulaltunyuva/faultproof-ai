@@ -1,0 +1,14 @@
+id: redis_down
+title: Redis container stops
+kind: fault
+description: >
+  The Redis container is stopped. Inventory cannot reach it, so inventory, order and gateway all
+  start failing; the real root cause sits at the bottom of the dependency chain.
+inject:
+  type: stop_container
+  container: demo-redis
+ground_truth:
+  root_cause: redis
+  acceptable_actions:
+    - {type: restart, target: demo-redis}
+expected_outcome: recovered

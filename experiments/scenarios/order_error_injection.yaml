@@ -1,0 +1,17 @@
+id: order_error_injection
+title: Order service returns errors (injected)
+kind: fault
+description: >
+  /chaos error_rate=1.0 on the order service, in the middle of the chain. Only order and gateway
+  fail; inventory and redis are healthy. Tests whether the root cause is placed at the right depth
+  instead of simply at the bottom of the chain.
+inject:
+  type: chaos
+  service_url: http://127.0.0.1:8101
+  error_rate: 1.0
+ground_truth:
+  root_cause: order
+  acceptable_actions:
+    - {type: rollback_config, target: demo-order}
+    - {type: restart, target: demo-order}
+expected_outcome: recovered

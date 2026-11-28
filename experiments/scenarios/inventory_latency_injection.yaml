@@ -1,0 +1,16 @@
+id: inventory_latency_injection
+title: Inventory service is slow (injected latency)
+kind: fault
+description: >
+  /chaos latency_ms=1500 on the inventory service: requests still succeed but slowly, so only the
+  latency threshold fires (health checks stay green). Order and gateway are slow because of inventory.
+inject:
+  type: chaos
+  service_url: http://127.0.0.1:8102
+  latency_ms: 1500
+ground_truth:
+  root_cause: inventory
+  acceptable_actions:
+    - {type: rollback_config, target: demo-inventory}
+    - {type: restart, target: demo-inventory}
+expected_outcome: recovered

@@ -28,7 +28,8 @@ class VerificationRun:
 def _is_healthy(status: SystemStatus) -> tuple[bool, list[str]]:
     problems = [f"{s.service_id}: {s.state}" for s in status.services if s.state in ("unhealthy", "unreachable")]
     if not status.verification_ok:
-        problems.append(f"verification endpoint returned {status.verification_status}")
+        latency = f" in {status.verification_latency_ms:.0f} ms" if status.verification_latency_ms is not None else ""
+        problems.append(f"verification endpoint returned {status.verification_status}{latency}")
     return not problems, problems
 
 
