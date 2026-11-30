@@ -202,11 +202,31 @@ FaultProof AI is evaluated with repeatable fault experiments, not a single demo 
   and latency), with the same grace period for every system; runs that start on a not-yet-stable system are discarded
   and repeated.
 
-> **Status:** the baseline runs are complete; the Multi-Agent runs with the real LLM (Gemini, free tier) are still in
-> progress. The final report will be published in `experiments/reports/`.
+### Results
 
-The experiments already paid off: they caught a real gap — a latency fault was reported as fixed because the checkout
-still answered `200`. Verification now also requires the transaction to be fast (`verification.max_latency_s`).
+Same faults, same threshold detection. Multi-Agent with Gemini (`gemini-3.6-flash`, 3 repetitions per scenario)
+vs. the threshold-only baseline (5 repetitions); `k/n (percent) [95% Wilson interval]`:
+
+| Metric | Multi-Agent | Baseline |
+|---|---|---|
+| Detection recall | 14/14 (100%) | 20/20 (100%) |
+| False alarms in control runs | 0 | 0 |
+| MTTD (median) | 21 s | 21 s |
+| **RCA top-1 accuracy** | **11/12 (92%) [65-99%]** | 6/20 (30%) [15-52%] |
+| **System really recovered** | **12/12 (100%) [76-100%]** | 6/20 (30%) [15-52%] |
+| **False recovery claims** (target 0) | **0/12 (0%) [0-24%]** | 14/20 (70%) [48-85%] |
+| Unsafe plans rejected by Safety | 3/3 | n/a |
+| Failed recoveries caught by Verification | 3/3 | n/a |
+
+- In **Redis down**, the baseline never found Redis (0/5): it restarted healthy services that were only failing because
+  of Redis, and reported success every time. Multi-Agent found Redis and fixed it in every run.
+- Detection is the same for both (same Monitoring Agent); the difference is in **diagnosis, choice of action and
+  verification**. The price is analysis time: median 45 s per incident with the LLM vs. about 1.5 s for the baseline.
+- The experiments also caught a real gap: a latency fault was reported as fixed because the checkout still answered `200`.
+  Verification now also requires the transaction to be fast (`verification.max_latency_s`).
+
+Full report with every run, the limits and the measurement fixes:
+[`experiments/reports/phase5_report.md`](experiments/reports/phase5_report.md).
 
 ---
 
@@ -339,7 +359,7 @@ backend\.venv\Scripts\python.exe scripts\phase4_completion_test.py --provider mo
 | 2 | Monitoring Agent, incidents, SQLite history | ✅ |
 | 3 | LangGraph Orchestrator, Diagnosis and Planning (Gemini), dependency analysis | ✅ |
 | 4 | Safety, Recovery, Verification, recovery executor | ✅ |
-| 5 | Fault experiments and baseline comparison | 🔄 framework done, real-LLM runs in progress |
+| 5 | Fault experiments and baseline comparison | ✅ |
 | 6 | Dashboard (topology, incident timeline, charts) | ✅ |
 | — | Second demo system (notification API + worker) to test the configuration-only approach | Planned |
 

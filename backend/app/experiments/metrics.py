@@ -97,11 +97,16 @@ class MetricSet:
 
 
 def final_attempts(runs: list[RunResult]) -> list[RunResult]:
-    """One result per planned run: its last attempt. A run repeated after an LLM outage is one run, not two."""
-    last: dict[tuple[str, str, str, int], RunResult] = {}
-    for r in sorted(runs, key=lambda r: r.attempt):
-        last[(r.scenario_id, r.system, r.provider, r.repetition)] = r
-    return list(last.values())
+    """One result per planned run. A run repeated after an LLM outage is one run, not two.
+
+    The completed attempt wins; otherwise the most recent one. Ordering by time, not by the attempt
+    number: the runner restarts that counter every time it is resumed on a later day, so an old
+    incomplete "attempt 3" must not hide a completed "attempt 1" from the next day.
+    """
+    chosen: dict[tuple[str, str, str, int], RunResult] = {}
+    for r in sorted(runs, key=lambda r: (r.status == "completed", r.started_at)):
+        chosen[(r.scenario_id, r.system, r.provider, r.repetition)] = r
+    return list(chosen.values())
 
 
 def compute_metrics(runs: list[RunResult]) -> MetricSet:

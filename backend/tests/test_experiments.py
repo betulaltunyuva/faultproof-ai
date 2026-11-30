@@ -266,6 +266,19 @@ def test_detection_precision_and_recall_include_control_runs() -> None:
     assert m.mttd and m.mttd.median == 25.0
 
 
+def test_a_completed_run_from_a_later_day_is_not_hidden_by_old_failed_attempts() -> None:
+    from app.experiments.metrics import final_attempts
+
+    # Day 1: three attempts fail (attempt numbers 1-3). Day 2: the runner is resumed, its attempt
+    # counter starts again at 1, and the run completes. The completed run must be the one counted.
+    runs = [
+        run(repetition=1, attempt=a, started_at=ts(a), status="incomplete", incomplete_reason="llm_unavailable")
+        for a in (1, 2, 3)
+    ] + [run(repetition=1, attempt=1, started_at=ts(86_400))]
+    chosen = final_attempts(runs)
+    assert len(chosen) == 1 and chosen[0].status == "completed" and chosen[0].started_at == ts(86_400)
+
+
 def test_a_repeated_run_counts_once_using_its_last_attempt() -> None:
     from app.experiments.metrics import final_attempts
 
