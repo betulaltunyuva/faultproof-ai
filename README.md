@@ -319,7 +319,18 @@ With the executor running, Redis is restarted and the recovery is verified autom
 | Dashboard | http://localhost:5173 |
 | FaultProof API (OpenAPI) | http://127.0.0.1:8000/docs |
 | Demo checkout (verification transaction) | http://127.0.0.1:8100/checkout-test |
+| Notification demo (verification transaction) | http://127.0.0.1:8300/notify-test |
 | Prometheus | http://127.0.0.1:9090 |
+
+**Second demo system (notification processing).** `docker compose up -d --build` also starts a different system:
+`notify-api` (8300) → `notify-queue` (its own Redis) ← `notify-worker` (8301), described only by
+[`systems/notification.yaml`](systems/notification.yaml). The same agents monitor and repair it with no code change;
+the backend loads every file in `systems/`, and the dashboard switches systems with a selector. Try
+`docker stop notify-worker` while traffic flows, or run the full check (mock LLM, no API key):
+
+```powershell
+backend\.venv\Scripts\python.exe scripts\notification_completion_test.py --provider mock
+```
 
 ---
 
@@ -361,7 +372,7 @@ backend\.venv\Scripts\python.exe scripts\phase4_completion_test.py --provider mo
 | 4 | Safety, Recovery, Verification, recovery executor | ✅ |
 | 5 | Fault experiments and baseline comparison | ✅ |
 | 6 | Dashboard (topology, incident timeline, charts) | ✅ |
-| — | Second demo system (notification API + worker) to test the configuration-only approach | Planned |
+| 5b | Second demo system (notification API + queue + worker), run by the unchanged agents with only `systems/notification.yaml` | ✅ (mock LLM: 3 faults recovered; Gemini run pending) |
 
 ---
 

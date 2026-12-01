@@ -1,4 +1,4 @@
-# Demo system that FaultProof AI monitors and repairs, plus Prometheus.
+# Demo systems that FaultProof AI monitors and repairs (commerce and notification), plus Prometheus.
 # Containers intentionally have no restart policy: failures must persist until an agent fixes them.
 name: faultproof
 
@@ -6,6 +6,12 @@ x-commerce-service: &commerce-service
   restart: "no"
   labels:
     faultproof.system: commerce-demo
+    faultproof.managed: "true"
+
+x-notification-component: &notification-component
+  restart: "no"
+  labels:
+    faultproof.system: notification-demo
     faultproof.managed: "true"
 
 services:
@@ -57,6 +63,43 @@ services:
       ORDER_URL: http://order:8000
     ports: ["127.0.0.1:8100:8000"]
     depends_on: [order]
+
+  # --- notification system: API -> Redis queue -> worker (its Redis is separate from commerce's) ---
+  notify-queue:
+    image: redis:7.2-alpine
+    container_name: notify-queue
+    restart: "no"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    labels:
+      faultproof.system: notification-demo
+      faultproof.managed: "true"
+      faultproof.service: queue
+
+  notify-worker:
+    <<: *notification-component
+    build:
+      context: ./demo-apps/notification
+      args: { SERVICE: worker }
+    image: faultproof/notification-worker:dev
+    container_name: notify-worker
+    environment:
+      SERVICE_NAME: worker
+      REDIS_URL: redis://notify-queue:6379/0
+    ports: ["127.0.0.1:8301:8000"]
+    depends_on: [notify-queue]
+
+  notify-api:
+    <<: *notification-component
+    build:
+      context: ./demo-apps/notification
+      args: { SERVICE: api }
+    image: faultproof/notification-api:dev
+    container_name: notify-api
+    environment:
+      SERVICE_NAME: api
+      REDIS_URL: redis://notify-queue:6379/0
+    ports: ["127.0.0.1:8300:8000"]
+    depends_on: [notify-queue]
 
   prometheus:
     image: prom/prometheus:v2.53.0

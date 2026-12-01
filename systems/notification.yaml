@@ -1,0 +1,69 @@
+# Second demo system: a notification API, a Redis queue and a background worker.
+# Read by the same agents as systems/commerce.yaml, with no change to the agent code.
+system_id: notification-demo
+name: Notification Processing
+description: API → Redis queue → worker. A notification is accepted by the API, queued, and delivered by the worker.
+
+prometheus_url: http://127.0.0.1:9090
+
+# Thresholds used by the Monitoring Agent.
+monitoring:
+  interval_s: 10          # seconds between checks
+  window: 30s             # Prometheus range window (Prometheus scrapes every 5s)
+  error_rate_threshold: 0.2   # >20% 5xx responses (or failed jobs) => faulty
+  p95_latency_s: 1.0      # p95 above 1s => faulty
+  min_requests: 5         # ignore rates computed from fewer requests/jobs in the window
+  confirm_checks: 2       # consecutive bad checks before an incident is opened
+  resolve_checks: 3       # consecutive clean checks before it is marked resolved
+
+# Limits for the Orchestrator / Diagnosis Agent.
+analysis:
+  max_analysis_attempts: 2
+  log_limit_per_service: 20
+  log_min_level: WARNING
+
+# Policies enforced by the Safety Agent (rule-based, not decided by the LLM).
+safety:
+  allowed_action_types: [restart, rollback_config]
+  protected_services: []
+  require_managed_container: true   # target must carry the faultproof.managed label
+  require_evidence: true
+  require_target_in_candidates: true
+  max_recovery_attempts: 2
+
+# The "worker" kind is part of the existing service schema. Dependencies point from a component to what it
+# needs: the API needs the queue and a live worker (a notification is only done once the worker processed
+# it); the worker needs the queue.
+services:
+  - id: api
+    kind: http
+    container: notify-api
+    base_url: http://127.0.0.1:8300
+    health_url: http://127.0.0.1:8300/health
+    logs_url: http://127.0.0.1:8300/logs
+    dependencies: [queue, worker]
+    allowed_actions: [restart, rollback_config]
+
+  - id: worker
+    kind: worker
+    container: notify-worker
+    base_url: http://127.0.0.1:8301
+    health_url: http://127.0.0.1:8301/health
+    logs_url: http://127.0.0.1:8301/logs
+    dependencies: [queue]
+    allowed_actions: [restart, rollback_config]
+
+  - id: queue
+    kind: datastore
+    container: notify-queue
+    dependencies: []
+    allowed_actions: [restart]
+
+verification:
+  endpoint: http://127.0.0.1:8300/notify-test   # sends a test notification and waits until the worker processed it
+  expected_status: 200
+  settle_s: 3
+  timeout_s: 30
+  interval_s: 2
+  required_passes: 2
+  max_latency_s: 1.0   # the end-to-end delivery must also be fast (a slow worker still answers 200)

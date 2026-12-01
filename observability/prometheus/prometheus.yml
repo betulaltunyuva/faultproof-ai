@@ -11,3 +11,10 @@ scrape_configs:
         labels: { system: commerce-demo, service: order }
       - targets: ["inventory:8000"]
         labels: { system: commerce-demo, service: inventory }
+
+  - job_name: notification-demo
+    static_configs:
+      - targets: ["notify-api:8000"]
+        labels: { system: notification-demo, service: api }
+      - targets: ["notify-worker:8000"]
+        labels: { system: notification-demo, service: worker }
