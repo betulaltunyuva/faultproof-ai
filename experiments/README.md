@@ -47,6 +47,9 @@ backend\.venv\Scripts\python.exe scripts\run_experiments.py --provider gemini --
 
 # report
 backend\.venv\Scripts\python.exe scripts\experiment_report.py --labels phase5 --mock-labels trial-mock --commentary experiments\reports\phase5_findings.md
+
+# only refresh the dashboard's data (phase5_summary.json); the committed report stays as it is
+backend\.venv\Scripts\python.exe scripts\experiment_report.py --labels phase5 --mock-labels trial-mock --summary-only
 ```
 
 With a real LLM, runs are spaced (`--llm-gap-s`) to stay inside free-tier limits, and a run that failed only because the

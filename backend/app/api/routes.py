@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 
 from app.adapters.system_registry import SystemRegistry
+from app.api.experiments import router as experiments_router
 from app.api.history import MetricsHistory, fetch_history
 from app.schemas.decision import AgentDecision
 from app.schemas.incident import IncidentRecord
@@ -13,6 +14,7 @@ from app.tools.health import probe_system
 from app.tools.prometheus import PrometheusError
 
 router = APIRouter(prefix="/api")
+router.include_router(experiments_router)
 
 
 def _registry(request: Request) -> SystemRegistry:

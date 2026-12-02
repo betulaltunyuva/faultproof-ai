@@ -250,7 +250,7 @@ Full report with every run, the limits and the measurement fixes:
 
 ```
 backend/            FastAPI API and the agents (app/agents), LLM layer (app/llm), tools, schemas, SQLite
-frontend/           Dashboard: topology, incident timeline, performance charts
+frontend/           Dashboard: topology, incident timeline, performance charts, experiment results
 recovery-executor/  The only component allowed to act on Docker (allow-listed, audited)
 demo-apps/          The system we break on purpose (commerce: gateway -> order -> inventory -> redis)
 observability/      Prometheus configuration
@@ -347,6 +347,8 @@ verified with a real notification, in 60-82 s from the fault.
 | GET | `/api/systems/{id}/status` | Live health of every service + the real transaction (status and latency) |
 | GET | `/api/systems/{id}/metrics/history` | Error rate and p95 latency per service (from Prometheus) |
 | GET | `/api/incidents`, `/api/incidents/{id}` | Incidents with their shared `IncidentState` |
+| GET | `/api/experiments/summary` | Phase 5 results (k/n and 95% intervals) from the committed `experiments/reports/phase5_summary.json` |
+| GET | `/api/experiments/report` | The full Markdown experiment report |
 | GET | `/api/incidents/{id}/decisions` | Every agent decision: input summary, output, status, time |
 
 The API is read-only; only the agents (through the recovery executor) can change the system.
@@ -375,7 +377,7 @@ backend\.venv\Scripts\python.exe scripts\phase4_completion_test.py --provider mo
 | 3 | LangGraph Orchestrator, Diagnosis and Planning (Gemini), dependency analysis | ✅ |
 | 4 | Safety, Recovery, Verification, recovery executor | ✅ |
 | 5 | Fault experiments and baseline comparison | ✅ |
-| 6 | Dashboard (topology, incident timeline, charts) | ✅ |
+| 6 | Dashboard (topology, incident timeline, charts, experiment results page) | ✅ |
 | 5b | Second demo system (notification API + queue + worker), run by the unchanged agents with only `systems/notification.yaml` | ✅ (3 of 3 faults diagnosed, repaired and verified with Gemini and with the mock LLM) |
 
 ---

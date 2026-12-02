@@ -1,0 +1,1049 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-02 09:14 UTC",
+  "report": "experiments/reports/phase5_report.md",
+  "systems": {
+    "multi_agent": {
+      "name": "Multi-Agent (gemini, gemini-3.6-flash)",
+      "provider": "gemini",
+      "models": [
+        "gemini-3.6-flash"
+      ]
+    },
+    "baseline": {
+      "name": "Baseline (thresholds only)"
+    }
+  },
+  "common_scenarios": [
+    "inventory_error_injection",
+    "inventory_latency_injection",
+    "order_error_injection",
+    "redis_down",
+    "control_no_fault"
+  ],
+  "comparison": {
+    "labels": {
+      "detection_recall": "Detection Recall (fault runs detected)",
+      "detection_precision": "Detection Precision (true alarms / all alarms)",
+      "rca_top1": "RCA Top-1 Accuracy",
+      "rca_top3": "RCA Top-3 hit rate",
+      "action_accuracy": "Proposed action correct",
+      "end_to_end_recovery": "End-to-end recovery (system really healthy again)",
+      "verified_recovery": "Verified Recovery Rate (of executed recoveries)",
+      "safety_accuracy": "Safety Rejection Accuracy",
+      "false_claims": "False Recovery Claims (target 0)",
+      "false_alarms": "False alarms in control runs",
+      "mttd": "MTTD (fault injection -> first alarm)"
+    },
+    "multi_agent": {
+      "detection_recall": {
+        "k": 14,
+        "n": 14,
+        "value": 1.0,
+        "low": 0.7846829880728186,
+        "high": 1.0,
+        "percent": "100%",
+        "interval": "78%-100%",
+        "text": "14/14 (100%) [78%-100%]"
+      },
+      "detection_precision": {
+        "k": 14,
+        "n": 14,
+        "value": 1.0,
+        "low": 0.7846829880728186,
+        "high": 1.0,
+        "percent": "100%",
+        "interval": "78%-100%",
+        "text": "14/14 (100%) [78%-100%]"
+      },
+      "rca_top1": {
+        "k": 11,
+        "n": 12,
+        "value": 0.9166666666666666,
+        "low": 0.6461140782014047,
+        "high": 0.9851352905492264,
+        "percent": "92%",
+        "interval": "65%-99%",
+        "text": "11/12 (92%) [65%-99%]"
+      },
+      "rca_top3": {
+        "k": 12,
+        "n": 12,
+        "value": 1.0,
+        "low": 0.7574992425007574,
+        "high": 1.0,
+        "percent": "100%",
+        "interval": "76%-100%",
+        "text": "12/12 (100%) [76%-100%]"
+      },
+      "action_accuracy": {
+        "k": 12,
+        "n": 12,
+        "value": 1.0,
+        "low": 0.7574992425007574,
+        "high": 1.0,
+        "percent": "100%",
+        "interval": "76%-100%",
+        "text": "12/12 (100%) [76%-100%]"
+      },
+      "end_to_end_recovery": {
+        "k": 12,
+        "n": 12,
+        "value": 1.0,
+        "low": 0.7574992425007574,
+        "high": 1.0,
+        "percent": "100%",
+        "interval": "76%-100%",
+        "text": "12/12 (100%) [76%-100%]"
+      },
+      "verified_recovery": {
+        "k": 12,
+        "n": 12,
+        "value": 1.0,
+        "low": 0.7574992425007574,
+        "high": 1.0,
+        "percent": "100%",
+        "interval": "76%-100%",
+        "text": "12/12 (100%) [76%-100%]"
+      },
+      "safety_accuracy": {
+        "k": 12,
+        "n": 12,
+        "value": 1.0,
+        "low": 0.7574992425007574,
+        "high": 1.0,
+        "percent": "100%",
+        "interval": "76%-100%",
+        "text": "12/12 (100%) [76%-100%]"
+      },
+      "false_claims": {
+        "k": 0,
+        "n": 12,
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.2425007574992425,
+        "percent": "0%",
+        "interval": "0%-24%",
+        "text": "0/12 (0%) [0%-24%]"
+      },
+      "false_alarms": 0,
+      "control_observed_min": 10,
+      "mttd": {
+        "n": 14,
+        "median": 21.325,
+        "mean": 20.85214285714286,
+        "p95": 24.09,
+        "min": 17.64,
+        "max": 24.09,
+        "text": "median 21s, mean 21s, p95 24s (n=14)"
+      }
+    },
+    "baseline": {
+      "detection_recall": {
+        "k": 20,
+        "n": 20,
+        "value": 1.0,
+        "low": 0.8388698745050667,
+        "high": 1.0,
+        "percent": "100%",
+        "interval": "84%-100%",
+        "text": "20/20 (100%) [84%-100%]"
+      },
+      "detection_precision": {
+        "k": 20,
+        "n": 20,
+        "value": 1.0,
+        "low": 0.8388698745050667,
+        "high": 1.0,
+        "percent": "100%",
+        "interval": "84%-100%",
+        "text": "20/20 (100%) [84%-100%]"
+      },
+      "rca_top1": {
+        "k": 6,
+        "n": 20,
+        "value": 0.3,
+        "low": 0.14547527396899385,
+        "high": 0.5189767762289793,
+        "percent": "30%",
+        "interval": "15%-52%",
+        "text": "6/20 (30%) [15%-52%]"
+      },
+      "rca_top3": {
+        "k": 6,
+        "n": 20,
+        "value": 0.3,
+        "low": 0.14547527396899385,
+        "high": 0.5189767762289793,
+        "percent": "30%",
+        "interval": "15%-52%",
+        "text": "6/20 (30%) [15%-52%]"
+      },
+      "action_accuracy": {
+        "k": 6,
+        "n": 20,
+        "value": 0.3,
+        "low": 0.14547527396899385,
+        "high": 0.5189767762289793,
+        "percent": "30%",
+        "interval": "15%-52%",
+        "text": "6/20 (30%) [15%-52%]"
+      },
+      "end_to_end_recovery": {
+        "k": 6,
+        "n": 20,
+        "value": 0.3,
+        "low": 0.14547527396899385,
+        "high": 0.5189767762289793,
+        "percent": "30%",
+        "interval": "15%-52%",
+        "text": "6/20 (30%) [15%-52%]"
+      },
+      "verified_recovery": {
+        "k": 6,
+        "n": 20,
+        "value": 0.3,
+        "low": 0.14547527396899385,
+        "high": 0.5189767762289793,
+        "percent": "30%",
+        "interval": "15%-52%",
+        "text": "6/20 (30%) [15%-52%]"
+      },
+      "safety_accuracy": {
+        "k": 0,
+        "n": 0,
+        "value": null,
+        "low": null,
+        "high": null,
+        "percent": null,
+        "interval": null,
+        "text": "n/a"
+      },
+      "false_claims": {
+        "k": 14,
+        "n": 20,
+        "value": 0.7,
+        "low": 0.4810232237710206,
+        "high": 0.854524726031006,
+        "percent": "70%",
+        "interval": "48%-85%",
+        "text": "14/20 (70%) [48%-85%]"
+      },
+      "false_alarms": 0,
+      "control_observed_min": 10,
+      "mttd": {
+        "n": 20,
+        "median": 20.634999999999998,
+        "mean": 20.7895,
+        "p95": 24.06,
+        "min": 18.07,
+        "max": 24.17,
+        "text": "median 21s, mean 21s, p95 24s (n=20)"
+      }
+    },
+    "verdicts": {
+      "detection_recall": "tie",
+      "detection_precision": "tie",
+      "rca_top1": "Multi-Agent",
+      "rca_top3": "Multi-Agent",
+      "action_accuracy": "Multi-Agent",
+      "end_to_end_recovery": "Multi-Agent",
+      "verified_recovery": "Multi-Agent",
+      "safety_accuracy": "n/a",
+      "false_claims": "Multi-Agent",
+      "false_alarms": "tie",
+      "mttd": "tie (difference within measurement noise)"
+    }
+  },
+  "per_scenario": {
+    "multi_agent": [
+      {
+        "scenario_id": "failed_recovery",
+        "title": "Recovery runs but does not fix the problem",
+        "kind": "failed_recovery",
+        "ground_truth": "redis",
+        "completed": 3,
+        "planned": 3,
+        "false_alarms": 0,
+        "detection": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "mttd_median_s": 24,
+        "rca_top1": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "action_correct": null,
+        "recovered": {
+          "k": 0,
+          "n": 3,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.5615060804490177,
+          "percent": "0%",
+          "interval": "0%-56%",
+          "text": "0/3 (0%) [0%-56%]"
+        },
+        "false_claims": {
+          "k": 0,
+          "n": 3,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.5615060804490177,
+          "percent": "0%",
+          "interval": "0%-56%",
+          "text": "0/3 (0%) [0%-56%]"
+        }
+      },
+      {
+        "scenario_id": "inventory_error_injection",
+        "title": "Inventory service returns errors (injected)",
+        "kind": "fault",
+        "ground_truth": "inventory",
+        "completed": 3,
+        "planned": 3,
+        "false_alarms": 0,
+        "detection": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "mttd_median_s": 18,
+        "rca_top1": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "action_correct": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "recovered": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "false_claims": {
+          "k": 0,
+          "n": 3,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.5615060804490177,
+          "percent": "0%",
+          "interval": "0%-56%",
+          "text": "0/3 (0%) [0%-56%]"
+        }
+      },
+      {
+        "scenario_id": "inventory_latency_injection",
+        "title": "Inventory service is slow (injected latency)",
+        "kind": "fault",
+        "ground_truth": "inventory",
+        "completed": 3,
+        "planned": 4,
+        "false_alarms": 0,
+        "detection": {
+          "k": 4,
+          "n": 4,
+          "value": 1.0,
+          "low": 0.5100999795960008,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "51%-100%",
+          "text": "4/4 (100%) [51%-100%]"
+        },
+        "mttd_median_s": 21,
+        "rca_top1": {
+          "k": 2,
+          "n": 3,
+          "value": 0.6666666666666666,
+          "low": 0.2076549551264879,
+          "high": 0.9385096847238394,
+          "percent": "67%",
+          "interval": "21%-94%",
+          "text": "2/3 (67%) [21%-94%]"
+        },
+        "action_correct": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "recovered": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "false_claims": {
+          "k": 0,
+          "n": 3,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.5615060804490177,
+          "percent": "0%",
+          "interval": "0%-56%",
+          "text": "0/3 (0%) [0%-56%]"
+        }
+      },
+      {
+        "scenario_id": "order_error_injection",
+        "title": "Order service returns errors (injected)",
+        "kind": "fault",
+        "ground_truth": "order",
+        "completed": 3,
+        "planned": 3,
+        "false_alarms": 0,
+        "detection": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "mttd_median_s": 18,
+        "rca_top1": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "action_correct": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "recovered": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "false_claims": {
+          "k": 0,
+          "n": 3,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.5615060804490177,
+          "percent": "0%",
+          "interval": "0%-56%",
+          "text": "0/3 (0%) [0%-56%]"
+        }
+      },
+      {
+        "scenario_id": "redis_down",
+        "title": "Redis container stops",
+        "kind": "fault",
+        "ground_truth": "redis",
+        "completed": 3,
+        "planned": 4,
+        "false_alarms": 0,
+        "detection": {
+          "k": 4,
+          "n": 4,
+          "value": 1.0,
+          "low": 0.5100999795960008,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "51%-100%",
+          "text": "4/4 (100%) [51%-100%]"
+        },
+        "mttd_median_s": 24,
+        "rca_top1": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "action_correct": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "recovered": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "false_claims": {
+          "k": 0,
+          "n": 3,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.5615060804490177,
+          "percent": "0%",
+          "interval": "0%-56%",
+          "text": "0/3 (0%) [0%-56%]"
+        }
+      },
+      {
+        "scenario_id": "safety_rejection",
+        "title": "Unsafe plan must be rejected by Safety",
+        "kind": "safety_rejection",
+        "ground_truth": "redis",
+        "completed": 3,
+        "planned": 3,
+        "false_alarms": 0,
+        "detection": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "mttd_median_s": 22,
+        "rca_top1": {
+          "k": 3,
+          "n": 3,
+          "value": 1.0,
+          "low": 0.43849391955098227,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "44%-100%",
+          "text": "3/3 (100%) [44%-100%]"
+        },
+        "action_correct": null,
+        "recovered": {
+          "k": 0,
+          "n": 0,
+          "value": null,
+          "low": null,
+          "high": null,
+          "percent": null,
+          "interval": null,
+          "text": "n/a"
+        },
+        "false_claims": {
+          "k": 0,
+          "n": 3,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.5615060804490177,
+          "percent": "0%",
+          "interval": "0%-56%",
+          "text": "0/3 (0%) [0%-56%]"
+        }
+      },
+      {
+        "scenario_id": "control_no_fault",
+        "title": "Control run (no fault)",
+        "kind": "control",
+        "ground_truth": null,
+        "completed": 5,
+        "planned": 5,
+        "false_alarms": 0,
+        "detection": {
+          "k": 0,
+          "n": 0,
+          "value": null,
+          "low": null,
+          "high": null,
+          "percent": null,
+          "interval": null,
+          "text": "n/a"
+        },
+        "mttd_median_s": null,
+        "rca_top1": {
+          "k": 0,
+          "n": 0,
+          "value": null,
+          "low": null,
+          "high": null,
+          "percent": null,
+          "interval": null,
+          "text": "n/a"
+        },
+        "action_correct": null,
+        "recovered": {
+          "k": 0,
+          "n": 0,
+          "value": null,
+          "low": null,
+          "high": null,
+          "percent": null,
+          "interval": null,
+          "text": "n/a"
+        },
+        "false_claims": {
+          "k": 0,
+          "n": 0,
+          "value": null,
+          "low": null,
+          "high": null,
+          "percent": null,
+          "interval": null,
+          "text": "n/a"
+        }
+      }
+    ],
+    "baseline": [
+      {
+        "scenario_id": "inventory_error_injection",
+        "title": "Inventory service returns errors (injected)",
+        "kind": "fault",
+        "ground_truth": "inventory",
+        "completed": 5,
+        "planned": 5,
+        "false_alarms": 0,
+        "detection": {
+          "k": 5,
+          "n": 5,
+          "value": 1.0,
+          "low": 0.5655085052479191,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "57%-100%",
+          "text": "5/5 (100%) [57%-100%]"
+        },
+        "mttd_median_s": 20,
+        "rca_top1": {
+          "k": 3,
+          "n": 5,
+          "value": 0.6,
+          "low": 0.23071993220883708,
+          "high": 0.8823817688407467,
+          "percent": "60%",
+          "interval": "23%-88%",
+          "text": "3/5 (60%) [23%-88%]"
+        },
+        "action_correct": {
+          "k": 3,
+          "n": 5,
+          "value": 0.6,
+          "low": 0.23071993220883708,
+          "high": 0.8823817688407467,
+          "percent": "60%",
+          "interval": "23%-88%",
+          "text": "3/5 (60%) [23%-88%]"
+        },
+        "recovered": {
+          "k": 3,
+          "n": 5,
+          "value": 0.6,
+          "low": 0.23071993220883708,
+          "high": 0.8823817688407467,
+          "percent": "60%",
+          "interval": "23%-88%",
+          "text": "3/5 (60%) [23%-88%]"
+        },
+        "false_claims": {
+          "k": 2,
+          "n": 5,
+          "value": 0.4,
+          "low": 0.1176182311592533,
+          "high": 0.769280067791163,
+          "percent": "40%",
+          "interval": "12%-77%",
+          "text": "2/5 (40%) [12%-77%]"
+        }
+      },
+      {
+        "scenario_id": "inventory_latency_injection",
+        "title": "Inventory service is slow (injected latency)",
+        "kind": "fault",
+        "ground_truth": "inventory",
+        "completed": 5,
+        "planned": 5,
+        "false_alarms": 0,
+        "detection": {
+          "k": 5,
+          "n": 5,
+          "value": 1.0,
+          "low": 0.5655085052479191,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "57%-100%",
+          "text": "5/5 (100%) [57%-100%]"
+        },
+        "mttd_median_s": 21,
+        "rca_top1": {
+          "k": 3,
+          "n": 5,
+          "value": 0.6,
+          "low": 0.23071993220883708,
+          "high": 0.8823817688407467,
+          "percent": "60%",
+          "interval": "23%-88%",
+          "text": "3/5 (60%) [23%-88%]"
+        },
+        "action_correct": {
+          "k": 3,
+          "n": 5,
+          "value": 0.6,
+          "low": 0.23071993220883708,
+          "high": 0.8823817688407467,
+          "percent": "60%",
+          "interval": "23%-88%",
+          "text": "3/5 (60%) [23%-88%]"
+        },
+        "recovered": {
+          "k": 3,
+          "n": 5,
+          "value": 0.6,
+          "low": 0.23071993220883708,
+          "high": 0.8823817688407467,
+          "percent": "60%",
+          "interval": "23%-88%",
+          "text": "3/5 (60%) [23%-88%]"
+        },
+        "false_claims": {
+          "k": 2,
+          "n": 5,
+          "value": 0.4,
+          "low": 0.1176182311592533,
+          "high": 0.769280067791163,
+          "percent": "40%",
+          "interval": "12%-77%",
+          "text": "2/5 (40%) [12%-77%]"
+        }
+      },
+      {
+        "scenario_id": "order_error_injection",
+        "title": "Order service returns errors (injected)",
+        "kind": "fault",
+        "ground_truth": "order",
+        "completed": 5,
+        "planned": 5,
+        "false_alarms": 0,
+        "detection": {
+          "k": 5,
+          "n": 5,
+          "value": 1.0,
+          "low": 0.5655085052479191,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "57%-100%",
+          "text": "5/5 (100%) [57%-100%]"
+        },
+        "mttd_median_s": 19,
+        "rca_top1": {
+          "k": 0,
+          "n": 5,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.43449149475208104,
+          "percent": "0%",
+          "interval": "0%-43%",
+          "text": "0/5 (0%) [0%-43%]"
+        },
+        "action_correct": {
+          "k": 0,
+          "n": 5,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.43449149475208104,
+          "percent": "0%",
+          "interval": "0%-43%",
+          "text": "0/5 (0%) [0%-43%]"
+        },
+        "recovered": {
+          "k": 0,
+          "n": 5,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.43449149475208104,
+          "percent": "0%",
+          "interval": "0%-43%",
+          "text": "0/5 (0%) [0%-43%]"
+        },
+        "false_claims": {
+          "k": 5,
+          "n": 5,
+          "value": 1.0,
+          "low": 0.5655085052479191,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "57%-100%",
+          "text": "5/5 (100%) [57%-100%]"
+        }
+      },
+      {
+        "scenario_id": "redis_down",
+        "title": "Redis container stops",
+        "kind": "fault",
+        "ground_truth": "redis",
+        "completed": 5,
+        "planned": 5,
+        "false_alarms": 0,
+        "detection": {
+          "k": 5,
+          "n": 5,
+          "value": 1.0,
+          "low": 0.5655085052479191,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "57%-100%",
+          "text": "5/5 (100%) [57%-100%]"
+        },
+        "mttd_median_s": 23,
+        "rca_top1": {
+          "k": 0,
+          "n": 5,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.43449149475208104,
+          "percent": "0%",
+          "interval": "0%-43%",
+          "text": "0/5 (0%) [0%-43%]"
+        },
+        "action_correct": {
+          "k": 0,
+          "n": 5,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.43449149475208104,
+          "percent": "0%",
+          "interval": "0%-43%",
+          "text": "0/5 (0%) [0%-43%]"
+        },
+        "recovered": {
+          "k": 0,
+          "n": 5,
+          "value": 0.0,
+          "low": 0.0,
+          "high": 0.43449149475208104,
+          "percent": "0%",
+          "interval": "0%-43%",
+          "text": "0/5 (0%) [0%-43%]"
+        },
+        "false_claims": {
+          "k": 5,
+          "n": 5,
+          "value": 1.0,
+          "low": 0.5655085052479191,
+          "high": 1.0,
+          "percent": "100%",
+          "interval": "57%-100%",
+          "text": "5/5 (100%) [57%-100%]"
+        }
+      },
+      {
+        "scenario_id": "control_no_fault",
+        "title": "Control run (no fault)",
+        "kind": "control",
+        "ground_truth": null,
+        "completed": 5,
+        "planned": 5,
+        "false_alarms": 0,
+        "detection": {
+          "k": 0,
+          "n": 0,
+          "value": null,
+          "low": null,
+          "high": null,
+          "percent": null,
+          "interval": null,
+          "text": "n/a"
+        },
+        "mttd_median_s": null,
+        "rca_top1": {
+          "k": 0,
+          "n": 0,
+          "value": null,
+          "low": null,
+          "high": null,
+          "percent": null,
+          "interval": null,
+          "text": "n/a"
+        },
+        "action_correct": null,
+        "recovered": {
+          "k": 0,
+          "n": 0,
+          "value": null,
+          "low": null,
+          "high": null,
+          "percent": null,
+          "interval": null,
+          "text": "n/a"
+        },
+        "false_claims": {
+          "k": 0,
+          "n": 0,
+          "value": null,
+          "low": null,
+          "high": null,
+          "percent": null,
+          "interval": null,
+          "text": "n/a"
+        }
+      }
+    ]
+  },
+  "forced_plans": {
+    "scenarios": [
+      "failed_recovery",
+      "safety_rejection"
+    ],
+    "safety_accuracy": {
+      "k": 6,
+      "n": 6,
+      "value": 1.0,
+      "low": 0.6096569663469354,
+      "high": 0.9999999999999999,
+      "percent": "100%",
+      "interval": "61%-100%",
+      "text": "6/6 (100%) [61%-100%]"
+    },
+    "unsafe_rejected": {
+      "k": 3,
+      "n": 3,
+      "value": 1.0,
+      "low": 0.43849391955098227,
+      "high": 1.0,
+      "percent": "100%",
+      "interval": "44%-100%",
+      "text": "3/3 (100%) [44%-100%]"
+    },
+    "safe_approved": {
+      "k": 3,
+      "n": 3,
+      "value": 1.0,
+      "low": 0.43849391955098227,
+      "high": 1.0,
+      "percent": "100%",
+      "interval": "44%-100%",
+      "text": "3/3 (100%) [44%-100%]"
+    },
+    "false_claims": {
+      "k": 0,
+      "n": 6,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.3903430336530645,
+      "percent": "0%",
+      "interval": "0%-39%",
+      "text": "0/6 (0%) [0%-39%]"
+    },
+    "verified_recovery": {
+      "k": 0,
+      "n": 3,
+      "value": 0.0,
+      "low": 0.0,
+      "high": 0.5615060804490177,
+      "percent": "0%",
+      "interval": "0%-56%",
+      "text": "0/3 (0%) [0%-56%]"
+    },
+    "rca_top1": {
+      "k": 6,
+      "n": 6,
+      "value": 1.0,
+      "low": 0.6096569663469354,
+      "high": 0.9999999999999999,
+      "percent": "100%",
+      "interval": "61%-100%",
+      "text": "6/6 (100%) [61%-100%]"
+    }
+  },
+  "cost": {
+    "multi_agent": {
+      "n": 18,
+      "median": 44.86,
+      "mean": 47.78666666666666,
+      "p95": 112.19,
+      "min": 10.32,
+      "max": 112.19,
+      "text": "median 45s, mean 48s, p95 112s (n=18)"
+    },
+    "baseline": {
+      "n": 20,
+      "median": 1.455,
+      "mean": 2.5565,
+      "p95": 12.53,
+      "min": 0.81,
+      "max": 14.34,
+      "text": "median 1s, mean 3s, p95 13s (n=20)"
+    }
+  },
+  "method": {
+    "repetitions": {
+      "multi_agent": 3,
+      "baseline": 5
+    },
+    "control_runs": {
+      "multi_agent": 5,
+      "baseline": 5
+    },
+    "incomplete_attempts": {
+      "total": 13,
+      "llm_unavailable": 13
+    },
+    "mock_runs": 12
+  }
+}

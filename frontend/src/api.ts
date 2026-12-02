@@ -93,6 +93,91 @@ export interface MetricsHistory {
   services: { service_id: string; points: SeriesPoint[] }[]
 }
 
+export interface Rate {
+  k: number
+  n: number
+  value: number | null
+  low: number | null
+  high: number | null
+  percent: string | null
+  interval: string | null
+  /** The rate exactly as phase5_report.md prints it, e.g. "11/12 (92%) [65%-99%]". */
+  text: string
+}
+
+export interface TimeStats {
+  n: number
+  median: number
+  mean: number
+  p95: number
+  min: number
+  max: number
+  text: string
+}
+
+export type RateKey =
+  | 'detection_recall'
+  | 'detection_precision'
+  | 'rca_top1'
+  | 'rca_top3'
+  | 'action_accuracy'
+  | 'end_to_end_recovery'
+  | 'verified_recovery'
+  | 'safety_accuracy'
+  | 'false_claims'
+
+export interface SystemMetrics extends Record<RateKey, Rate> {
+  false_alarms: number
+  control_observed_min: number
+  mttd: TimeStats | null
+}
+
+export interface ScenarioRow {
+  scenario_id: string
+  title: string
+  kind: 'fault' | 'control' | 'safety_rejection' | 'failed_recovery'
+  ground_truth: string | null
+  completed: number
+  planned: number
+  false_alarms: number
+  detection: Rate
+  mttd_median_s: number | null
+  rca_top1: Rate
+  action_correct: Rate | null
+  recovered: Rate
+  false_claims: Rate
+}
+
+export interface ExperimentSummary {
+  schema_version: number
+  generated_at: string
+  report: string
+  systems: { multi_agent: { name: string; provider: string; models: string[] }; baseline: { name: string } }
+  common_scenarios: string[]
+  comparison: {
+    multi_agent: SystemMetrics
+    baseline: SystemMetrics
+    verdicts: Record<string, string>
+  }
+  per_scenario: { multi_agent: ScenarioRow[]; baseline: ScenarioRow[] }
+  forced_plans: {
+    scenarios: string[]
+    safety_accuracy: Rate
+    unsafe_rejected: Rate
+    safe_approved: Rate
+    false_claims: Rate
+    verified_recovery: Rate
+    rca_top1: Rate
+  }
+  cost: { multi_agent: TimeStats | null; baseline: TimeStats | null }
+  method: {
+    repetitions: { multi_agent: number; baseline: number }
+    control_runs: { multi_agent: number; baseline: number }
+    incomplete_attempts: { total: number; llm_unavailable: number }
+    mock_runs: number
+  }
+}
+
 async function getJson<T>(path: string): Promise<T> {
   const resp = await fetch(path)
   if (!resp.ok) throw new Error(`${path} → HTTP ${resp.status}`)
@@ -104,6 +189,7 @@ export const api = {
   status: (systemId: string) => getJson<SystemStatus>(`/api/systems/${systemId}/status`),
   incidents: (systemId: string) => getJson<Incident[]>(`/api/incidents?system_id=${encodeURIComponent(systemId)}&limit=100`),
   decisions: (incidentId: string) => getJson<AgentDecision[]>(`/api/incidents/${incidentId}/decisions`),
+  experimentSummary: () => getJson<ExperimentSummary>('/api/experiments/summary'),
   history: (systemId: string, minutes: number) =>
     getJson<MetricsHistory>(`/api/systems/${systemId}/metrics/history?minutes=${minutes}`),
 }
