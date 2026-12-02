@@ -265,9 +265,9 @@ def run_scenario(key: str, provider: str) -> None:
             print(f"  {incident_id} opened after {time.monotonic() - t0:.0f}s; symptoms: {found[0]['symptoms']}", flush=True)
 
             finished = wait_until(
-                lambda: any(d["agent"] == "orchestrator" for d in api(f"/api/incidents/{incident_id}/decisions")), 240, 2.0
-            )
-            if not check(bool(finished), "Orchestrator finished within 240s"):
+                lambda: any(d["agent"] == "orchestrator" for d in api(f"/api/incidents/{incident_id}/decisions")), 600, 2.0
+            )  # a real LLM may need up to 120 s per request, with retries (mock finishes in seconds)
+            if not check(bool(finished), "Orchestrator finished within 600s"):
                 show_decisions(api(f"/api/incidents/{incident_id}/decisions"))
                 return
             print(f"  finished {time.monotonic() - t0:.0f}s after the fault", flush=True)

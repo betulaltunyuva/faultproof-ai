@@ -33,7 +33,7 @@ class GeminiProvider(LLMProvider):
         model: str,
         api_key: str,
         *,
-        timeout_s: float = 60.0,
+        timeout_s: float = 120.0,  # gemini-3.x on the free tier often needs more than 60 s under load
         max_retries: int = 4,
         base_delay_s: float = 3.0,
         max_delay_s: float = 30.0,

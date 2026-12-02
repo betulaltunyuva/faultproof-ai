@@ -332,6 +332,10 @@ the backend loads every file in `systems/`, and the dashboard switches systems w
 backend\.venv\Scripts\python.exe scripts\notification_completion_test.py --provider mock
 ```
 
+With the real model (`--provider gemini`), all three faults on this system the agents had never seen before
+(worker stopped, queue stopped, worker error injection) were diagnosed correctly, repaired through the executor and
+verified with a real notification, in 60-82 s from the fault.
+
 ---
 
 ## API
@@ -372,7 +376,7 @@ backend\.venv\Scripts\python.exe scripts\phase4_completion_test.py --provider mo
 | 4 | Safety, Recovery, Verification, recovery executor | ✅ |
 | 5 | Fault experiments and baseline comparison | ✅ |
 | 6 | Dashboard (topology, incident timeline, charts) | ✅ |
-| 5b | Second demo system (notification API + queue + worker), run by the unchanged agents with only `systems/notification.yaml` | ✅ (mock LLM: 3 faults recovered; Gemini run pending) |
+| 5b | Second demo system (notification API + queue + worker), run by the unchanged agents with only `systems/notification.yaml` | ✅ (3 of 3 faults diagnosed, repaired and verified with Gemini and with the mock LLM) |
 
 ---
 
