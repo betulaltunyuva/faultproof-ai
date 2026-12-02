@@ -1,6 +1,8 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { api } from './api'
+import Approvals from './Approvals'
 import Incidents from './Incidents'
+import Traces from './Traces'
 import { fmtTime } from './format'
 import { HEALTH } from './health'
 import { Badge, Card } from './ui'
@@ -72,6 +74,8 @@ export default function LiveSystem() {
         </div>
       )}
 
+      <Approvals />
+
       {system && (
         <>
           <Card
@@ -133,6 +137,7 @@ export default function LiveSystem() {
             )}
           </Card>
 
+          <Traces systemId={system.system_id} />
           <Incidents incidents={incidents ?? []} />
         </>
       )}

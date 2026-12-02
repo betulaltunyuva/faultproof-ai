@@ -69,6 +69,10 @@ class ThresholdBaseline:
         self._executor = executor
         self._tasks: set[asyncio.Task[Any]] = set()
 
+    def choose(self, affected: list[str], metrics: MetricsSnapshot | None) -> tuple[str, str]:
+        """Which service to treat as the root cause. The default is the threshold baseline's 'worst service'."""
+        return pick_worst(affected, metrics, [s.id for s in self.system.services])
+
     def schedule(self, incident_id: str) -> None:
         task = asyncio.create_task(self._handle(incident_id), name=f"baseline-{incident_id}")
         self._tasks.add(task)
@@ -98,8 +102,7 @@ class ThresholdBaseline:
             except PrometheusError:
                 metrics = None
 
-        order = [s.id for s in self.system.services]
-        worst, reason = pick_worst(incident.affected_services, metrics, order)
+        worst, reason = self.choose(incident.affected_services, metrics)
         container = self.system.service(worst).container  # type: ignore[union-attr]
         now = lambda: datetime.now(timezone.utc).isoformat(timespec="milliseconds")  # noqa: E731
 
@@ -127,7 +130,11 @@ class ThresholdBaseline:
 
 
 def create_baseline_app(
-    registry: SystemRegistry, db_path: str, executor_url: str, http_timeout_s: float = 2.0
+    registry: SystemRegistry,
+    db_path: str,
+    executor_url: str,
+    http_timeout_s: float = 2.0,
+    baseline_cls: type[ThresholdBaseline] = ThresholdBaseline,
 ) -> FastAPI:
     """The same API as the real backend, but incidents are handled by the threshold baseline."""
 
@@ -142,7 +149,7 @@ def create_baseline_app(
         for system in registry.all():
             if system.monitoring is None:
                 continue
-            baseline = ThresholdBaseline(system, http, repo, executor)
+            baseline = baseline_cls(system, http, repo, executor)
             baselines.append(baseline)
             monitor = MonitoringAgent(system, http, repo, on_incident_opened=baseline.schedule)
             tasks.append(asyncio.create_task(monitor.run_forever(), name=f"monitoring-{system.system_id}"))

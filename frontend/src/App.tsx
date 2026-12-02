@@ -1,17 +1,23 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
+import AiStatus from './AiStatus'
 
 // Each page (and its chart libraries) is a separate chunk, loaded when its tab is first opened.
 const LiveSystem = lazy(() => import('./LiveSystem'))
 const Experiments = lazy(() => import('./Experiments'))
+const ChaosLab = lazy(() => import('./ChaosLab'))
+const Memory = lazy(() => import('./Memory'))
 
 const TABS = [
   { id: 'live', label: 'Live system' },
+  { id: 'lab', label: 'Chaos Lab' },
+  { id: 'memory', label: 'Memory' },
   { id: 'experiments', label: 'Experiments' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
 function tabFromHash(): TabId {
-  return window.location.hash === '#experiments' ? 'experiments' : 'live'
+  const hash = window.location.hash.replace('#', '')
+  return TABS.some((t) => t.id === hash) ? (hash as TabId) : 'live'
 }
 
 export default function App() {
@@ -37,6 +43,7 @@ export default function App() {
           </h1>
           <p className="text-sm text-slate-400">Detect. Diagnose. Recover. Verify.</p>
         </div>
+        <AiStatus />
         <nav className="flex gap-1 rounded-lg border border-slate-800 bg-slate-900/70 p-1" aria-label="Pages">
           {TABS.map((t) => (
             <button
@@ -54,7 +61,7 @@ export default function App() {
       </header>
 
       <Suspense fallback={<p className="text-sm text-slate-400">Loading…</p>}>
-        {tab === 'live' ? <LiveSystem /> : <Experiments />}
+        {tab === 'live' ? <LiveSystem /> : tab === 'lab' ? <ChaosLab /> : tab === 'memory' ? <Memory /> : <Experiments />}
       </Suspense>
     </div>
   )

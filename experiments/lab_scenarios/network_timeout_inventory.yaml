@@ -1,0 +1,9 @@
+id: network_timeout_inventory
+title: Dead network link order -> inventory (Toxiproxy)
+description: >
+  A timeout toxic on the Toxiproxy link between order and inventory: connections open but no data arrives. Both
+  services stay healthy. Needs the isolated chaos network (compose.chaos.yaml).
+category: network
+faults:
+  - {type: network, proxy: inventory, toxic: timeout}
+root_causes: [inventory]

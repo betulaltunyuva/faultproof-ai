@@ -11,6 +11,8 @@ from typing import Any
 
 from app.agents.base import AgentRunError
 from app.llm.base import LLMError, LLMInvalidOutput, LLMProvider
+from app.memory.signature import extract_signature
+from app.memory.store import MemoryStore, annotate_options
 from app.schemas.analysis import Evidence, PlanResult
 from app.schemas.incident import IncidentRecord, ProposedAction
 from app.schemas.system import SystemConfig
@@ -35,9 +37,10 @@ class PlanningRun:
 class PlanningAgent:
     name = "planning"
 
-    def __init__(self, system: SystemConfig, llm: LLMProvider) -> None:
+    def __init__(self, system: SystemConfig, llm: LLMProvider, memory: MemoryStore | None = None) -> None:
         self.system = system
         self._llm = llm
+        self._memory = memory
 
     async def run(self, incident: IncidentRecord, evidence: list[Evidence]) -> PlanningRun:
         cited = {i for c in incident.root_cause_candidates for i in c.evidence_ids}
@@ -74,5 +77,31 @@ class PlanningAgent:
                 allowed = opt.type in service.allowed_actions
             options.append({**opt.model_dump(), "allowed_by_system": allowed})
 
-        first = result.options[0]
-        return PlanningRun(summary, result, options, ProposedAction(type=first.type, target=first.target))
+        options = self._apply_history(incident, evidence, options, summary)
+        first = options[0]
+        return PlanningRun(summary, result, options, ProposedAction(type=first["type"], target=first["target"]))
+
+    def _apply_history(
+        self, incident: IncidentRecord, evidence: list[Evidence], options: list[dict[str, Any]], summary: dict[str, Any]
+    ) -> list[dict[str, Any]]:
+        """Warn about actions that failed in similar incidents and put them behind alternatives that did not.
+
+        History only reorders and annotates. A past success is not an approval: Safety checks every action again.
+        """
+        if self._memory is None:
+            return options
+        try:
+            signature = extract_signature(incident.affected_services, [e.model_dump() for e in evidence if e.kind not in ("memory", "probe")])
+            matches = self._memory.search(self.system.system_id, signature, k=3, exclude=incident.incident_id)
+        except Exception:  # noqa: BLE001 - optional
+            return options
+        if not matches:
+            return options
+        summary["similar_incidents"] = [{"incident_id": m.record.incident_id, "similarity": m.similarity} for m in matches]
+        annotate_options(options, matches, {})
+        acting = [o for o in options if o["type"] != "no_action"]
+        if any(o.get("history_warning") for o in acting) and any(not o.get("history_warning") for o in acting):
+            clean = [o for o in options if o["type"] != "no_action" and not o.get("history_warning")]
+            rest = [o for o in options if o not in clean]
+            return clean + rest
+        return options

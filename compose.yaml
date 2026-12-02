@@ -35,6 +35,7 @@ services:
     environment:
       SERVICE_NAME: inventory
       REDIS_URL: redis://redis:6379/0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports: ["127.0.0.1:8102:8000"]
     depends_on: [redis]
 
@@ -48,6 +49,7 @@ services:
     environment:
       SERVICE_NAME: order
       INVENTORY_URL: http://inventory:8000
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports: ["127.0.0.1:8101:8000"]
     depends_on: [inventory]
 
@@ -61,6 +63,7 @@ services:
     environment:
       SERVICE_NAME: gateway
       ORDER_URL: http://order:8000
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports: ["127.0.0.1:8100:8000"]
     depends_on: [order]
 
@@ -100,6 +103,17 @@ services:
       REDIS_URL: redis://notify-queue:6379/0
     ports: ["127.0.0.1:8300:8000"]
     depends_on: [notify-queue]
+
+  # Distributed tracing: the commerce services send OTLP/HTTP spans here; the UI/query API is on localhost only.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    container_name: fp-jaeger
+    restart: unless-stopped
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+      SPAN_STORAGE_TYPE: memory
+      MEMORY_MAX_TRACES: "5000"
+    ports: ["127.0.0.1:16686:16686"]
 
   prometheus:
     image: prom/prometheus:v2.53.0

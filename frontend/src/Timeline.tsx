@@ -107,7 +107,21 @@ function DiagnosisStep({ d }: { d: AgentDecision }) {
   const candidates = arr(d.output.candidates)
   const unc = strs(d.output.uncertainties)
   return (
-    <Step agent="Diagnosis" tone="ok" title={`Root-cause candidates${attemptLabel(d)}`} time={fmtTime(d.created_at)}>
+    <Step
+      agent="Diagnosis"
+      tone={d.output.source === 'fallback' ? 'warn' : 'ok'}
+      title={`Root-cause candidates${attemptLabel(d)}`}
+      time={fmtTime(d.created_at)}
+      badge={
+        d.output.source === 'fallback' ? (
+          <Badge tone="warn" title={str(d.output.fallback_reason)}>
+            rule-based fallback (model unavailable)
+          </Badge>
+        ) : d.output.source === 'mock' ? (
+          <Badge tone="info">mock LLM</Badge>
+        ) : undefined
+      }
+    >
       <ol className="space-y-2">
         {candidates.map((c, i) => {
           const conf = typeof c.confidence === 'number' ? c.confidence : null
@@ -138,6 +152,7 @@ function DiagnosisStep({ d }: { d: AgentDecision }) {
           )
         })}
       </ol>
+      <HypothesisPanel report={d.output.hypothesis_testing as Json | undefined} />
       {unc.length > 0 && (
         <div className="rounded-md border border-amber-500/30 bg-amber-500/5 p-2">
           <div className="text-xs font-semibold uppercase text-amber-300">Uncertainties</div>
@@ -149,6 +164,71 @@ function DiagnosisStep({ d }: { d: AgentDecision }) {
         </div>
       )}
     </Step>
+  )
+}
+
+/** Rival hypotheses, the read-only tests that were run and the final verdict (scores are heuristic, not probabilities). */
+function HypothesisPanel({ report }: { report: Json | undefined }) {
+  if (!report) return null
+  const hypotheses = arr(report.hypotheses)
+  const tests = arr(report.tests)
+  const inconclusive = report.inconclusive === true
+  return (
+    <div className="space-y-2 rounded-md border border-slate-700 bg-slate-900/60 p-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold uppercase text-slate-300">Hypothesis testing</span>
+        {inconclusive ? <Badge tone="warn">inconclusive</Badge> : <Badge tone="ok">conclusive</Badge>}
+        {report.ranking_changed === true && <Badge tone="info">first guess changed</Badge>}
+        <span className="text-xs text-slate-500">{str(report.rounds)} round(s)</span>
+      </div>
+      <p className="text-xs text-slate-300">{str(report.verdict)}</p>
+      <ul className="space-y-1.5">
+        {hypotheses.map((h) => (
+          <li key={str(h.service)} className="rounded bg-slate-800/60 p-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={h.rank_after === 1 ? 'bad' : 'mute'}>#{str(h.rank_after)}</Badge>
+              <span className="font-semibold text-slate-100">{str(h.service)}</span>
+              <span className="text-slate-400">
+                score {Number(h.score).toFixed(2)}
+                {h.llm_confidence != null && ` · model said ${Math.round(Number(h.llm_confidence) * 100)}%`}
+                {h.rank_before != null ? ` · was #${str(h.rank_before)}` : ' · not named by the model'}
+              </span>
+            </div>
+            {strs(h.supporting).length > 0 && (
+              <div className="mt-1 flex flex-wrap items-center gap-1">
+                <span className="text-emerald-300">for:</span>
+                {strs(h.supporting).map((id) => (
+                  <Chip key={id}>{id}</Chip>
+                ))}
+              </div>
+            )}
+            {strs(h.contradicting).map((c) => (
+              <div key={c} className="mt-1 text-red-300">
+                against: {c}
+              </div>
+            ))}
+            {strs(h.missing_evidence).map((m) => (
+              <div key={m} className="mt-1 text-amber-300">
+                missing: {m}
+              </div>
+            ))}
+          </li>
+        ))}
+      </ul>
+      {tests.length > 0 && (
+        <div className="text-xs">
+          <div className="font-semibold text-slate-400">Read-only tests run</div>
+          <ul className="list-disc pl-5 text-slate-300">
+            {tests.map((t, i) => (
+              <li key={i}>
+                {str(t.test)} on {str(t.service)}: {t.ok ? str(t.finding) : `could not run (${str(t.finding)})`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <p className="text-[11px] text-slate-500">{str(report.score_note)}</p>
+    </div>
   )
 }
 
@@ -177,11 +257,40 @@ function PlanningStep({ d }: { d: AgentDecision }) {
                 )}
               </div>
               <p className="mt-1">{str(o.rationale)}</p>
+              {o.history_warning != null && <p className="mt-1 text-xs text-amber-300">History: {str(o.history_warning)}</p>}
+              {o.history_note != null && <p className="mt-1 text-xs text-slate-400">History: {str(o.history_note)}</p>}
             </li>
           )
         })}
       </ol>
     </Step>
+  )
+}
+
+function ApprovalStep({ d }: { d: AgentDecision }) {
+  const decision = str(d.output.decision)
+  const tone: Tone = decision === 'approved' ? 'ok' : decision === 'expired' || decision === 'cancelled' ? 'mute' : 'warn'
+  return (
+    <Step agent="Approval" tone={tone} title={`Human approval: ${decision || 'error'}`} time={fmtTime(d.created_at)}>
+      <p className="text-xs text-slate-400">
+        {str(d.input_summary.risk_level)} risk
+        {d.output.decided_by ? ` · decided by ${str(d.output.decided_by)}` : ''}
+        {d.output.note ? ` · "${str(d.output.note)}"` : ''}
+        {d.output.reason ? ` · ${str(d.output.reason)}` : ''}
+      </p>
+    </Step>
+  )
+}
+
+function RiskLine({ risk }: { risk: Json | undefined }) {
+  if (!risk) return null
+  return (
+    <p className="text-xs text-slate-400">
+      Risk: <span className="font-semibold text-slate-200">{str(risk.level)}</span> ({str(risk.points)} points, {str(risk.decision).replace('_', ' ')}) ·{' '}
+      {arr(risk.factors)
+        .map((f) => `${str(f.name).replace(/_/g, ' ')} +${str(f.points)}`)
+        .join(', ')}
+    </p>
   )
 }
 
@@ -215,6 +324,7 @@ function SafetyStep({ d }: { d: AgentDecision }) {
           </ul>
         </div>
       )}
+      <RiskLine risk={d.output.risk as Json | undefined} />
       <ul className="divide-y divide-slate-800 rounded-md bg-slate-800/40">
         {checks.map((c, i) => (
           <li key={i} className="flex items-start gap-2 px-2 py-1.5">
@@ -291,6 +401,7 @@ function VerificationStep({ d }: { d: AgentDecision }) {
 }
 
 function OrchestratorStep({ d }: { d: AgentDecision }) {
+  const report = d.output.recovery_report as Json | undefined
   const r = RESULT_LABEL[str(d.output.result)] ?? { label: str(d.output.result), tone: 'mute' as Tone }
   return (
     <Step agent="Orchestrator" tone={r.tone} title={r.label} time={fmtTime(d.created_at)}>
@@ -299,6 +410,11 @@ function OrchestratorStep({ d }: { d: AgentDecision }) {
         {str(d.output.recovery_attempts)} recovery attempt(s)
         {d.output.failed_stage ? ` · failed at ${str(d.output.failed_stage)}` : ''}
       </p>
+      {report && (
+        <p className="text-xs text-slate-300">
+          Risk before: {str((report.risk_before as Json | null)?.level) || 'n/a'} · Risk after: {str(report.risk_after)}
+        </p>
+      )}
     </Step>
   )
 }
@@ -311,6 +427,8 @@ function renderDecision(d: AgentDecision) {
       return <PlanningStep key={d.id} d={d} />
     case 'safety':
       return <SafetyStep key={d.id} d={d} />
+    case 'approval':
+      return <ApprovalStep key={d.id} d={d} />
     case 'recovery':
       return <RecoveryStep key={d.id} d={d} />
     case 'verification':

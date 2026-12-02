@@ -1,0 +1,10 @@
+id: double_fault_redis_and_order
+title: Two simultaneous faults - Redis down and order errors
+description: >
+  Redis is stopped and, at the same time, /chaos error_rate=1.0 is set on the order service. Two independent root
+  causes produce overlapping symptoms; the lab records which of them the diagnosis names and how far recovery gets.
+category: multi_fault
+faults:
+  - {type: stop_container, container: demo-redis}
+  - {type: chaos, service_url: "http://127.0.0.1:8101", error_rate: 1.0}
+root_causes: [redis, order]

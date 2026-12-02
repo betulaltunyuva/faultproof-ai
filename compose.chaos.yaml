@@ -1,0 +1,19 @@
+# Optional overlay for the Chaos Lab's network scenarios (an isolated test network, local machine only):
+#   docker compose -f compose.yaml -f compose.chaos.yaml up -d
+# order -> inventory then goes through Toxiproxy. With no toxic set the proxy is transparent.
+# Toxiproxy's API is published on 127.0.0.1 only. Set FAULTPROOF_TOXIPROXY_URL=http://127.0.0.1:8474 on the backend.
+services:
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.9.0
+    container_name: fp-toxiproxy
+    restart: unless-stopped
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes:
+      - ./observability/toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro
+    ports: ["127.0.0.1:8474:8474"]
+    depends_on: [inventory]
+  order:
+    environment:
+      SERVICE_NAME: order
+      INVENTORY_URL: http://toxiproxy:8666
+    depends_on: [toxiproxy]

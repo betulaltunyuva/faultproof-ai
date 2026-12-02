@@ -64,3 +64,41 @@ unfinished runs are listed in the report.
   not counted as a failure),
   not taken from the system's own claim. A claim of success while the system is down is a **false recovery claim**.
 * Mock-LLM results only show that the pipeline works; they are reported in a separate, labelled section.
+
+## Ablation study (which component adds what)
+
+`scripts/run_ablation.py` runs the **same scenarios** against five systems and stores the results in their own database
+(`experiments/results/ablation.db`) and report files (`experiments/reports/ablation_<label>.md/.json/_runs.csv`). The
+phase 5 results are never touched or mixed in (a test checks the phase 5 files byte for byte).
+
+| id | System | What it is |
+|---|---|---|
+| `rule_baseline` | Rule-Based Baseline | thresholds, restart the worst service, declare success without checking |
+| `graph_rca` | Graph-Based Root Cause Analysis | same, but the root cause comes from the dependency graph and `dependency_up` metrics (no LLM) |
+| `ma_no_memory` | Multi-Agent without Incident Memory | the agent pipeline with hypothesis testing, traces and memory switched OFF |
+| `ma_hypothesis` | Multi-Agent with Hypothesis Verification | adds rival-hypothesis scoring and read-only tests |
+| `full` | Full FaultProof AI | adds distributed traces and incident memory |
+
+```powershell
+# what would run (touches nothing)
+backend\.venv\Scripts\python.exe scriptsun_ablation.py --dry-run --reps 3
+
+# pipeline check with the mock LLM (no quota; says nothing about a real model)
+backend\.venv\Scripts\python.exe scriptsun_ablation.py --provider mock --reps 1 --label ablation-mock --control-seconds 45
+
+# the real study (uses the Gemini quota; resumable with the same label)
+backend\.venv\Scripts\python.exe scriptsun_ablation.py --provider gemini --reps 3 --label ablation-gemini
+
+# rebuild the reports from the stored results
+backend\.venv\Scripts\python.exe scriptsblation_report.py --labels ablation-gemini
+```
+
+Measured per system: detection precision/recall, root cause Top-1/Top-3, MTTD (mean and median), time to verified recovery,
+verified recovery success, false recovery claims, safety rejection accuracy, LLM calls, LLM latency, estimated API cost
+(only if `LLM_PRICE_IN_PER_1M` / `LLM_PRICE_OUT_PER_1M` are set) and the share of runs that could not finish. Every rate is
+printed as k/n with a 95% Wilson interval, and the report states for each step whether the data **supports** a difference
+(non-overlapping intervals) or not. Mock and real-LLM results are in separate sections; repeated attempts and unfinished
+runs are counted and listed, not dropped. Incident memory accumulates across the runs of one batch (that is its purpose);
+the ground truth is never given to an agent (a test checks that no agent/tool code reads scenarios).
+
+The dashboard's *Experiments* tab shows a finished study under the phase 5 results; until one has been run it says so.

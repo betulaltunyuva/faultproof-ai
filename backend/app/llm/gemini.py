@@ -1,8 +1,13 @@
 """Google Gemini provider (REST API through httpx; no extra SDK).
 
-The API key is sent in a request header and is never put in URLs, logs or error messages.
-Rate limiting (HTTP 429, common on the free tier) and temporary overload (HTTP 503) are retried a few
-times after a short wait.
+The API key is sent in a request header and is never put in URLs, logs or error messages (every message is scrubbed).
+Failures are told apart, because they need different reactions:
+
+* 429 with a *per-minute* limit and 503 (overload): retried with exponential backoff (the server's own hint wins, capped);
+* 429 with a *daily* quota: never retried; afterwards no request is sent at all until the quota is due to reset;
+* timeouts and connection errors: retried a couple of times, then reported as such;
+* 401/403/404: the key or model is wrong, retrying is pointless;
+* a client-side rate limiter keeps the request rate below the configured per-minute budget.
 """
 
 from __future__ import annotations
@@ -11,18 +16,32 @@ import asyncio
 import json
 import logging
 import re
+import time
+from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
 
-from app.llm.base import LLMError, LLMProvider
+from app.llm.base import (
+    LLMAuthError,
+    LLMConnectionError,
+    LLMError,
+    LLMProvider,
+    LLMQuotaExhausted,
+    LLMRateLimited,
+    LLMTimeout,
+    LLMUnavailable,
+)
 
 log = logging.getLogger("faultproof.llm")
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 RETRYABLE_STATUS = frozenset({429, 503})
 _RETRY_DELAY = re.compile(r"(\d+(?:\.\d+)?)s")
+_KEY_SHAPE = re.compile(r"AIza[0-9A-Za-z_\-]{20,}")
+DEFAULT_QUOTA_COOLDOWN_S = 3600.0
+MAX_QUOTA_COOLDOWN_S = 24 * 3600.0
 
 
 class GeminiProvider(LLMProvider):
@@ -35,10 +54,13 @@ class GeminiProvider(LLMProvider):
         *,
         timeout_s: float = 120.0,  # gemini-3.x on the free tier often needs more than 60 s under load
         max_retries: int = 4,
+        max_network_retries: int = 2,
         base_delay_s: float = 3.0,
         max_delay_s: float = 30.0,
+        max_requests_per_minute: int | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         if not model:
             raise LLMError("LLM_MODEL is empty; set it for the gemini provider")
@@ -48,9 +70,15 @@ class GeminiProvider(LLMProvider):
         self._api_key = api_key
         self._client = httpx.AsyncClient(timeout=timeout_s, transport=transport)
         self._max_retries = max_retries
+        self._max_network_retries = max_network_retries
         self._base_delay_s = base_delay_s
         self._max_delay_s = max_delay_s
         self._sleep = sleep
+        self._clock = clock
+        self._rpm = max_requests_per_minute
+        self._sent: deque[float] = deque()
+        self._quota_until: float | None = None
+        self.counters = {"http_requests": 0, "retries": 0, "throttled_waits": 0, "quota_blocked": 0}
 
     def __repr__(self) -> str:  # never expose the key
         return f"GeminiProvider(model={self._model!r})"
@@ -58,7 +86,50 @@ class GeminiProvider(LLMProvider):
     async def aclose(self) -> None:
         await self._client.aclose()
 
+    # --- helpers -----------------------------------------------------------------------------
+
+    def _clean(self, text: object) -> str:
+        """Remove the API key (and anything shaped like one) from text that may reach logs, errors or the dashboard."""
+        out = str(text).replace(self._api_key, "[redacted-key]")
+        return _KEY_SHAPE.sub("[redacted-key]", out)
+
+    def quota_remaining_s(self) -> float | None:
+        if self._quota_until is None:
+            return None
+        left = self._quota_until - self._clock()
+        if left <= 0:
+            self._quota_until = None
+            return None
+        return left
+
+    def diagnostics(self) -> dict[str, Any]:
+        return {**self.counters, "quota_remaining_s": self.quota_remaining_s(), "max_requests_per_minute": self._rpm}
+
+    async def _throttle(self) -> None:
+        """Client-side rate limit: never more than ``max_requests_per_minute`` requests in any 60 s window."""
+        if not self._rpm:
+            return
+        while True:
+            now = self._clock()
+            while self._sent and now - self._sent[0] >= 60.0:
+                self._sent.popleft()
+            if len(self._sent) < self._rpm:
+                self._sent.append(now)
+                return
+            wait = 60.0 - (now - self._sent[0])
+            self.counters["throttled_waits"] += 1
+            await self._sleep(max(wait, 0.05))
+
+    # --- the call ----------------------------------------------------------------------------
+
     async def complete(self, task: str, instructions: str, payload: dict[str, Any]) -> str:
+        remaining = self.quota_remaining_s()
+        if remaining is not None:
+            self.counters["quota_blocked"] += 1
+            err = LLMQuotaExhausted(f"gemini daily quota exhausted earlier; no request sent (resets in about {remaining:.0f}s)")
+            err.retry_after_s = remaining
+            raise err
+
         body = {
             "systemInstruction": {"parts": [{"text": instructions}]},
             "contents": [{"role": "user", "parts": [{"text": json.dumps(payload, ensure_ascii=False)}]}],
@@ -67,27 +138,68 @@ class GeminiProvider(LLMProvider):
         url = f"{BASE_URL}/models/{self._model}:generateContent"
         headers = {"x-goog-api-key": self._api_key, "content-type": "application/json"}
 
-        for attempt in range(self._max_retries + 1):
+        status_attempt = 0
+        network_attempt = 0
+        while True:
+            await self._throttle()
+            self.counters["http_requests"] += 1
             try:
                 resp = await self._client.post(url, json=body, headers=headers)
+            except httpx.TimeoutException as exc:
+                if network_attempt < self._max_network_retries:
+                    delay = self._backoff(network_attempt)
+                    network_attempt += 1
+                    self.counters["retries"] += 1
+                    log.warning("gemini timed out; retrying in %.0fs (%d/%d)", delay, network_attempt, self._max_network_retries)
+                    await self._sleep(delay)
+                    continue
+                raise LLMTimeout(f"gemini request timed out ({type(exc).__name__})") from exc
             except httpx.HTTPError as exc:
-                raise LLMError(f"gemini request failed: {type(exc).__name__}") from exc
+                if network_attempt < self._max_network_retries:
+                    delay = self._backoff(network_attempt)
+                    network_attempt += 1
+                    self.counters["retries"] += 1
+                    log.warning("gemini unreachable (%s); retrying in %.0fs", type(exc).__name__, delay)
+                    await self._sleep(delay)
+                    continue
+                raise LLMConnectionError(f"gemini request failed: {type(exc).__name__}") from exc
 
             if resp.status_code == 429 and self._daily_quota_exhausted(resp):
                 # Waiting a few seconds cannot help: the free tier allows a fixed number of requests per day.
-                raise LLMError(
-                    f"gemini daily quota exhausted ({self._error_message(resp)[:160]}); "
-                    f"resets in about {self._server_delay_hint(resp) or 0:.0f}s"
+                hint = self._server_delay_hint(resp)
+                cooldown = min(hint if hint else DEFAULT_QUOTA_COOLDOWN_S, MAX_QUOTA_COOLDOWN_S)
+                self._quota_until = self._clock() + cooldown
+                err = LLMQuotaExhausted(
+                    f"gemini daily quota exhausted ({self._clean(self._error_message(resp))[:160]}); "
+                    f"resets in about {hint or 0:.0f}s"
                 )
-            if resp.status_code in RETRYABLE_STATUS and attempt < self._max_retries:
-                delay = self._retry_delay(resp, attempt)
-                log.warning("gemini busy (HTTP %d); retrying in %.0fs (%d/%d)", resp.status_code, delay, attempt + 1, self._max_retries)
+                err.retry_after_s = cooldown
+                raise err
+            if resp.status_code in RETRYABLE_STATUS and status_attempt < self._max_retries:
+                delay = self._retry_delay(resp, status_attempt)
+                status_attempt += 1
+                self.counters["retries"] += 1
+                log.warning("gemini busy (HTTP %d); retrying in %.0fs (%d/%d)", resp.status_code, delay, status_attempt, self._max_retries)
                 await self._sleep(delay)
                 continue
             if resp.status_code != 200:
-                raise LLMError(f"gemini returned HTTP {resp.status_code}: {self._error_message(resp)}")
+                raise self._http_error(resp)
             return self._extract_text(resp)
-        raise LLMError("gemini retries exhausted")  # pragma: no cover - loop always returns or raises
+
+    def _http_error(self, resp: httpx.Response) -> LLMError:
+        message = f"gemini returned HTTP {resp.status_code}: {self._clean(self._error_message(resp))}"
+        if resp.status_code == 429:
+            err: LLMError = LLMRateLimited(message)
+            err.retry_after_s = self._server_delay_hint(resp)
+            return err
+        if resp.status_code >= 500:
+            return LLMUnavailable(message)
+        if resp.status_code in (401, 403, 404):
+            return LLMAuthError(message)
+        return LLMError(message)
+
+    def _backoff(self, attempt: int) -> float:
+        return min(max(self._base_delay_s * (2**attempt), 1.0), self._max_delay_s)
 
     @staticmethod
     def _server_delay_hint(resp: httpx.Response) -> float | None:
@@ -127,8 +239,7 @@ class GeminiProvider(LLMProvider):
         except (ValueError, KeyError, TypeError):
             return "no error message"
 
-    @staticmethod
-    def _extract_text(resp: httpx.Response) -> str:
+    def _extract_text(self, resp: httpx.Response) -> str:
         try:
             data = resp.json()
             candidate = data["candidates"][0]

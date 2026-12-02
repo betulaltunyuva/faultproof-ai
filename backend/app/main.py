@@ -12,10 +12,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.adapters.system_registry import SystemRegistry
 from app.agents.monitoring_agent import MonitoringAgent
 from app.agents.orchestrator import Orchestrator
+from app.api.chaos import LabAccess
 from app.api.routes import router
+from app.chaos.catalog import load_catalog
+from app.chaos.driver import DockerFaultDriver, FaultDriver
+from app.chaos.lab import ChaosLab
+from app.chaos.store import ChaosStore
 from app.config.settings import get_settings
+from app.database.approvals import ApprovalStore
 from app.database.incidents import IncidentRepository
-from app.llm import LLMProvider, create_provider
+from app.memory.store import MemoryStore
+from app.llm import LLMProvider, MeteredProvider, create_provider
 from app.tools.executor_client import ExecutorClient
 
 
@@ -25,6 +32,9 @@ def create_app(
     incidents: IncidentRepository | None = None,
     start_monitoring: bool = False,
     llm: LLMProvider | None = None,
+    fault_driver: FaultDriver | None = None,
+    lab_access: LabAccess | None = None,
+    approver_token: str | None = None,
 ) -> FastAPI:
     settings = get_settings()
 
@@ -33,13 +43,43 @@ def create_app(
         app.state.registry = registry or SystemRegistry.from_directory(settings.systems_dir)
         app.state.http = http or httpx.AsyncClient(timeout=settings.http_timeout_s)
         app.state.incidents = incidents or IncidentRepository(settings.db_path)
+        app.state.approvals = ApprovalStore(app.state.incidents.db_path)
+        app.state.memory = MemoryStore(settings.memory_db_path or app.state.incidents.db_path)
+        app.state.approvals.cancel_pending("the backend restarted; nobody was waiting for this request any more")
+        app.state.allowed_origins = tuple(settings.cors_origins)
+        app.state.approver_token = approver_token if approver_token is not None else settings.approver_token
+        app.state.lab_access = lab_access or LabAccess(settings.chaos_lab_enabled, settings.chaos_lab_token)
+        lab: ChaosLab | None = None
+        if fault_driver is not None or settings.chaos_lab_enabled:
+            urls = {str(sy.system_id): str(sy.verification.endpoint) for sy in app.state.registry.all()}
+            driver = fault_driver or DockerFaultDriver(urls, settings.toxiproxy_url, max_latency_s=0.5)
+            app.state.chaos_store = ChaosStore(app.state.incidents.db_path)
+            lab = ChaosLab(
+                app.state.registry,
+                app.state.incidents,
+                app.state.chaos_store,
+                driver,
+                load_catalog(settings.scenarios_dir, settings.lab_scenarios_dir),
+                toxiproxy_available=settings.toxiproxy_url is not None,
+            )
+            app.state.chaos = lab
+            await lab.recover_stale()
         tasks: list[asyncio.Task[None]] = []
         orchestrator: Orchestrator | None = None
         provider: LLMProvider | None = None
         if start_monitoring:
-            provider = llm or create_provider(settings.llm_provider, settings.llm_model, settings.llm_api_key)
+            raw_provider = llm or create_provider(settings.llm_provider, settings.llm_model, settings.llm_api_key, settings.llm_max_rpm)
+            provider = MeteredProvider(
+                raw_provider,
+                price_in_per_1m=settings.llm_price_in_per_1m,
+                price_out_per_1m=settings.llm_price_out_per_1m,
+            )
+            app.state.llm = provider
             executor = ExecutorClient(app.state.http, settings.executor_url) if settings.executor_url else None
-            orchestrator = Orchestrator(app.state.registry, app.state.http, app.state.incidents, provider, executor)
+            orchestrator = Orchestrator(
+                app.state.registry, app.state.http, app.state.incidents, provider, executor, approvals=app.state.approvals,
+                memory=app.state.memory if settings.memory_enabled else None,
+            )
             orchestrator.resume_pending()
             for system in app.state.registry.all():
                 if system.monitoring is not None:
@@ -48,12 +88,14 @@ def create_app(
                     )
                     tasks.append(asyncio.create_task(agent.run_forever(), name=f"monitoring-{system.system_id}"))
         yield
+        if lab is not None:
+            await lab.shutdown()
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
         if orchestrator is not None:
             await orchestrator.shutdown()
-        if provider is not None and llm is None and hasattr(provider, "aclose"):
+        if provider is not None and llm is None and hasattr(provider, "aclose"):  # the wrapper delegates to the real client
             await provider.aclose()
         if http is None:
             await app.state.http.aclose()

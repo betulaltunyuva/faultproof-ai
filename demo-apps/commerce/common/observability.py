@@ -29,6 +29,8 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
+from common.tracing import current_trace_id, setup_tracing
+
 SERVICE_NAME = os.getenv("SERVICE_NAME", "unknown")
 INFRA_PATHS = frozenset({"/health", "/metrics", "/logs", "/chaos"})
 LOG_BUFFER_SIZE = int(os.getenv("LOG_BUFFER_SIZE", "500"))
@@ -137,7 +139,7 @@ def instrument(app: FastAPI, logger: JsonLogger) -> None:
             await asyncio.sleep(current.latency_ms / 1000)
 
         if current.error_rate and random.random() < current.error_rate:
-            logger.error("injected_fault", request_id=request_id, path=path)
+            logger.error("injected_fault", request_id=request_id, path=path, trace_id=current_trace_id())
             response: Response = JSONResponse({"error": "injected_fault"}, status_code=500)
         else:
             try:
@@ -160,6 +162,7 @@ def instrument(app: FastAPI, logger: JsonLogger) -> None:
             path=path,
             status=response.status_code,
             duration_ms=round(elapsed * 1000, 1),
+            trace_id=current_trace_id(),
         )
         response.headers["x-request-id"] = request_id
         return response
@@ -190,6 +193,9 @@ def instrument(app: FastAPI, logger: JsonLogger) -> None:
         CHAOS_ACTIVE.labels(logger.service).set(0)
         logger.info("chaos_cleared")
         return app.state.chaos
+
+    # Last: the tracing middleware must wrap the ones above so the active span exists inside them.
+    setup_tracing(app, logger.service)
 
 
 def set_dependency_up(service: str, dependency: str, up: bool) -> None:

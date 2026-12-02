@@ -10,6 +10,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import re
+
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
@@ -32,6 +34,25 @@ async def experiments_summary(request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail="no experiment summary has been generated yet") from exc
     except ValueError as exc:
         raise HTTPException(status_code=500, detail="experiment summary is not valid JSON") from exc
+
+
+@router.get("/ablation")
+async def list_ablations(request: Request) -> list[str]:
+    """Names of the generated ablation studies (``ablation_<name>.json``). Empty until one has been run."""
+    return sorted(p.stem.removeprefix("ablation_") for p in _reports_dir(request).glob("ablation_*.json"))
+
+
+@router.get("/ablation/{name}")
+async def get_ablation(name: str, request: Request) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", name) or name.startswith("."):
+        raise HTTPException(status_code=422, detail="invalid name")
+    path = _reports_dir(request) / f"ablation_{name}.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=f"no ablation study '{name}'") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=500, detail="ablation study is not valid JSON") from exc
 
 
 @router.get("/report", response_class=PlainTextResponse)

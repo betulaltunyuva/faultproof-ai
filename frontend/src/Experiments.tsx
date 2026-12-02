@@ -1,3 +1,4 @@
+import Ablation from './Ablation'
 import type { ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis, useXAxisScale, useYAxisScale } from 'recharts'
 import { api, type ExperimentSummary, type Rate, type RateKey, type ScenarioRow, type TimeStats } from './api'
@@ -407,6 +408,8 @@ export default function Experiments() {
       <p className="text-sm text-slate-400">
         Phase 5: {data.systems.multi_agent.name} against {data.systems.baseline.name}, on {data.per_scenario.baseline.filter((r) => r.kind === 'fault').length} fault scenarios and a
         healthy control. Detection is identical; the difference is in what happens after a fault is detected.
+        Measured with the agents before the advanced features (hypothesis testing, memory, traces, risk levels) were
+        added; those have not been re-measured with the real model yet.
       </p>
       <Headline s={data} />
       <PerScenario s={data} />
@@ -414,6 +417,7 @@ export default function Experiments() {
       <SafetyVerification s={data} />
       <Cost s={data} />
       <Method s={data} />
+      <Ablation />
     </div>
   )
 }

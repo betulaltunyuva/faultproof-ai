@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { api, type Incident } from './api'
 import { fmtDateTime, type Tone } from './format'
+import { SimilarIncidentsCard } from './Memory'
 import Timeline from './Timeline'
+import Traces from './Traces'
 import { outcomeOf } from './outcome'
 import { Badge, Card } from './ui'
 import { usePoll } from './usePoll'
@@ -60,6 +62,8 @@ function Detail({ incident }: { incident: Incident }) {
       </div>
       {error && <p className="text-sm text-red-300">Could not load agent decisions: {error}</p>}
       <Timeline incident={incident} decisions={decisions ?? []} />
+      <Traces systemId={incident.system_id} incidentId={incident.incident_id} />
+      <SimilarIncidentsCard incidentId={incident.incident_id} />
     </div>
   )
 }

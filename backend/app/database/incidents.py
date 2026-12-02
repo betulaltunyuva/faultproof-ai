@@ -20,6 +20,7 @@ def _to_record(row: sqlite3.Row) -> IncidentRecord:
     data = {k: row[k] for k in row.keys() if k != "seq"}
     for column in _JSON_COLUMNS:
         data[column] = json.loads(data[column])
+    data["diagnosis_inconclusive"] = bool(data["diagnosis_inconclusive"])
     if data["proposed_action"] is not None:
         data["proposed_action"] = json.loads(data["proposed_action"])
     return IncidentRecord.model_validate(data)
@@ -54,6 +55,14 @@ class IncidentRepository:
                     if "round" not in columns:
                         conn.execute("ALTER TABLE agent_decisions ADD COLUMN round INTEGER NOT NULL DEFAULT 1")
                         conn.commit()
+                    # Databases created before the hypothesis tests lack "diagnosis_inconclusive" (existing rows are kept).
+                    incident_columns = {row[1] for row in conn.execute("PRAGMA table_info(incidents)")}
+                    if "diagnosis_inconclusive" not in incident_columns:
+                        conn.execute("ALTER TABLE incidents ADD COLUMN diagnosis_inconclusive INTEGER NOT NULL DEFAULT 0")
+                        conn.commit()
+                    if "diagnosis_source" not in incident_columns:
+                        conn.execute("ALTER TABLE incidents ADD COLUMN diagnosis_source TEXT NOT NULL DEFAULT 'llm'")
+                        conn.commit()
                 self._ready = True
         conn = sqlite3.connect(self.db_path, timeout=5.0)
         conn.row_factory = sqlite3.Row
@@ -87,6 +96,19 @@ class IncidentRepository:
             conn.execute(
                 "UPDATE incidents SET root_cause_candidates = ?, updated_at = ? WHERE incident_id = ?",
                 (payload, now, incident_id),
+            )
+
+    def set_diagnosis_inconclusive(self, incident_id: str, inconclusive: bool, now: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE incidents SET diagnosis_inconclusive = ?, updated_at = ? WHERE incident_id = ?",
+                (1 if inconclusive else 0, now, incident_id),
+            )
+
+    def set_diagnosis_source(self, incident_id: str, source: str, now: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE incidents SET diagnosis_source = ?, updated_at = ? WHERE incident_id = ?", (source, now, incident_id)
             )
 
     def set_proposed_action(self, incident_id: str, action: ProposedAction, now: str) -> None:

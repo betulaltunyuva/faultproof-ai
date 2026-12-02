@@ -37,6 +37,8 @@ class IncidentState(BaseModel):
     safety_decision: str = "pending"
     recovery_status: str = "not_started"
     verification_status: str = "not_started"
+    diagnosis_inconclusive: bool = False
+    diagnosis_source: Literal["llm", "mock", "fallback"] = "llm"  # who produced the ranking: a live model, the mock, or the rule-based fallback
 
 
 class IncidentRecord(IncidentState):

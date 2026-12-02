@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, HttpUrl, model_validator
 
 ActionType = Literal["restart", "rollback_config"]
+Criticality = Literal["low", "medium", "high"]
 ServiceKind = Literal["http", "datastore", "worker"]
 HealthState = Literal["healthy", "unhealthy", "unreachable", "unknown"]
 
@@ -20,6 +21,7 @@ class ServiceConfig(BaseModel):
     logs_url: HttpUrl | None = None
     dependencies: list[str] = Field(default_factory=list)
     allowed_actions: list[ActionType] = Field(default_factory=list)
+    criticality: Criticality = Field("medium", description="How costly it is to interrupt this service (feeds the risk level).")
 
 
 class VerificationConfig(BaseModel):
@@ -52,6 +54,22 @@ class AnalysisConfig(BaseModel):
     max_analysis_attempts: int = Field(2, ge=1, description="Attempts per agent before the analysis is marked failed.")
     log_limit_per_service: int = Field(20, ge=1, le=500, description="Newest log records collected per service.")
     log_min_level: Literal["WARNING", "ERROR"] = "WARNING"
+    deterministic_fallback: bool = Field(
+        False, description="If the model is unreachable, Diagnosis falls back to a rule-based, read-only root-cause ranking."
+    )
+    hypothesis_testing: bool = Field(False, description="Weigh rival root-cause hypotheses and run read-only tests.")
+    max_hypothesis_rounds: int = Field(2, ge=1, le=3, description="Upper bound of test rounds (no endless loops).")
+    min_conclusive_score: float = Field(0.35, ge=0, le=1, description="Below this the diagnosis is inconclusive.")
+    separation_margin: float = Field(0.15, ge=0, le=1, description="Top two closer than this (and not clearly strong) = inconclusive.")
+
+
+class RiskPolicy(BaseModel):
+    """When a recovery action may run without a human (rule-based; the LLM has no say)."""
+
+    auto_approve_up_to: Literal["low", "medium", "high"] = Field(
+        "high", description="Allowed actions up to this risk level run automatically; riskier ones wait for a human."
+    )
+    approval_timeout_s: float = Field(300.0, gt=0, le=3600, description="An unanswered request expires (and nothing runs).")
 
 
 class SafetyConfig(BaseModel):
@@ -63,6 +81,17 @@ class SafetyConfig(BaseModel):
     require_evidence: bool = True
     require_target_in_candidates: bool = True
     max_recovery_attempts: int = Field(2, ge=1, description="Recovery actions per incident, retries included.")
+    risk: RiskPolicy = Field(default_factory=RiskPolicy)
+
+
+class TracingConfig(BaseModel):
+    """Where this system's distributed traces can be read (Jaeger query API). Optional: without it nothing changes."""
+
+    jaeger_url: HttpUrl = Field(description="Jaeger query API, e.g. http://127.0.0.1:16686")
+    jaeger_ui_url: HttpUrl | None = Field(None, description="Base URL for \"open in Jaeger\" links (default: jaeger_url).")
+    entry_service: str | None = Field(None, description="Service whose traces are read (default: the top-most affected service).")
+    lookback_s: int = Field(300, ge=10, le=3600)
+    max_traces: int = Field(20, ge=1, le=100)
 
 
 class SystemConfig(BaseModel):
@@ -75,6 +104,7 @@ class SystemConfig(BaseModel):
     safety: SafetyConfig = Field(default_factory=SafetyConfig)
     services: list[ServiceConfig] = Field(min_length=1)
     verification: VerificationConfig
+    tracing: TracingConfig | None = None
 
     @model_validator(mode="after")
     def _check_graph(self) -> "SystemConfig":
@@ -91,6 +121,8 @@ class SystemConfig(BaseModel):
             if svc.id in svc.dependencies:
                 raise ValueError(f"service '{svc.id}' depends on itself")
 
+        if self.tracing and self.tracing.entry_service and self.tracing.entry_service not in known:
+            raise ValueError(f"tracing.entry_service names unknown service '{self.tracing.entry_service}'")
         unknown_protected = set(self.safety.protected_services) - known
         if unknown_protected:
             raise ValueError(f"safety.protected_services names unknown services: {sorted(unknown_protected)}")

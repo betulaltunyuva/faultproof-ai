@@ -1,0 +1,10 @@
+id: network_latency_inventory
+title: Slow network link order -> inventory (Toxiproxy)
+description: >
+  A 1500 ms latency toxic on the Toxiproxy link between the order and inventory services. Both services are healthy;
+  only the connection between them is slow. Needs the isolated chaos network (compose.chaos.yaml). Restarting a
+  service does not remove the toxic, so a restart is expected NOT to repair this fault: the lab removes it in cleanup.
+category: network
+faults:
+  - {type: network, proxy: inventory, toxic: latency, latency_ms: 1500}
+root_causes: [inventory]

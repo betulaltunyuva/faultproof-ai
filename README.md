@@ -207,6 +207,12 @@ FaultProof AI is evaluated with repeatable fault experiments, not a single demo 
 Same faults, same threshold detection. Multi-Agent with Gemini (`gemini-3.6-flash`, 3 repetitions per scenario)
 vs. the threshold-only baseline (5 repetitions); `k/n (percent) [95% Wilson interval]`:
 
+> **Which version was measured:** these runs used the agents as of commit `72d4f69`, i.e. **before** the
+> [advanced features](#advanced-features) (hypothesis testing, incident memory, traces as evidence, risk levels,
+> deterministic fallback) were added. Several of those are now on by default in `systems/commerce.yaml`; they have been
+> exercised with the mock LLM on Docker but **not re-measured with the real model**, so the numbers below describe the
+> earlier pipeline, not necessarily the current one.
+
 | Metric | Multi-Agent | Baseline |
 |---|---|---|
 | Detection recall | 14/14 (100%) | 20/20 (100%) |
@@ -230,6 +236,116 @@ Full report with every run, the limits and the measurement fixes:
 
 ---
 
+## Advanced features
+
+Seven features were added on top of the seven agents. Each one is switched by configuration (`systems/*.yaml` or an
+environment variable), is covered by unit tests with fakes, and, where it touches Docker, by a separate, explicitly named
+integration command. The *Verified* column of the table at the end says exactly what was checked how.
+
+### 1. Chaos Lab (dashboard tab *Chaos Lab*)
+
+Start a real fault from the dashboard and watch Monitoring → Diagnosis → Planning → Safety → Recovery → Verification
+react. Every experiment has a unique id (`EXP-…`), timestamps, an event history, a result report and a JSON/CSV export, all
+in SQLite. Outcomes are shown separately: *recovered and verified*, *recovery failed*, *blocked by Safety*, *not detected*,
+*agents timed out*, *stopped by operator*.
+
+* Scenarios: service crash (Redis), HTTP errors, high latency, a controlled **network** fault (Toxiproxy latency / timeout
+  between order and inventory) and a **double fault** (Redis down + order errors). Phase 5 fault scenarios are reused as they
+  are; new ones live in `experiments/lab_scenarios/`.
+* Safety: nothing outside the scenario allow-list can run; containers and service URLs are checked against the system
+  definition; one experiment at a time; the system must be healthy and have no open incident to start. Starting/stopping needs
+  `FAULTPROOF_CHAOS_LAB=1` **and** a request from the local machine (or `X-Lab-Token` = `FAULTPROOF_LAB_TOKEN`; a configured
+  token is always required); requests with a foreign `Origin` are refused. Cleanup runs in `finally`, also after a crash
+  (experiments left `running` are cleaned and closed at the next start).
+* Network scenarios need the isolated overlay: `docker compose -f compose.yaml -f compose.chaos.yaml up -d` and
+  `FAULTPROOF_TOXIPROXY_URL=http://127.0.0.1:8474`. A restart cannot remove a network toxic, so such a fault is expected to
+  end in *recovery failed*: that is the honest result, and the lab removes the toxic itself in cleanup.
+
+### 2. Evidence-based hypothesis testing (Diagnosis)
+
+With `analysis.hypothesis_testing: true` the Diagnosis Agent no longer trusts the model's ranking alone
+(`backend/app/agents/hypothesis_validator.py`). It weighs the model's candidates **and** structural rivals (dependency
+origins, what the leaders depend on), records supporting / contradicting evidence and missing evidence for each, runs a bounded number
+of **read-only tests** (`health_probe`, `error_logs_probe`: plain GETs of URLs from the system definition), re-scores and
+re-ranks. A first guess that is demoted is shown as such. If the evidence does not separate the hypotheses the result is
+**inconclusive** and the Safety Agent refuses an automatic action (`diagnosis_conclusive`). Scores are explicit heuristic
+weights, **not probabilities** (the UI says so). The evidence-id check is unchanged: every cited id must have been
+collected (or produced by a test) in that run.
+
+### 3. Risk-aware recovery and human approval
+
+`backend/app/agents/risk.py` classifies every proposed action as `low / medium / high / unacceptable` from facts only:
+action type, the service's `criticality` and kind, its blast radius (how many services depend on it), an inconclusive or rule-based
+diagnosis, earlier failed attempts, policy violations. **The model's own opinion of risk is never read.** `safety.risk.auto_approve_up_to`
+(YAML, default `high` = the behaviour before this feature) decides which levels run automatically; riskier ones wait for a
+human in the dashboard (*Recovery approvals*) for `approval_timeout_s`, after which the request expires and nothing runs.
+`unacceptable` is rejected. Exactly-once: an approval can be used once (`consume`), and an action can be claimed once per
+incident round (`recovery_ledger`). The orchestrator's final decision carries a *risk before / risk after* report.
+Decisions are recorded (who, when, note). Approving needs the local machine or `FAULTPROOF_APPROVER_TOKEN`.
+All actions still go through the recovery executor; the dashboard has no Docker access.
+
+*Design decision:* the wait for a human is a node of the existing LangGraph graph that polls the database, not a LangGraph
+`interrupt`: the graph runs in-process without a durable checkpointer, so an `interrupt` could not survive a restart any
+better, and requests left pending by a restart are cancelled explicitly at startup.
+
+### 4. Distributed tracing
+
+The commerce services export OpenTelemetry spans (OTLP/HTTP) to **Jaeger** (`fp-jaeger`, UI on `127.0.0.1:16686`); the
+`traceparent` header carries one checkout through gateway → order → inventory → Redis. Logs carry the `trace_id`. The Diagnosis
+Agent reads recent traces (read-only, optional: if Jaeger is down or empty it says so and continues on logs and metrics) and cites them
+as evidence (`trace:<id>`). The dashboard shows a waterfall per trace (also per incident, with the traces that crossed an
+affected service), error spans in red, and a link to Jaeger. **A trace shows which call failed first and when, not why**: the
+UI, the model instructions and the hypothesis scoring treat it as an observation of weak weight, never as proof of cause.
+
+### 5. Incident memory (dashboard tab *Memory*)
+
+Every analysis writes one record: a signature (affected services, error kinds, failing links: no raw logs), the first
+diagnosis, the confirmed root cause (only after a verified recovery), what was tried and whether it worked, was rejected or
+failed, and whether the first diagnosis was wrong. Retrieval is weighted Jaccard similarity in SQLite
+(`backend/app/memory/`; `MemoryIndex` is the seam for a vector index later). Diagnosis gets similar incidents as evidence labelled
+*PRIOR (not proof)*; Planning marks options that failed before in a similar incident and puts them behind alternatives. A past
+success is **never** an approval: the action goes through Safety (and the risk gate) again. Secrets and personal data are
+redacted before anything is stored. Incident details show similar incidents with what matches and what differs.
+
+### 6. Benchmark and ablation study
+
+`scripts/run_ablation.py` compares five systems on the same scenarios: rule-based baseline, graph-based RCA, multi-agent
+without memory, with hypothesis verification, and the full system, with k/n, 95% intervals, mean and median times, LLM
+calls/latency/estimated cost, unfinished-run rate and failed calls, in separate sections for mock and real LLM. The report states for each
+step whether the data supports a difference. Phase 5 results are never touched. See [`experiments/README.md`](experiments/README.md).
+**No real-LLM ablation has been run yet**, so the dashboard shows no ablation numbers until one is.
+
+### 7. AI failure resilience
+
+`backend/app/llm/gemini.py` tells 429 (per minute), the **daily quota**, 503/5xx, timeouts, connection errors and a refused
+key apart, retries the transient ones with backoff (the server's hint wins, capped), keeps below `LLM_MAX_RPM` and, once the daily quota is
+gone, sends **no further request** until it is due to reset. Every message is scrubbed of the API key. `MeteredProvider` counts requests,
+latency, failures by kind and estimated tokens/cost (`LLM_PRICE_IN_PER_1M` / `LLM_PRICE_OUT_PER_1M`; without prices no cost is claimed), reuses the
+validated answer to an identical question for a few minutes, and drives the header badge: **AI Available / Degraded Mode /
+Quota Exhausted / Unavailable**, and **Mock LLM** (never shown as a live model). If the model is unreachable and
+`analysis.deterministic_fallback` is on, Diagnosis falls back to a rule-based, read-only ranking from the dependency graph and
+the evidence, labelled as such and counted as riskier; **Planning has no fallback**: no model, no plan, no automatic action.
+A recovery is still only "successful" after Verification passed.
+
+### What was verified how
+
+| Feature | Unit tests (fakes, no Docker/LLM) | Real Docker run (mock LLM, no quota) | Real Gemini |
+|---|---|---|---|
+| Chaos Lab | ✅ outcomes, cleanup, conflicts, auth/origin | ✅ Redis down, inventory errors/latency, double fault, Toxiproxy network latency, via the dashboard API | not run |
+| Hypothesis testing | ✅ re-ranking, tests, inconclusive | ✅ ≥2 hypotheses and read-only tests on every real incident | not run |
+| Risk and approval | ✅ levels, approve/reject/expire, exactly-once | auto path only (default policy); **the approval wait was not exercised on Docker** | not run |
+| Tracing | ✅ Jaeger JSON, evidence, API | ✅ real traces gateway → order → inventory → Redis, used as evidence | n/a |
+| Incident memory | ✅ | ✅ a second incident found the first as *PRIOR* evidence | not run |
+| Ablation | ✅ plan, graph RCA, reports | **not run**: no ablation results exist yet | not run |
+| AI resilience | ✅ every error kind, quota, status, fallback | mock status only | **not run**: the quota was exhausted earlier; the Gemini error paths are tested with fake HTTP responses only |
+
+Honest limits seen in the real runs: a network fault on the order → inventory link was detected but attributed to `order`
+(the ranking is a heuristic, not an oracle) and a restart cannot repair it (*recovery failed*, then the lab removed the toxic);
+in the double fault the first Redis restart was verified but the order fault remained, and the next round was stopped by Safety
+(inconclusive diagnosis). The reports say so instead of rounding it up.
+
+---
+
 ## Tech stack
 
 | Area | Technology |
@@ -238,10 +354,10 @@ Full report with every run, the limits and the measurement fixes:
 | LLM | Provider-independent layer: Google Gemini (`gemini-3.6-flash`) and a deterministic mock for tests |
 | Dependency analysis | NetworkX |
 | Recovery | Python Docker SDK (recovery executor only) |
-| Observability | Prometheus, structured logs with evidence ids |
+| Observability | Prometheus, structured logs with evidence ids, OpenTelemetry (OTLP) + Jaeger traces |
 | Storage | SQLite (plain SQL, no ORM) |
 | Dashboard | React, TypeScript, Vite, Tailwind CSS, React Flow, Recharts |
-| Demo system | Docker Compose: gateway, order, inventory (FastAPI) and Redis |
+| Demo system | Docker Compose: gateway, order, inventory (FastAPI) and Redis; optional Toxiproxy overlay for network faults |
 | Tests | Pytest (unit tests with mocked HTTP, LLM and Docker) + end-to-end scripts |
 
 ---
@@ -255,7 +371,7 @@ recovery-executor/  The only component allowed to act on Docker (allow-listed, a
 demo-apps/          The system we break on purpose (commerce: gateway -> order -> inventory -> redis)
 observability/      Prometheus configuration
 systems/            System definitions: services, dependencies, thresholds, safety policies
-experiments/        Fault scenarios, experiment notes and reports
+experiments/        Fault scenarios (phase 5), lab scenarios, ablation, notes and reports
 scripts/            Smoke test, traffic generator, completion tests, experiment runner and report
 ```
 
@@ -350,8 +466,16 @@ verified with a real notification, in 60-82 s from the fault.
 | GET | `/api/experiments/summary` | Phase 5 results (k/n and 95% intervals) from the committed `experiments/reports/phase5_summary.json` |
 | GET | `/api/experiments/report` | The full Markdown experiment report |
 | GET | `/api/incidents/{id}/decisions` | Every agent decision: input summary, output, status, time |
+| GET | `/api/incidents/{id}/traces`, `/api/systems/{id}/traces` | Jaeger traces around an incident / recent (read-only) |
+| GET | `/api/incidents/{id}/similar`, `/api/memory`, `/api/memory/{id}` | Incident memory: similar past incidents with what matches and differs |
+| GET | `/api/llm/status` | `available / degraded / quota_exhausted / unavailable / mock`, counters, last (scrubbed) error |
+| GET | `/api/approvals`, `/api/approvals/{id}` | Recovery approval requests |
+| POST | `/api/approvals/{id}/approve`, `/reject` | Decide a pending request. **Local machine or `X-Approver-Token` only** |
+| GET | `/api/chaos/status`, `/api/chaos/scenarios`, `/api/chaos/experiments[/{id}]`, `.../export?format=json\|csv` | Chaos Lab (read) |
+| POST | `/api/chaos/experiments`, `/api/chaos/experiments/{id}/stop` | Start / stop an allow-listed experiment. **Needs `FAULTPROOF_CHAOS_LAB=1`, local machine or `X-Lab-Token`, no foreign `Origin`** |
+| GET | `/api/experiments/ablation[/{name}]` | Generated ablation studies |
 
-The API is read-only; only the agents (through the recovery executor) can change the system.
+Everything is read-only except the two guarded groups above (Chaos Lab, approvals); only the agents (through the recovery executor) change the system otherwise.
 
 ---
 
@@ -364,7 +488,13 @@ backend\.venv\Scripts\python.exe -m pytest backend/tests
 # End-to-end checks against the running demo system
 backend\.venv\Scripts\python.exe scripts\smoke_test.py
 backend\.venv\Scripts\python.exe scripts\phase4_completion_test.py --provider mock   # success, blocked, failed, retry
+
+# REAL integration of the advanced features: really stops Redis / injects faults through the Chaos Lab API (mock LLM, no quota)
+backend\.venv\Scripts\python.exe scripts\chaos_lab_integration_test.py --scenarios redis_down,inventory_error_injection
+# (network scenarios: docker compose -f compose.yaml -f compose.chaos.yaml up -d first)
 ```
+
+The unit tests never touch Docker or the network: Docker, Jaeger, Toxiproxy, Gemini and the recovery executor are fakes there.
 
 ---
 
@@ -378,6 +508,7 @@ backend\.venv\Scripts\python.exe scripts\phase4_completion_test.py --provider mo
 | 4 | Safety, Recovery, Verification, recovery executor | ✅ |
 | 5 | Fault experiments and baseline comparison | ✅ |
 | 6 | Dashboard (topology, incident timeline, charts, experiment results page) | ✅ |
+| 7 | Chaos Lab, hypothesis testing, risk-aware recovery with human approval, tracing, incident memory, ablation infrastructure, AI failure resilience | ✅ code and tests; see *What was verified how* |
 | 5b | Second demo system (notification API + queue + worker), run by the unchanged agents with only `systems/notification.yaml` | ✅ (3 of 3 faults diagnosed, repaired and verified with Gemini and with the mock LLM) |
 
 ---

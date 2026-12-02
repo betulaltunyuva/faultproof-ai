@@ -21,6 +21,10 @@ analysis:
   max_analysis_attempts: 2    # attempts per agent before the analysis is marked failed
   log_limit_per_service: 20   # newest WARNING+ log records collected per service
   log_min_level: WARNING
+  deterministic_fallback: true  # model down -> rule-based, read-only ranking (planning still needs the model: no model, no automatic action)
+  hypothesis_testing: true    # weigh rival root-cause hypotheses and run read-only tests (heuristic scores, not probabilities)
+  max_hypothesis_rounds: 2    # initial assessment + at most one round of tests
+  min_conclusive_score: 0.35  # below this the diagnosis is inconclusive and Safety refuses an automatic action
 
 # Policies enforced by the Safety Agent (rule-based, not decided by the LLM).
 safety:
@@ -64,6 +68,13 @@ services:
     container: demo-redis
     dependencies: []
     allowed_actions: [restart]
+
+# Distributed traces (Jaeger, OTLP): optional; without it the agents use logs and metrics only.
+tracing:
+  jaeger_url: http://127.0.0.1:16686
+  entry_service: gateway
+  lookback_s: 300
+  max_traces: 20
 
 verification:
   endpoint: http://127.0.0.1:8100/checkout-test

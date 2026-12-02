@@ -7,6 +7,8 @@ export const RESULT_LABEL: Record<string, { label: string; tone: Tone }> = {
   recovered: { label: 'Recovered and verified', tone: 'ok' },
   completed: { label: 'Analysis completed (no recovery executed)', tone: 'info' },
   stopped_by_safety: { label: 'Stopped by the Safety Agent', tone: 'warn' },
+  approval_denied: { label: 'Recovery not approved by a human', tone: 'warn' },
+  approval_expired: { label: 'Approval request expired (nothing ran)', tone: 'warn' },
   recovery_failed: { label: 'Recovery failed', tone: 'bad' },
   verification_failed: { label: 'Verification failed', tone: 'bad' },
   failed: { label: 'Analysis failed', tone: 'bad' },

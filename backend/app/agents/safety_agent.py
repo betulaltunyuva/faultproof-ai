@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from app.agents.risk import RiskAssessment, assess_risk
 from app.schemas.incident import IncidentRecord
 from app.schemas.system import SystemConfig
 from app.tools.executor_client import ExecutorClient, ExecutorUnavailable
@@ -28,17 +29,21 @@ class Check:
 class SafetyVerdict:
     approved: bool
     checks: list[Check] = field(default_factory=list)
+    risk: RiskAssessment | None = None
 
     @property
     def reasons(self) -> list[str]:
         return [f"{c.rule}: {c.detail}" for c in self.checks if not c.passed]
 
     def as_output(self) -> dict[str, object]:
-        return {
+        out: dict[str, object] = {
             "decision": "approved" if self.approved else "rejected",
             "reasons": self.reasons,
             "checks": [c.as_dict() for c in self.checks],
         }
+        if self.risk is not None:
+            out["risk"] = self.risk.model_dump()
+        return out
 
 
 class SafetyAgent:
@@ -123,12 +128,30 @@ class SafetyAgent:
                 f"service '{service.id}' " + ("is" if service.id in diagnosed else "is not") + f" a diagnosed candidate {sorted(diagnosed)}",
             )
 
+        if self.system.analysis.hypothesis_testing:
+            add(
+                "diagnosis_conclusive",
+                not incident.diagnosis_inconclusive,
+                "the hypothesis tests separated the root-cause candidates"
+                if not incident.diagnosis_inconclusive
+                else "the diagnosis is inconclusive (evidence does not separate the hypotheses); no automatic action",
+            )
+
+        risk = assess_risk(self.system, incident, recovery_attempts_used)
+        if risk is not None:
+            add(
+                "risk_acceptable",
+                risk.level != "unacceptable",
+                f"risk level {risk.level} ({risk.points} points); "
+                + ("never allowed" if risk.level == "unacceptable" else f"decision: {risk.decision}"),
+            )
+
         add(
             "recovery_attempt_limit",
             recovery_attempts_used < policy.max_recovery_attempts,
             f"{recovery_attempts_used} of {policy.max_recovery_attempts} recovery attempts used",
         )
-        return SafetyVerdict(all(c.passed for c in checks), checks)
+        return SafetyVerdict(all(c.passed for c in checks), checks, risk)
 
     def may_retry(self, recovery_attempts_used: int) -> SafetyVerdict:
         """The "is a new attempt safe?" gate after a failed verification."""

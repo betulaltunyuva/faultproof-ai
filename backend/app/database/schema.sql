@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS incidents (
     safety_decision     TEXT NOT NULL DEFAULT 'pending',
     recovery_status     TEXT NOT NULL DEFAULT 'not_started',
     verification_status TEXT NOT NULL DEFAULT 'not_started',
+    diagnosis_inconclusive INTEGER NOT NULL DEFAULT 0,
+    diagnosis_source    TEXT NOT NULL DEFAULT 'llm',
     detected_at         TEXT NOT NULL,
     updated_at          TEXT NOT NULL,
     resolved_at         TEXT

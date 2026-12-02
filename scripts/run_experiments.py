@@ -75,8 +75,22 @@ class DirtyStart(RuntimeError):
 class Run:
     """One execution of one scenario against one system."""
 
+    # Hooks the ablation runner overrides (the defaults reproduce the phase 5 behaviour exactly).
+    launcher_key: str | None = None
+    extra: dict[str, Any]
+
     def __init__(self, scenario: Scenario, system: str, provider: str, args: argparse.Namespace) -> None:
         self.scenario, self.system, self.provider, self.args = scenario, system, provider, args
+        self.extra = {}
+
+    def prepare_systems(self, target: Path) -> Path:
+        return stack.write_systems_copy(target, ROOT / "systems", self.scenario.max_recovery_attempts, VERIFY_TIMEOUT_S)
+
+    def extra_env(self) -> dict[str, str]:
+        return {}
+
+    def collect_extra(self, client: httpx.Client) -> None:
+        """Called while the backend is still running (e.g. to read the model's call statistics)."""
 
     def execute(self) -> Observations:
         scenario, system = self.scenario, self.system
@@ -89,15 +103,14 @@ class Run:
             **os.environ,
             "PYTHONPATH": str(ROOT / "backend"),
             "FAULTPROOF_DB_PATH": str(Path(tmp.name) / "run.db"),
-            "FAULTPROOF_SYSTEMS_DIR": str(
-                stack.write_systems_copy(Path(tmp.name) / "systems", ROOT / "systems", scenario.max_recovery_attempts, VERIFY_TIMEOUT_S)
-            ),
+            "FAULTPROOF_SYSTEMS_DIR": str(self.prepare_systems(Path(tmp.name) / "systems")),
             "FAULTPROOF_EXECUTOR_URL": EXECUTOR,
             "LLM_PROVIDER": self.provider if system == "multi_agent" else "mock",
             "PHASE4_FORCED_PLANS": json.dumps([scenario.forced_plan.model_dump()] if scenario.forced_plan else []),
+            **self.extra_env(),
         }
         backend = subprocess.Popen(
-            [PYTHON, "-m", "uvicorn", "--factory", FAULT_LAUNCHERS[system], "--app-dir", str(ROOT / "scripts"),
+            [PYTHON, "-m", "uvicorn", "--factory", self.launcher_key or FAULT_LAUNCHERS[system], "--app-dir", str(ROOT / "scripts"),
              "--port", "8010", "--log-level", "warning"],
             cwd=ROOT / "backend", env=env,
         )
@@ -159,6 +172,7 @@ class Run:
                 cleared_at = stack.now_iso()
                 incidents = list_incidents()
                 decisions = {i["incident_id"]: decisions_of(i["incident_id"]) for i in incidents}
+                self.collect_extra(client)
         finally:
             stack.terminate(traffic)
             stack.terminate(backend)

@@ -22,6 +22,17 @@ class Settings:
     http_timeout_s: float
     cors_origins: tuple[str, ...]
     executor_url: str | None = None  # recovery-executor; unset = analysis only, no recovery
+    chaos_lab_enabled: bool = False  # the lab may start faults only when this is switched on
+    chaos_lab_token: str | None = field(default=None, repr=False)  # optional shared secret for the lab's write endpoints
+    scenarios_dir: Path = REPO_ROOT / "experiments" / "scenarios"
+    lab_scenarios_dir: Path = REPO_ROOT / "experiments" / "lab_scenarios"
+    llm_max_rpm: int | None = None  # client-side request budget per minute (None = unlimited)
+    llm_price_in_per_1m: float | None = None
+    llm_price_out_per_1m: float | None = None
+    memory_enabled: bool = True
+    memory_db_path: Path | None = None  # separate file for incident memory (experiments keep it across runs)
+    approver_token: str | None = field(default=None, repr=False)  # optional shared secret for approving/rejecting recoveries
+    toxiproxy_url: str | None = None  # Toxiproxy API of the isolated chaos test network
 
 
 @lru_cache
@@ -36,6 +47,15 @@ def get_settings() -> Settings:
         llm_model=os.getenv("LLM_MODEL", ""),
         llm_api_key=os.getenv("LLM_API_KEY", ""),
         executor_url=(os.getenv("FAULTPROOF_EXECUTOR_URL") or "").rstrip("/") or None,
+        chaos_lab_enabled=os.getenv("FAULTPROOF_CHAOS_LAB", "").lower() in ("1", "true", "yes"),
+        llm_max_rpm=int(os.getenv("LLM_MAX_RPM") or 0) or None,
+        llm_price_in_per_1m=float(os.getenv("LLM_PRICE_IN_PER_1M")) if os.getenv("LLM_PRICE_IN_PER_1M") else None,
+        llm_price_out_per_1m=float(os.getenv("LLM_PRICE_OUT_PER_1M")) if os.getenv("LLM_PRICE_OUT_PER_1M") else None,
+        memory_enabled=os.getenv("FAULTPROOF_MEMORY", "1").lower() not in ("0", "false", "no"),
+        memory_db_path=Path(os.environ["FAULTPROOF_MEMORY_DB"]) if os.getenv("FAULTPROOF_MEMORY_DB") else None,
+        approver_token=os.getenv("FAULTPROOF_APPROVER_TOKEN") or None,
+        chaos_lab_token=os.getenv("FAULTPROOF_LAB_TOKEN") or None,
+        toxiproxy_url=(os.getenv("FAULTPROOF_TOXIPROXY_URL") or "").rstrip("/") or None,
         http_timeout_s=float(os.getenv("FAULTPROOF_HTTP_TIMEOUT_S", "2.0")),
         cors_origins=("http://localhost:5173", "http://127.0.0.1:5173"),
     )
