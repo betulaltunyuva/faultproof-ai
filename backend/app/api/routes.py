@@ -8,6 +8,7 @@ from app.agents.state_reconcile import apply_reconciliation
 from app.adapters.system_registry import SystemRegistry
 from app.api.approvals import router as approvals_router
 from app.api.chaos import router as chaos_router
+from app.api.events import router as events_router
 from app.api.experiments import router as experiments_router
 from app.api.llm import router as llm_router
 from app.api.memory import router as memory_router
@@ -31,6 +32,7 @@ from app.tools.health import probe_system
 from app.tools.prometheus import PrometheusError
 
 router = APIRouter(prefix="/api")
+router.include_router(events_router)
 router.include_router(experiments_router)
 router.include_router(chaos_router)
 router.include_router(approvals_router)

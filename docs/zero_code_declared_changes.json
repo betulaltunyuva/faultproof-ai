@@ -31,5 +31,6 @@
  "backend/app/tools/executor_client.py": "Feature 11 (self-recovery reliability, general-purpose, no system names): health probe, dependency breaker accounting and progress beats",
  "backend/app/api/reliability.py": "Feature 11 (self-recovery reliability, general-purpose, no system names): new: /api/reliability/health, /watchdog, /events, /breakers",
  "backend/app/api/crosssystem.py": "Feature 12 (cross-system intelligence, general-purpose, no system names: abstract failure profiles, explainable similarity, negative-transfer protection; off unless a system's cross_system section opts in): new: /api/cross-system/summary|records|revalidate, /api/incidents/{id}/cross-system",
- "backend/app/api/predictive.py": "Feature 13 (predictive failure detection, general-purpose, no system names: reads the system's own `predictive:` section; read-only, never starts a recovery): read-only endpoints: live risk, series, warnings, incident link, shareable precursors"
+ "backend/app/api/predictive.py": "Feature 13 (predictive failure detection, general-purpose, no system names: reads the system's own `predictive:` section; read-only, never starts a recovery): read-only endpoints: live risk, series, warnings, incident link, shareable precursors",
+ "backend/app/api/events.py": "Dashboard redesign (general-purpose, no system names): read-only Server-Sent Events stream that only announces that an incident or agent decision changed (compares a fingerprint of the incidents table); it changes nothing and carries no commands: new: /api/events/stream"
 }

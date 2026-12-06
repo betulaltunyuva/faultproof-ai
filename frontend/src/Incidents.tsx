@@ -1,20 +1,11 @@
-import { useState } from 'react'
+import { Siren } from 'lucide-react'
 import { api, type Incident, type RunView } from './api'
-import { RunBadge, RunCard } from './Orchestration'
+import IncidentStory from './IncidentStory'
+import { RunBadge } from './Orchestration'
 import { fmtDateTime, type Tone } from './format'
-import Faults from './Faults'
-import { SimilarIncidentsCard } from './Memory'
-import Simulation from './Simulation'
-import AsyncRecovery from './AsyncRecovery'
-import RcaPanel from './RcaPanel'
-import SloRecovery from './SloRecovery'
-import AdaptiveRecovery from './AdaptiveRecovery'
-import CrossSystem from './CrossSystem'
-import Strategy from './Strategy'
-import Timeline from './Timeline'
-import Traces from './Traces'
 import { outcomeOf } from './outcome'
-import { Badge, Card } from './ui'
+import { Badge, Card, Empty, ErrorNote, SkeletonCard } from './ui'
+import { TONE_TEXT, TONE_PANEL } from './tones'
 import { usePoll } from './usePoll'
 
 const POLL_MS = 3000
@@ -49,59 +40,41 @@ function IncidentRow({ incident, selected, onSelect, run }: { incident: Incident
 }
 
 function Detail({ incident }: { incident: Incident }) {
-  const { data: decisions, error } = usePoll(() => api.decisions(incident.incident_id), POLL_MS, incident.incident_id)
+  const { data: decisions, error } = usePoll(() => api.decisions(incident.incident_id), POLL_MS, incident.incident_id, { live: true })
+  const { data: simulations } = usePoll(() => api.incidentSimulations(incident.incident_id), POLL_MS, `sim-${incident.incident_id}`, { live: true })
   const outcome = outcomeOf(decisions, incident)
-  const banner: Record<Tone, string> = {
-    ok: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
-    bad: 'border-red-500/60 bg-red-500/15 text-red-200',
-    warn: 'border-amber-500/50 bg-amber-500/10 text-amber-200',
-    info: 'border-sky-500/40 bg-sky-500/10 text-sky-200',
-    mute: 'border-slate-700 bg-slate-800/50 text-slate-300',
-  }
   return (
-    <div className="space-y-4">
-      <div className={`rounded-lg border px-3 py-2 ${banner[outcome.tone]}`}>
-        <div className="text-xs uppercase tracking-wide opacity-70">{incident.incident_id} · outcome</div>
-        <div className="text-base font-semibold">{outcome.label}</div>
+    <div className="min-w-0 space-y-4">
+      <div className={`rounded-lg border px-3 py-2 ${TONE_PANEL[outcome.tone]}`}>
+        <div className="text-xs uppercase tracking-wide text-slate-400">{incident.incident_id} · outcome</div>
+        <div className={`text-base font-semibold ${TONE_TEXT[outcome.tone]}`}>{outcome.label}</div>
+        <div className="mt-2 flex flex-wrap gap-2 text-xs">
+          <Badge tone={stageTone(incident.safety_decision)}>safety: {incident.safety_decision}</Badge>
+          <Badge tone={stageTone(incident.recovery_status)}>recovery: {incident.recovery_status}</Badge>
+          <Badge tone={stageTone(incident.verification_status)}>verification: {incident.verification_status}</Badge>
+          {incident.resolved_at && <Badge>resolved {fmtDateTime(incident.resolved_at)}</Badge>}
+        </div>
       </div>
-      <div className="flex flex-wrap gap-2 text-xs">
-        <Badge tone={stageTone(incident.safety_decision)}>safety: {incident.safety_decision}</Badge>
-        <Badge tone={stageTone(incident.recovery_status)}>recovery: {incident.recovery_status}</Badge>
-        <Badge tone={stageTone(incident.verification_status)}>verification: {incident.verification_status}</Badge>
-        {incident.resolved_at && <Badge>resolved {fmtDateTime(incident.resolved_at)}</Badge>}
-      </div>
-      {error && <p className="text-sm text-red-300">Could not load agent decisions: {error}</p>}
+      {error && <ErrorNote>Could not load agent decisions: {error}</ErrorNote>}
       {incident.state_reconciled && <p className="text-xs text-slate-400">Shown state reconciled with the recorded verification: {incident.state_reconciled}</p>}
-      <RunCard incidentId={incident.incident_id} />
-      <RcaPanel incident={incident} />
-      <SloRecovery incident={incident} />
-      <AsyncRecovery incident={incident} />
-      <Faults incident={incident} />
-      <Strategy incident={incident} />
-      <AdaptiveRecovery incident={incident} />
-      <CrossSystem incident={incident} />
-      <Simulation incident={incident} />
-      <Timeline incident={incident} decisions={decisions ?? []} />
-      <Traces systemId={incident.system_id} incidentId={incident.incident_id} />
-      <SimilarIncidentsCard incidentId={incident.incident_id} />
+      {decisions ? <IncidentStory incident={incident} decisions={decisions} simulations={simulations} /> : !error && <SkeletonCard lines={5} />}
     </div>
   )
 }
 
-export default function Incidents({ incidents }: { incidents: Incident[] }) {
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const { data: runs } = usePoll(api.orchestrationRuns, POLL_MS, 'orch-runs')
+export default function Incidents({ incidents, selectedId, onSelect }: { incidents: Incident[]; selectedId?: string | null; onSelect?: (id: string) => void }) {
+  const { data: runs } = usePoll(api.orchestrationRuns, POLL_MS, 'orch-runs', { live: true })
   const selected = incidents.find((i) => i.incident_id === selectedId) ?? incidents[0] ?? null
 
   return (
-    <Card title="Incidents" right={<span className="text-xs text-slate-500">{incidents.length} total</span>}>
+    <Card title="Incidents" icon={Siren} right={<span className="text-xs text-slate-500">{incidents.length} total</span>}>
       {incidents.length === 0 ? (
-        <p className="text-sm text-slate-400">No incidents recorded for this system yet. The agents are watching.</p>
+        <Empty icon={Siren} title="No incidents recorded for this system yet">The agents are watching. Start a fault in the Chaos Lab and the story appears here.</Empty>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
+        <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
           <div className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
             {incidents.map((i) => (
-              <IncidentRow key={i.incident_id} incident={i} selected={i.incident_id === selected?.incident_id} onSelect={() => setSelectedId(i.incident_id)} run={runs?.find((r) => r.incident_id === i.incident_id)} />
+              <IncidentRow key={i.incident_id} incident={i} selected={i.incident_id === selected?.incident_id} onSelect={() => onSelect?.(i.incident_id)} run={runs?.find((r) => r.incident_id === i.incident_id)} />
             ))}
           </div>
           {selected && <Detail key={selected.incident_id} incident={selected} />}

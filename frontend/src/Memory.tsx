@@ -1,6 +1,6 @@
 import { api, type MemoryRecord, type SimilarIncidents } from './api'
 import { fmtDateTime, type Tone } from './format'
-import { Badge, Card } from './ui'
+import { Badge, Card, Tip } from './ui'
 import { usePoll } from './usePoll'
 
 const OUTCOME_TONE: Record<string, Tone> = {
@@ -60,10 +60,9 @@ export default function Memory() {
   const { data, error } = usePoll(api.memory, 10000, 'memory')
   return (
     <Card title="Incident memory">
-      <p className="mb-3 text-sm text-slate-400">
-        What the system has seen before, what it concluded and what it tried, including failures and wrong diagnoses. Only
-        features are stored (affected services, error kinds, failing links), never raw logs; secrets are redacted. A past fix
-        is never re-approved: every action goes through Safety again.
+      <p className="mb-3 flex items-center gap-2 text-sm text-slate-400">
+        What the system has seen before and what it tried.
+        <Tip text="Includes failures and wrong diagnoses. Only features are stored (affected services, error kinds, failing links), never raw logs; secrets are redacted. A past fix is never re-approved: every action goes through Safety again." align="left" />
       </p>
       {error && <p className="text-sm text-red-300">{error}</p>}
       {data && data.length === 0 && <p className="text-sm text-slate-400">No incident has been recorded yet.</p>}

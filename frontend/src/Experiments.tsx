@@ -2,7 +2,7 @@ import Ablation from './Ablation'
 import type { ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis, useXAxisScale, useYAxisScale } from 'recharts'
 import { api, type ExperimentSummary, type Rate, type RateKey, type ScenarioRow, type TimeStats } from './api'
-import { Badge, Card } from './ui'
+import { Badge, Card, ErrorNote, SkeletonCard, Tip } from './ui'
 import { usePoll } from './usePoll'
 
 const MULTI = '#38bdf8'
@@ -310,9 +310,9 @@ function SafetyVerification({ s }: { s: ExperimentSummary }) {
           </Line>
         </Tile>
       </div>
-      <p className="mt-3 text-xs text-slate-400">
-        The baseline has no Safety or Verification step, so there is nothing to compare these with. Diagnosis was the real one in these
-        runs: RCA Top-1 {f.rca_top1.text}.
+      <p className="mt-3 flex items-center gap-2 text-xs text-slate-400">
+        Safety and verification have no baseline to compare with. Diagnosis was the real one: RCA Top-1 {f.rca_top1.text}.
+        <Tip text="The baseline has no Safety or Verification step, so there is nothing to compare these with." align="left" />
       </p>
     </Card>
   )
@@ -346,9 +346,9 @@ function Cost({ s }: { s: ExperimentSummary }) {
         <CostBar who="Multi-Agent (LLM)" color={MULTI} stats={ma} max={max} />
         <CostBar who="Baseline" color={BASE} stats={base} max={max} />
       </div>
-      <p className="mt-3 text-xs text-slate-400">
-        The model call dominates the Multi-Agent time (retries included). Time to detect is the same; the extra analysis time is spent
-        on diagnosis, planning and verification.
+      <p className="mt-3 flex items-center gap-2 text-xs text-slate-400">
+        Detection time is the same; the extra time is analysis.
+        <Tip text="The model call dominates the Multi-Agent time (retries included). The extra analysis time is spent on diagnosis, planning and verification." align="left" />
       </p>
     </Card>
   )
@@ -398,18 +398,19 @@ function Method({ s }: { s: ExperimentSummary }) {
 export default function Experiments() {
   const { data, error } = usePoll(api.experimentSummary, 5000, 'experiment-summary')
   if (!data)
-    return (
-      <p className="rounded-lg border border-slate-800 bg-slate-900/70 px-4 py-3 text-sm text-slate-400">
-        {error ? `Experiment results unavailable: ${error}. Is the backend running on port 8000? Retrying…` : 'Loading experiment results…'}
-      </p>
+    return error ? (
+      <ErrorNote>Experiment results unavailable: {error}. Is the backend running on port 8000? Retrying…</ErrorNote>
+    ) : (
+      <div className="space-y-4">
+        <SkeletonCard lines={4} />
+        <SkeletonCard lines={6} />
+      </div>
     )
   return (
     <div className="space-y-4">
-      <p className="text-sm text-slate-400">
-        Phase 5: {data.systems.multi_agent.name} against {data.systems.baseline.name}, on {data.per_scenario.baseline.filter((r) => r.kind === 'fault').length} fault scenarios and a
-        healthy control. Detection is identical; the difference is in what happens after a fault is detected.
-        Measured with the agents before the advanced features (hypothesis testing, memory, traces, risk levels) were
-        added; those have not been re-measured with the real model yet.
+      <p className="flex flex-wrap items-center gap-2 text-sm text-slate-400">
+        {data.systems.multi_agent.name} against {data.systems.baseline.name}: {data.per_scenario.baseline.filter((r) => r.kind === 'fault').length} fault scenarios and a healthy control.
+        <Tip text="Detection is identical for both; the difference is in what happens after a fault is detected. Measured with the agents before the advanced features (hypothesis testing, memory, traces, risk levels) were added; those have not been re-measured with the real model yet." />
       </p>
       <Headline s={data} />
       <PerScenario s={data} />

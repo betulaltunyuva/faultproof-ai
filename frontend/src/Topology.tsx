@@ -23,15 +23,15 @@ function ServiceNode({ data }: NodeProps<Node<ServiceNodeData>>) {
       ? 'ring-2 ring-amber-400/80 shadow-[0_0_18px_rgba(251,191,36,0.3)]'
       : ''
   return (
-    <div className={`w-44 rounded-lg border bg-slate-900 px-3 py-2 ${h.border} ${ring}`}>
+    <div className={`w-56 rounded-xl border-2 bg-slate-900 px-4 py-3 ${h.border} ${ring}`}>
       <Handle type="target" position={data.vertical ? Position.Top : Position.Left} className="!bg-slate-500" />
       <div className="flex items-center gap-2">
-        <span className={`h-2.5 w-2.5 rounded-full ${h.dot}`} />
-        <span className="truncate text-sm font-semibold text-slate-100">{data.id}</span>
+        <span className={`h-3 w-3 rounded-full ${h.dot} ${data.state === 'unhealthy' || data.state === 'unreachable' ? 'animate-pulse' : ''}`} />
+        <span className="truncate text-base font-semibold text-slate-100">{data.id}</span>
         <span className="ml-auto text-[10px] uppercase text-slate-500">{data.kind}</span>
       </div>
-      <div className={`mt-1 text-xs ${h.text}`}>{h.label}</div>
-      <div className="text-xs text-slate-500">{data.latency != null ? `${Math.round(data.latency)} ms` : 'no latency'}</div>
+      <div className={`mt-1 text-sm ${h.text}`}>{h.label}</div>
+      <div className="text-xs text-slate-400">{data.latency != null ? `${Math.round(data.latency)} ms` : 'no latency'}</div>
       {(data.rootCause || data.affected) && (
         <div className="mt-1.5">
           {data.rootCause ? <Badge tone="bad">root cause #1</Badge> : <Badge tone="warn">affected</Badge>}
@@ -75,13 +75,19 @@ export default function Topology({
   services,
   health,
   incident,
+  height,
+  rootCause: rootCauseOverride,
 }: {
   services: ServiceConfig[]
   health: Map<string, ServiceHealth>
   incident: Incident | null
+  /** Canvas height in px (default: tall enough to read from across a room). */
+  height?: number
+  /** The service the story's diagnosis named (when the incident's own ranking was overwritten by a later analysis). */
+  rootCause?: string | null
 }) {
   const vertical = useNarrow()
-  const rootCause = incident?.root_cause_candidates[0]?.service ?? null
+  const rootCause = rootCauseOverride ?? incident?.root_cause_candidates[0]?.service ?? null
   const affected = useMemo(() => new Set(incident?.affected_services ?? []), [incident])
 
   const { nodes, edges } = useMemo(() => {
@@ -91,8 +97,8 @@ export default function Topology({
       const l = layer.get(s.id) ?? 0
       const idx = perLayer.get(l) ?? 0
       perLayer.set(l, idx + 1)
-      const along = l * (vertical ? 120 : 250)
-      const across = idx * (vertical ? 200 : 110)
+      const along = l * (vertical ? 150 : 320)
+      const across = idx * (vertical ? 250 : 140)
       const h = health.get(s.id)
       return {
         id: s.id,
@@ -118,8 +124,8 @@ export default function Topology({
           id: `${s.id}->${d}`,
           source: s.id,
           target: d,
-          animated: bad,
-          style: { stroke: color, strokeWidth: 2 },
+          className: bad ? 'fp-edge-bad' : '',
+          style: { stroke: color, strokeWidth: bad ? 3 : 2 },
           markerEnd: { type: MarkerType.ArrowClosed, color },
         }
       }),
@@ -128,14 +134,14 @@ export default function Topology({
   }, [services, health, affected, rootCause, vertical])
 
   return (
-    <div className={vertical ? 'h-[560px]' : 'h-[300px]'}>
+    <div style={{ height: height ?? (vertical ? 640 : 420) }}>
       <ReactFlow
         key={vertical ? 'v' : 'h'}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
         fitView
-        fitViewOptions={{ padding: 0.3 }}
+        fitViewOptions={{ padding: 0.15 }}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}

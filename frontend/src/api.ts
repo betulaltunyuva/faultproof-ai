@@ -207,7 +207,7 @@ export interface ExperimentSummary {
 }
 
 
-export type StageName = 'monitoring' | 'diagnosis' | 'planning' | 'safety' | 'recovery' | 'verification'
+export type StageName = 'monitoring' | 'diagnosis' | 'planning' | 'simulation' | 'safety' | 'recovery' | 'verification'
 export interface StageState {
   stage: StageName
   state: 'pending' | 'running' | 'ok' | 'failed' | 'rejected' | 'skipped'
@@ -1168,6 +1168,8 @@ export const api = {
   systems: () => getJson<SystemConfig[]>('/api/systems'),
   status: (systemId: string) => getJson<SystemStatus>(`/api/systems/${systemId}/status`),
   incidents: (systemId: string) => getJson<Incident[]>(`/api/incidents?system_id=${encodeURIComponent(systemId)}&limit=100`),
+  incident: (incidentId: string) => getJson<Incident>(`/api/incidents/${incidentId}`),
+  incidentsAll: () => getJson<Incident[]>('/api/incidents?limit=500'),
   decisions: (incidentId: string) => getJson<AgentDecision[]>(`/api/incidents/${incidentId}/decisions`),
   labStatus: () => getJson<LabStatus>('/api/chaos/status'),
   labScenarios: () => getJson<LabScenario[]>('/api/chaos/scenarios'),

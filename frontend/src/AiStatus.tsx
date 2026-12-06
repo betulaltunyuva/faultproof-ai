@@ -13,9 +13,9 @@ const STATES: Record<string, { label: string; tone: Tone }> = {
 }
 
 /** The language model's health, derived from what really happened to recent calls. */
-export default function AiStatus() {
+export default function AiStatus({ bare = false }: { bare?: boolean }) {
   const { data, error } = usePoll(api.llmStatus, 5000, 'llm-status')
-  if (error || !data) return null
+  if (error || !data) return bare ? <Badge>unknown</Badge> : null
   const s = STATES[data.state] ?? { label: data.state, tone: 'mute' as Tone }
   const failures = Object.entries(data.failures ?? {})
     .map(([k, v]) => `${k} ×${v}`)
@@ -33,7 +33,7 @@ export default function AiStatus() {
     .join('\n')
   return (
     <div className="flex items-center gap-2 text-xs text-slate-400" title={title}>
-      <span>AI</span>
+      {!bare && <span>AI</span>}
       <Badge tone={s.tone} title={title}>
         {s.label}
       </Badge>

@@ -19,3 +19,24 @@ body {
 .react-flow__attribution {
   display: none;
 }
+
+/* A connection to a failing service: red, dashed and flowing towards it. */
+.fp-edge-bad .react-flow__edge-path {
+  stroke-dasharray: 9 6;
+  animation: fp-flow 0.7s linear infinite;
+  filter: drop-shadow(0 0 5px rgba(248, 113, 113, 0.8));
+}
+@keyframes fp-flow {
+  to {
+    stroke-dashoffset: -15;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-edge-bad .react-flow__edge-path {
+    animation: none;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}

@@ -1,6 +1,6 @@
 import { api, type ComponentState } from './api'
 import { fmtDateTime, type Tone } from './format'
-import { Badge, Card } from './ui'
+import { Badge, Card, SkeletonCard } from './ui'
 import { usePoll } from './usePoll'
 
 const TONE: Record<ComponentState, Tone> = { HEALTHY: 'ok', DEGRADED: 'warn', UNAVAILABLE: 'bad', UNKNOWN: 'mute' }
@@ -27,7 +27,7 @@ export default function Reliability() {
       </Card>
     )
   }
-  if (!data) return <p className="text-sm text-slate-400">Loading…</p>
+  if (!data) return <SkeletonCard lines={5} />
   const breakers = Object.values(data.breakers)
   return (
     <div className="space-y-4">
