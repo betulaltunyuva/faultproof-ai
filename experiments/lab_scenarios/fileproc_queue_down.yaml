@@ -1,0 +1,10 @@
+id: fileproc_queue_down
+title: Redis queue of the file system stops
+system_id: file-processing-demo
+description: >
+  The queue container is stopped. API, worker and result service cannot reach it: the real root cause sits at the bottom of the
+  dependency chain. Restarting the queue is HIGH risk in this system, so it waits for a human approval.
+category: service_crash
+faults:
+  - {type: stop_container, container: fileproc-queue}
+root_causes: [queue]

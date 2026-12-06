@@ -1,0 +1,10 @@
+id: fileproc_api_latency
+title: File processing API is slow (HTTP 200, far too slow)
+system_id: file-processing-demo
+description: >
+  1200 ms are added to every business request of the API. Everything answers 200, nothing is down; only the objectives (p95 latency,
+  end-to-end time) are missed. A restart does not remove it; rolling back the injected test configuration does.
+category: latency
+faults:
+  - {type: chaos, service_url: "http://127.0.0.1:8400", latency_ms: 1200}
+root_causes: [api]

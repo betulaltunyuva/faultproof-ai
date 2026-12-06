@@ -1,0 +1,11 @@
+id: fileproc_two_faults
+title: Two independent faults - result service down and worker jobs failing
+system_id: file-processing-demo
+description: >
+  The result service container is stopped and, at the same time, the worker fails every job. Two independent root causes with
+  overlapping symptoms (the API fails either way); the lab records which of them the agents separate and how far recovery gets.
+category: multi_fault
+faults:
+  - {type: stop_container, container: fileproc-result}
+  - {type: chaos, service_url: "http://127.0.0.1:8401", error_rate: 1.0}
+root_causes: [result, worker]

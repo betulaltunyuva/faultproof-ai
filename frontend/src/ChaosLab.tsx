@@ -12,6 +12,9 @@ const OUTCOME: Record<string, { label: string; tone: Tone }> = {
   not_detected: { label: 'Not detected', tone: 'bad' },
   timed_out: { label: 'Agents timed out', tone: 'bad' },
   stopped: { label: 'Stopped by operator', tone: 'mute' },
+  partially_recovered: { label: 'Partially recovered', tone: 'warn' },
+  needs_attention: { label: 'Needs attention', tone: 'warn' },
+  inconclusive: { label: 'Inconclusive', tone: 'mute' },
   unknown: { label: 'No recovery executed', tone: 'mute' },
 }
 const STAGE_TONE: Record<StageState['state'], Tone> = {
@@ -51,6 +54,7 @@ function Report({ d }: { d: LabExperimentDetail }) {
     ['System healthy at the end', r.system_healthy_at_end == null ? '—' : r.system_healthy_at_end ? 'yes' : 'NO'],
     ['Cleanup', r.cleanup_ok == null ? '—' : r.cleanup_ok ? 'completed' : 'INCOMPLETE'],
     ['Duration', r.duration_s != null ? `${r.duration_s} s` : '—'],
+    ['Recovered by the agents', r.agents_recovered == null ? 'not measured' : r.agents_recovered ? 'yes: no injected fault was left for the cleanup' : 'NO'],
   ]
   return (
     <div className="space-y-3">
@@ -63,6 +67,23 @@ function Report({ d }: { d: LabExperimentDetail }) {
           </div>
         ))}
       </dl>
+      {r.faults.length > 0 && (
+        <ul className="space-y-1 text-xs">
+          {r.faults.map((f) => (
+            <li key={f.fault_id} className="flex flex-wrap gap-2 text-slate-300">
+              <span className="font-mono text-slate-500">{f.fault_id}</span>
+              <b>{f.root_cause}</b>
+              <Badge tone={f.status === 'recovered' ? 'ok' : f.status === 'failed' ? 'bad' : 'warn'}>{f.status}</Badge>
+              <span className="text-slate-500">{f.action ?? 'no automatic action'} · verification {f.verification_status}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {r.cleanup_repaired.length > 0 && (
+        <p className="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+          Repaired by the lab&apos;s cleanup, NOT by the agents: {r.cleanup_repaired.join('; ')}
+        </p>
+      )}
       {r.notes.map((n) => (
         <p key={n} className="text-xs text-slate-400">
           {n}

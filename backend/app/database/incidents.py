@@ -9,11 +9,11 @@ from contextlib import closing
 from pathlib import Path
 
 from app.schemas.decision import AgentDecision
-from app.schemas.incident import IncidentRecord, ProposedAction, RootCauseCandidate
+from app.schemas.incident import FaultState, IncidentRecord, ProposedAction, RootCauseCandidate
 
 SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
-_JSON_COLUMNS = ("affected_services", "symptoms", "root_cause_candidates")
+_JSON_COLUMNS = ("affected_services", "symptoms", "root_cause_candidates", "faults", "service_first_seen")
 
 
 def _to_record(row: sqlite3.Row) -> IncidentRecord:
@@ -21,6 +21,8 @@ def _to_record(row: sqlite3.Row) -> IncidentRecord:
     for column in _JSON_COLUMNS:
         data[column] = json.loads(data[column])
     data["diagnosis_inconclusive"] = bool(data["diagnosis_inconclusive"])
+    data["async_state"] = json.loads(data["async_state"]) if data.get("async_state") else None
+    data["rca_state"] = json.loads(data["rca_state"]) if data.get("rca_state") else None
     if data["proposed_action"] is not None:
         data["proposed_action"] = json.loads(data["proposed_action"])
     return IncidentRecord.model_validate(data)
@@ -60,6 +62,20 @@ class IncidentRepository:
                     if "diagnosis_inconclusive" not in incident_columns:
                         conn.execute("ALTER TABLE incidents ADD COLUMN diagnosis_inconclusive INTEGER NOT NULL DEFAULT 0")
                         conn.commit()
+                    for column, ddl in (
+                        ("faults", "TEXT NOT NULL DEFAULT '[]'"),
+                        ("recovery_state", "TEXT"),
+                        ("service_first_seen", "TEXT NOT NULL DEFAULT '{}'"),
+                    ):
+                        if column not in incident_columns:  # databases from before multi-fault support keep every row
+                            conn.execute(f"ALTER TABLE incidents ADD COLUMN {column} {ddl}")
+                            conn.commit()
+                    if "rca_state" not in incident_columns:  # databases from before advanced root-cause reasoning keep every row
+                        conn.execute("ALTER TABLE incidents ADD COLUMN rca_state TEXT")
+                        conn.commit()
+                    if "async_state" not in incident_columns:  # databases from before async failure intelligence keep every row
+                        conn.execute("ALTER TABLE incidents ADD COLUMN async_state TEXT")
+                        conn.commit()
                     if "diagnosis_source" not in incident_columns:
                         conn.execute("ALTER TABLE incidents ADD COLUMN diagnosis_source TEXT NOT NULL DEFAULT 'llm'")
                         conn.commit()
@@ -72,22 +88,26 @@ class IncidentRepository:
         with closing(self._connect()) as conn, conn:
             cur = conn.execute(
                 """
-                INSERT INTO incidents (incident_id, system_id, affected_services, symptoms, detected_at, updated_at)
+                INSERT INTO incidents (incident_id, system_id, affected_services, symptoms, detected_at, updated_at, service_first_seen)
                 VALUES (
                     (SELECT printf('INC-%03d', COALESCE(MAX(seq), 0) + 1) FROM incidents),
-                    ?, ?, ?, ?, ?
+                    ?, ?, ?, ?, ?, ?
                 )
                 """,
-                (system_id, json.dumps(affected_services), json.dumps(symptoms), now, now),
+                (system_id, json.dumps(affected_services), json.dumps(symptoms), now, now, json.dumps({s: now for s in affected_services})),
             )
             row = conn.execute("SELECT * FROM incidents WHERE seq = ?", (cur.lastrowid,)).fetchone()
         return _to_record(row)
 
     def update_findings(self, incident_id: str, affected_services: list[str], symptoms: list[str], now: str) -> None:
         with closing(self._connect()) as conn, conn:
+            row = conn.execute("SELECT service_first_seen FROM incidents WHERE incident_id = ?", (incident_id,)).fetchone()
+            seen = json.loads(row["service_first_seen"]) if row and row["service_first_seen"] else {}
+            for service in affected_services:  # when each service was FIRST seen failing is kept, never overwritten
+                seen.setdefault(service, now)
             conn.execute(
-                "UPDATE incidents SET affected_services = ?, symptoms = ?, updated_at = ? WHERE incident_id = ?",
-                (json.dumps(affected_services), json.dumps(symptoms), now, incident_id),
+                "UPDATE incidents SET affected_services = ?, symptoms = ?, updated_at = ?, service_first_seen = ? WHERE incident_id = ?",
+                (json.dumps(affected_services), json.dumps(symptoms), now, json.dumps(seen), incident_id),
             )
 
     def set_root_causes(self, incident_id: str, candidates: list[RootCauseCandidate], now: str) -> None:
@@ -104,6 +124,27 @@ class IncidentRepository:
                 "UPDATE incidents SET diagnosis_inconclusive = ?, updated_at = ? WHERE incident_id = ?",
                 (1 if inconclusive else 0, now, incident_id),
             )
+
+    def set_faults(self, incident_id: str, faults: list[FaultState], now: str, recovery_state: str | None = None) -> None:
+        """Replace the incident's fault list (and, when given, its overall recovery state)."""
+        with closing(self._connect()) as conn, conn:
+            conn.execute(
+                "UPDATE incidents SET faults = ?, recovery_state = COALESCE(?, recovery_state), updated_at = ? WHERE incident_id = ?",
+                (json.dumps([f.model_dump() for f in faults]), recovery_state, now, incident_id),
+            )
+
+    def max_round(self, incident_id: str) -> int:
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT COALESCE(MAX(round), 0) FROM agent_decisions WHERE incident_id = ?", (incident_id,)).fetchone()
+        return int(row[0])
+
+    def set_rca_state(self, incident_id: str, state: dict | None, now: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute("UPDATE incidents SET rca_state = ?, updated_at = ? WHERE incident_id = ?", (json.dumps(state) if state else None, now, incident_id))
+
+    def set_async_state(self, incident_id: str, state: dict | None, now: str) -> None:
+        with closing(self._connect()) as conn, conn:
+            conn.execute("UPDATE incidents SET async_state = ?, updated_at = ? WHERE incident_id = ?", (json.dumps(state) if state else None, now, incident_id))
 
     def set_diagnosis_source(self, incident_id: str, source: str, now: str) -> None:
         with closing(self._connect()) as conn, conn:

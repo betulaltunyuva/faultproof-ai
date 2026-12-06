@@ -1,0 +1,52 @@
+# Throw-away copy of the commerce demo system for the Counterfactual Recovery Simulator.
+# It is NEVER started by hand or together with compose.yaml: the backend starts it as its own compose project
+# (fpsim-<8 hex>, a fresh network, fresh containers, no volumes), tries recovery plans in it and removes it again.
+#
+#  * no container_name  -> names are generated per project, they can never collide with demo-*; nothing here can be addressed by the real stack
+#  * no faultproof.managed label -> the recovery executor refuses these containers; the real Monitoring does not know them
+#  * ports only on 127.0.0.1, chosen by the backend (SIM_PORT_<SERVICE>); no Jaeger / Prometheus, so the real traces and metrics stay untouched
+#  * memory / CPU / process limits; images are the ones already built for the demo (compose.yaml), never pulled or built here
+name: fpsim
+
+x-sim: &sim
+  restart: "no"
+  pull_policy: never
+  mem_limit: 128m
+  cpus: 0.5
+  pids_limit: 128
+  labels:
+    faultproof.sim: "true"
+
+services:
+  redis:
+    <<: *sim
+    image: redis:7.2-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    mem_limit: 64m
+
+  inventory:
+    <<: *sim
+    image: faultproof/inventory-service:dev
+    environment:
+      SERVICE_NAME: inventory
+      REDIS_URL: redis://redis:6379/0
+    ports: ["127.0.0.1:${SIM_PORT_INVENTORY:-18102}:8000"]
+    depends_on: [redis]
+
+  order:
+    <<: *sim
+    image: faultproof/order-service:dev
+    environment:
+      SERVICE_NAME: order
+      INVENTORY_URL: http://inventory:8000
+    ports: ["127.0.0.1:${SIM_PORT_ORDER:-18101}:8000"]
+    depends_on: [inventory]
+
+  gateway:
+    <<: *sim
+    image: faultproof/gateway:dev
+    environment:
+      SERVICE_NAME: gateway
+      ORDER_URL: http://order:8000
+    ports: ["127.0.0.1:${SIM_PORT_GATEWAY:-18100}:8000"]
+    depends_on: [order]

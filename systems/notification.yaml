@@ -22,6 +22,9 @@ analysis:
   log_limit_per_service: 20
   log_min_level: WARNING
   deterministic_fallback: true  # model down -> rule-based, read-only ranking (planning still needs the model: no model, no automatic action)
+  multi_fault: true            # separate independent root causes inside one incident and repair them one by one
+  max_faults: 4
+  max_reanalysis: 2           # new analyses when more services start failing after the first analysis
   hypothesis_testing: true    # weigh rival root-cause hypotheses and run read-only tests (heuristic scores, not probabilities)
   max_hypothesis_rounds: 2    # initial assessment + at most one round of tests
   min_conclusive_score: 0.35  # below this the diagnosis is inconclusive and Safety refuses an automatic action
@@ -35,9 +38,62 @@ safety:
   require_target_in_candidates: true
   max_recovery_attempts: 2
 
+# Service-level objectives: what "good enough for users" means for THIS system (nothing here is universal).
+# A service can answer /health with 200 and still be too slow or fail a share of its requests: the SLO catches that.
+slo:
+  enabled: true
+  detect: true             # a confirmed breach is a Monitoring finding (needs min_requests in the window: no traffic = no verdict)
+  verify: true             # after a recovery, Verification also measures the objectives for a stabilization window
+  targets:
+    availability: 0.95     # at most 5% of requests / jobs may fail
+    p95_latency_s: 1.0     # an API request or a worker job
+    min_requests: 10       # fewer requests in the window: no verdict (neither breach nor success)
+  evaluation_window: 30s   # Prometheus window of one evaluation (short blips are averaged out)
+  budget_window: 15m       # the error budget is counted over this window
+  breach_confirm: 2        # consecutive breaching evaluations before a breach is real
+  stabilization_s: 10      # the objectives must hold this long after a recovery
+  verify_interval_s: 0.5
+  verify_min_requests: 8
+
 # The "worker" kind is part of the existing service schema. Dependencies point from a component to what it
 # needs: the API needs the queue and a live worker (a notification is only done once the worker processed
 # it); the worker needs the queue.
+# Asynchronous processing. This system exports fewer signals than the file-processing one (no job age, no heartbeat metric, no retries):
+# those are reported as "not measured", and verification still sends a real notification through queue and worker.
+async:
+  worker: worker
+  queue: queue
+  queue_persistent: false
+  metrics:
+    queue_depth: notification_queue_depth
+    processed: notifications_processed_total
+    done_value: sent
+    failed_value: failed
+  thresholds:
+    min_backlog: 10
+  verify:
+    submit_url: http://127.0.0.1:8300/notifications
+    body: {recipient: verify@example.com, channel: email, message: faultproof async verification}
+    status_url: http://127.0.0.1:8300/notifications/{id}
+    queued_values: [queued, processing]
+    done_values: [sent]
+    failed_values: [failed]
+    jobs: 2
+    max_wait_s: 8
+
+# Predictive Failure Detection (Feature 13): early warnings from the metric history (read-only; a warning is not an incident and never starts a recovery).
+predictive:
+  enabled: true
+  interval_s: 15
+  lookback_s: 900         # history read for every evaluation
+  step_s: 15
+  min_samples: 12         # fewer samples: "insufficient data", no judgement
+  confirm_cycles: 3       # a signal must show in this many consecutive evaluations before a warning exists
+  clear_cycles: 3         # ... and be gone for this many before it is closed
+  cooldown_s: 300         # the same signal does not open a new warning for this long after one closed (unless it is worse)
+  warmup_s: 60
+  horizons_min: [5, 15, 30]
+
 services:
   - id: api
     kind: http
@@ -71,3 +127,11 @@ verification:
   interval_s: 2
   required_passes: 2
   max_latency_s: 1.0   # the end-to-end delivery must also be fast (a slow worker still answers 200)
+
+# Cross-System Intelligence (Feature 12): verified recovery outcomes of the systems of this organization may be used as a SMALL, capped hint when comparing
+# alternatives. Never an approval: this system's own Safety rules, allow-lists, simulation and human approval apply unchanged. Delete this block to switch it off.
+cross_system:
+  enabled: true
+  organization: faultproof-demo
+  share_outcomes: true
+  learn_from_others: true

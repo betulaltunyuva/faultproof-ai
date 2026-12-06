@@ -357,3 +357,136 @@ async def test_an_incident_that_stays_open_is_reported_and_blocks_the_next_start
     assert any("still open" in n for n in detail.report.notes)
     with pytest.raises(LabBusy, match="open incident"):
         await lab.start("redis_down")
+
+
+# --- multi-fault: what the agents repaired versus what the lab's cleanup repaired ---------------------
+
+
+class ActiveDriver(FakeDriver):
+    """A driver that can say which injected faults are still in effect; ``agents_fix`` simulates the agents repairing them."""
+
+    def __init__(self, on_inject=None, agents_fix: bool = False) -> None:  # type: ignore[no-untyped-def]
+        super().__init__(on_inject)
+        self.state: dict[str, bool] = {}
+        self.agents_fix = agents_fix
+
+    def inject(self, fault: LabFault) -> None:
+        super().inject(fault)
+        self.state[fault.label()] = True
+        if self.agents_fix:
+            self.state[fault.label()] = False  # repaired before the lab's cleanup starts
+
+    def fault_active(self, fault: LabFault) -> bool | None:
+        return self.state.get(fault.label(), False)
+
+    def clear(self, fault: LabFault) -> None:
+        super().clear(fault)
+        self.state[fault.label()] = False
+
+
+def finished_pipeline(repo: IncidentRepository, result: str = "recovered") -> Callable[[FakeDriver], None]:
+    return pipeline(repo, candidates=["redis", "order"], safety="approved", recovery="executed", verification="passed", result=result)
+
+
+async def test_cleanup_repairs_are_not_counted_as_the_agents_recovery(tmp_path: Path) -> None:
+    repo = IncidentRepository(tmp_path / "t.db")
+    driver = ActiveDriver(finished_pipeline(repo))  # the agents say "recovered", yet both injected faults are still in effect
+    lab, _, _ = make_lab(tmp_path, driver)
+    detail = await run_experiment(lab, "double_fault_redis_and_order")
+    report = detail.report
+    assert report.agents_recovered is False and len(report.cleanup_repaired) == 2
+    assert report.outcome == "partially_recovered"  # an "everything fine" claim is not accepted while a fault was still active
+    assert any("repaired by the LAB, not by the agents" in n for n in report.notes)
+    assert "faults_active_at_cleanup" in [e.type for e in detail.events] and report.system_healthy_at_end
+
+
+async def test_when_the_agents_really_repaired_everything_cleanup_has_nothing_to_do(tmp_path: Path) -> None:
+    repo = IncidentRepository(tmp_path / "t.db")
+    driver = ActiveDriver(finished_pipeline(repo), agents_fix=True)
+    lab, _, _ = make_lab(tmp_path, driver)
+    report = (await run_experiment(lab, "double_fault_redis_and_order")).report
+    assert report.agents_recovered is True and report.cleanup_repaired == [] and report.outcome == "recovered"
+
+
+async def test_a_driver_that_cannot_tell_leaves_the_question_open(tmp_path: Path) -> None:
+    repo = IncidentRepository(tmp_path / "t.db")
+    lab, _, _ = make_lab(tmp_path, FakeDriver(finished_pipeline(repo)))  # FakeDriver has no fault_active
+    report = (await run_experiment(lab, "double_fault_redis_and_order")).report
+    assert report.agents_recovered is None and report.outcome == "recovered"  # nothing is claimed that was not measured
+
+
+async def test_the_report_carries_each_fault_and_the_overall_recovery_state(tmp_path: Path) -> None:
+    from app.schemas.incident import FaultState
+
+    repo = IncidentRepository(tmp_path / "t.db")
+
+    def faults_pipeline(driver: FakeDriver) -> None:
+        finished_pipeline(repo, "partially_recovered")(driver)
+        incident = repo.get_open(SYSTEM)
+        repo.set_faults(incident.incident_id, [FaultState(fault_id="F1", root_cause="redis", status="recovered", verification_status="passed"),
+                                              FaultState(fault_id="F2", root_cause="order", status="needs_attention")], now(), "PARTIALLY_RECOVERED")
+
+    lab, _, _ = make_lab(tmp_path, FakeDriver(faults_pipeline))
+    report = (await run_experiment(lab, "double_fault_redis_and_order")).report
+    assert report.outcome == "partially_recovered" and report.recovery_state == "PARTIALLY_RECOVERED"
+    assert [(f["fault_id"], f["status"]) for f in report.faults] == [("F1", "recovered"), ("F2", "needs_attention")]
+
+
+async def test_a_staggered_second_fault_starts_later_and_the_stop_button_still_works(tmp_path: Path) -> None:
+    stagger = LabScenario(
+        id="staggered", title="t", category="multi_fault", root_causes=["redis", "order"],
+        faults=[LabFault(type="stop_container", container="demo-redis"), LabFault(type="chaos", service_url="http://127.0.0.1:8101", error_rate=1.0, delay_s=2)],
+    )
+    driver = ActiveDriver()
+    lab, _, _ = make_lab(tmp_path, driver, detect_timeout_s=30)
+    lab._catalog["staggered"] = stagger
+    record = await lab.start("staggered")
+    await asyncio.sleep(0.3)
+    assert len(driver.injected) == 1  # only the first one so far
+    lab.stop(record.experiment_id)  # stopped while the second is still waiting for its turn
+    await lab.wait()
+    assert len(driver.injected) == 1 and len(driver.cleared) == 1 and lab.detail(record.experiment_id).status == "stopped"
+
+
+def test_every_multi_fault_scenario_is_valid_isolated_and_honestly_labelled() -> None:
+    catalog = load_catalog(ROOT / "experiments" / "scenarios", ROOT / "experiments" / "lab_scenarios")
+    expected = {"double_fault_redis_and_order", "multi_inventory_latency_order_errors", "multi_two_service_crashes", "multi_cascade_single_root",
+                "multi_partial_redis_and_network", "multi_success_and_failed_action", "multi_duplicate_alarm_order", "multi_staggered_redis_then_order"}
+    assert expected <= set(catalog)
+    containers = {s.container for s in REGISTRY.get(SYSTEM).services}
+    urls = {str(s.base_url).rstrip("/") for s in REGISTRY.get(SYSTEM).services if s.base_url}
+    for sid in expected:  # only containers and URLs of the demo system itself can ever be touched
+        for f in catalog[sid].faults:
+            assert (f.container in containers) if f.type == "stop_container" else (f.service_url in urls) if f.type == "chaos" else f.proxy == "inventory"
+    assert [f.delay_s for f in catalog["multi_staggered_redis_then_order"].faults] == [0, 40]
+    assert catalog["multi_cascade_single_root"].root_causes == ["redis"] and catalog["multi_duplicate_alarm_order"].root_causes == ["order"]
+
+
+async def test_network_based_multi_fault_scenarios_are_unavailable_without_the_isolated_network(tmp_path: Path) -> None:
+    lab, _, _ = make_lab(tmp_path, FakeDriver(), toxiproxy_available=False)
+    listed = {s["id"]: s for s in lab.scenarios()}
+    assert not listed["multi_partial_redis_and_network"]["available"] and not listed["multi_success_and_failed_action"]["available"]
+    assert listed["multi_two_service_crashes"]["available"] and listed["multi_staggered_redis_then_order"]["available"]
+
+
+async def test_with_a_staggered_fault_only_a_verdict_after_the_last_injection_counts(tmp_path: Path) -> None:
+    """Real-Docker finding: the agents finished (and passed verification) before the second fault even existed."""
+    repo = IncidentRepository(tmp_path / "t.db")
+    stagger = LabScenario(
+        id="staggered2", title="t", category="multi_fault", root_causes=["redis", "order"],
+        faults=[LabFault(type="stop_container", container="demo-redis"), LabFault(type="chaos", service_url="http://127.0.0.1:8101", error_rate=1.0, delay_s=1)],
+    )
+
+    class Stagger(ActiveDriver):
+        def inject(self, fault: LabFault) -> None:
+            super().inject(fault)
+            if len(self.injected) == 1:  # the first fault: the agents deal with it and say "recovered"
+                finished_pipeline(repo, "recovered")(self)
+            else:  # the second fault appears later; Monitoring notices it and the agents analyse again
+                incident = repo.get_open(SYSTEM)
+                repo.add_decision(incident.incident_id, "orchestrator", 1, "ok", {}, {"result": "needs_attention"}, now(), round=2)
+
+    lab, _, _ = make_lab(tmp_path, Stagger(), analysis_timeout_s=5)
+    lab._catalog["staggered2"] = stagger
+    detail = await run_experiment(lab, "staggered2")
+    assert detail.report.outcome == "needs_attention"  # not the first, premature "recovered"

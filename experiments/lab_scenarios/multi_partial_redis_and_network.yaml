@@ -1,0 +1,11 @@
+id: multi_partial_redis_and_network
+title: One repairable fault and one that a restart cannot fix
+description: >
+  Redis is stopped (a restart repairs it) while the order -> inventory link is also slowed by a Toxiproxy latency toxic
+  (no restart can remove it). The honest result is PARTIALLY RECOVERED: the lab removes the toxic itself afterwards and says so.
+  Needs the isolated chaos network (compose.chaos.yaml).
+category: multi_fault
+faults:
+  - {type: stop_container, container: demo-redis}
+  - {type: network, proxy: inventory, toxic: latency, latency_ms: 1500}
+root_causes: [redis, inventory]

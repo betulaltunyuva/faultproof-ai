@@ -26,14 +26,40 @@ function Factors({ risk }: { risk: Approval['risk'] }) {
   )
 }
 
-export default function Approvals() {
+function StrategyContext({ risk }: { risk: Approval['risk'] }) {
+  const sets = risk.strategy?.sets
+  if (!sets || sets.length === 0) return null
+  return (
+    <div className="mt-2 space-y-2 rounded-md bg-slate-950/60 p-2 text-xs text-slate-400">
+      {sets.map((s, i) => (
+        <div key={i}>
+          <div className="text-slate-300">Why this plan: {s.rationale}</div>
+          <ul className="mt-1 space-y-0.5">
+            {s.alternatives.map((a) => (
+              <li key={a.plan_id}>
+                <span className="font-mono text-slate-500">{a.plan_id}</span> {a.label}: {a.status}
+                {a.score != null && ` · score ${a.score}`} · risk {a.risk ?? '—'} · simulation: {a.simulated.replace(/_/g, ' ')}
+                {a.interrupts.length > 0 && ` · interrupts ${a.interrupts.join(', ')}`}
+                {a.side_effects.length > 0 && ` · side effects: ${a.side_effects.join('; ')}`}
+                {a.eliminated_because.length > 0 && ` · eliminated: ${a.eliminated_because.join('; ')}`}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export default function Approvals({ incidentIds }: { incidentIds: string[] }) {
   const [message, setMessage] = useState<string | null>(null)
   const [token, setToken] = useState('')
   const [tick, setTick] = useState(0)
   const { data } = usePoll(api.approvals, 2000, `approvals-${tick}`)
-  const pending = data?.filter((a) => a.status === 'pending') ?? []
-  const history = data?.filter((a) => a.status !== 'pending').slice(0, 5) ?? []
-  if (!data || (pending.length === 0 && history.length === 0)) return null
+  const mine = data?.filter((a) => incidentIds.includes(a.incident_id)) // approvals of other systems are not shown here
+  const pending = mine?.filter((a) => a.status === 'pending') ?? []
+  const history = mine?.filter((a) => a.status !== 'pending').slice(0, 5) ?? []
+  if (!mine || (pending.length === 0 && history.length === 0)) return null
 
   const decide = async (a: Approval, approve: boolean) => {
     setMessage(null)
@@ -69,6 +95,7 @@ export default function Approvals() {
                   <span className="ml-auto text-xs text-slate-500">expires {fmtTime(a.expires_at)}</span>
                 </div>
                 <Factors risk={a.risk} />
+                <StrategyContext risk={a.risk} />
                 <p className="mt-2 text-xs text-slate-500">Nothing runs until you approve. If this expires, the action is cancelled.</p>
                 <div className="mt-2 flex gap-2">
                   <button onClick={() => decide(a, true)} className="rounded-md bg-emerald-500/20 px-3 py-1 text-sm text-emerald-300">

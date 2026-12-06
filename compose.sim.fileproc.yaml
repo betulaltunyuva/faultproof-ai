@@ -1,0 +1,49 @@
+# Throw-away copy of the file-processing demo system for the Counterfactual Recovery Simulator (same rules as compose.sim.yaml):
+# started by the backend as its own project (fpsim-<8 hex>), never by hand and never together with compose.fileproc.yaml.
+# No container_name, no faultproof.managed label (the recovery executor refuses these containers), ports on 127.0.0.1 chosen by the backend,
+# memory/CPU/process limits, images are the ones already built (never pulled or built here).
+name: fpsim
+
+x-sim: &sim
+  restart: "no"
+  pull_policy: never
+  mem_limit: 128m
+  cpus: 0.5
+  pids_limit: 128
+  labels:
+    faultproof.sim: "true"
+
+services:
+  queue:
+    <<: *sim
+    image: redis:7.2-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    mem_limit: 64m
+
+  worker:
+    <<: *sim
+    image: faultproof/fileproc-worker:dev
+    environment:
+      SERVICE_NAME: worker
+      REDIS_URL: redis://queue:6379/0
+    ports: ["127.0.0.1:${SIM_PORT_WORKER:-18401}:8000"]
+    depends_on: [queue]
+
+  result:
+    <<: *sim
+    image: faultproof/fileproc-result:dev
+    environment:
+      SERVICE_NAME: result
+      REDIS_URL: redis://queue:6379/0
+    ports: ["127.0.0.1:${SIM_PORT_RESULT:-18402}:8000"]
+    depends_on: [queue]
+
+  api:
+    <<: *sim
+    image: faultproof/fileproc-api:dev
+    environment:
+      SERVICE_NAME: api
+      REDIS_URL: redis://queue:6379/0
+      RESULT_URL: http://result:8000
+    ports: ["127.0.0.1:${SIM_PORT_API:-18400}:8000"]
+    depends_on: [queue, result]

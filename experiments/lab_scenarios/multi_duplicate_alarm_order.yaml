@@ -1,0 +1,9 @@
+id: multi_duplicate_alarm_order
+title: One fault that raises two kinds of alarm
+description: >
+  The order service gets errors AND added latency from one injection, so both the error-rate and the latency alarms fire for
+  the same physical fault. It must stay ONE incident and ONE fault.
+category: http_error
+faults:
+  - {type: chaos, service_url: "http://127.0.0.1:8101", error_rate: 0.7, latency_ms: 1500}
+root_causes: [order]

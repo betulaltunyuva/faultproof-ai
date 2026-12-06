@@ -1,0 +1,178 @@
+# Third demo system: file processing. A File Processing API accepts small SYNTHETIC files, queues a job per file in Redis, a File Worker
+# processes it, and a Result Service reports the result. Read by the same agents as commerce.yaml and notification.yaml:
+# no agent code mentions this system. Everything the agents need to know about it is in this file.
+system_id: file-processing-demo
+name: File Processing
+description: API → Redis queue → file worker → result service. A file is accepted, queued, processed and read back through the result service.
+
+prometheus_url: http://127.0.0.1:9090
+
+monitoring:
+  interval_s: 10
+  window: 30s
+  error_rate_threshold: 0.2   # >20% 5xx responses (or failed jobs) => faulty
+  p95_latency_s: 1.0
+  min_requests: 5
+  confirm_checks: 2
+  resolve_checks: 3
+
+analysis:
+  max_analysis_attempts: 2
+  log_limit_per_service: 20
+  log_min_level: WARNING
+  deterministic_fallback: true
+  multi_fault: true
+  max_faults: 4
+  max_reanalysis: 2
+  hypothesis_testing: true
+  max_hypothesis_rounds: 2
+  min_conclusive_score: 0.35
+
+# Policies enforced by the Safety Agent (rule-based, not decided by the LLM).
+safety:
+  allowed_action_types: [restart, rollback_config]
+  protected_services: []
+  require_managed_container: true
+  require_evidence: true
+  require_target_in_candidates: true
+  max_recovery_attempts: 2
+  risk:
+    auto_approve_up_to: medium   # restarting the queue (stateful, everything depends on it) is HIGH risk: a person must approve it
+    approval_timeout_s: 300
+
+# Service-level objectives of THIS system (a file job is allowed to be slower than a checkout; nothing here is universal).
+slo:
+  enabled: true
+  detect: true
+  verify: true
+  targets:
+    availability: 0.99
+    p95_latency_s: 0.5
+    min_requests: 10
+  services:
+    worker: {p95_latency_s: 0.3}    # a job is 20 ms of work; 300 ms means the worker is struggling
+    result: {p95_latency_s: 0.25}
+  evaluation_window: 30s
+  budget_window: 15m
+  breach_confirm: 2
+  stabilization_s: 10
+  verify_interval_s: 0.5
+  verify_min_requests: 8
+
+# Asynchronous processing: API -> queue -> worker. Signals are read from Prometheus by the generic async observer; nothing here is code.
+async:
+  worker: worker
+  queue: queue
+  queue_persistent: false          # Redis runs without persistence: restarting the queue drops every waiting job
+  window: 30s
+  confirm: 2
+  metrics:
+    queue_depth: fileproc_queue_depth
+    oldest_pending_age_s: fileproc_oldest_pending_age_seconds
+    heartbeat_ts: fileproc_worker_heartbeat_timestamp_seconds
+    last_success_ts: fileproc_last_success_timestamp_seconds
+    processed: files_processed_total
+    retried: files_retried_total
+    done_value: done
+    failed_value: failed
+  thresholds:
+    heartbeat_max_age_s: 10
+    stuck_after_s: 20
+    min_backlog: 10
+    min_jobs: 4
+    slow_p95_s: 2.0
+  verify:                          # a real synthetic job: submitted, seen queued, processed by the worker, readable through the result service
+    submit_url: http://127.0.0.1:8400/files
+    body: {name: verify.txt, content: "faultproof async verification", operation: checksum}
+    status_url: http://127.0.0.1:8400/files/{id}
+    queued_values: [queued, processing]
+    done_values: [done]
+    failed_values: [failed]
+    jobs: 2
+    max_wait_s: 8
+    soft_wait_s: 3
+
+# Predictive Failure Detection (Feature 13): early warnings from the metric history (read-only; a warning is not an incident and never starts a recovery).
+predictive:
+  enabled: true
+  interval_s: 15
+  lookback_s: 900
+  step_s: 15
+  min_samples: 12
+  confirm_cycles: 3
+  clear_cycles: 3
+  cooldown_s: 300
+  warmup_s: 60
+  horizons_min: [5, 15, 30]
+
+# Dependencies point from a component to what it needs: the API needs the queue, a live worker and the result service;
+# the worker and the result service need the queue.
+
+services:
+  - id: api
+    kind: http
+    container: fileproc-api
+    base_url: http://127.0.0.1:8400
+    health_url: http://127.0.0.1:8400/health
+    logs_url: http://127.0.0.1:8400/logs
+    dependencies: [queue, worker, result]
+    allowed_actions: [restart, rollback_config]
+
+  - id: worker
+    kind: worker
+    container: fileproc-worker
+    base_url: http://127.0.0.1:8401
+    health_url: http://127.0.0.1:8401/health
+    logs_url: http://127.0.0.1:8401/logs
+    dependencies: [queue]
+    allowed_actions: [restart, rollback_config]
+
+  - id: result
+    kind: http
+    container: fileproc-result
+    base_url: http://127.0.0.1:8402
+    health_url: http://127.0.0.1:8402/health
+    logs_url: http://127.0.0.1:8402/logs
+    dependencies: [queue]
+    allowed_actions: [restart, rollback_config]
+
+  - id: queue
+    kind: datastore
+    container: fileproc-queue
+    criticality: high
+    dependencies: []
+    allowed_actions: [restart]
+
+verification:
+  endpoint: http://127.0.0.1:8400/process-test   # submits a synthetic file and waits until the worker processed it AND the result service reports it
+  expected_status: 200
+  settle_s: 3
+  timeout_s: 30
+  interval_s: 2
+  required_passes: 2
+  max_latency_s: 1.0
+
+# Counterfactual Recovery Simulator: plans are tried in a throw-away copy of this system (compose.sim.fileproc.yaml) first.
+simulation:
+  enabled: true
+  compose_file: compose.sim.fileproc.yaml
+  entry_service: api
+  entry_path: /process-test
+  services: {api: api, worker: worker, result: result, queue: queue}
+  container_port: 8000
+  fault_state_path: /chaos
+  requests: 20
+  max_error_rate: 0.05
+  max_candidates: 3
+  max_parallel: 1
+  plan_timeout_s: 150
+  total_timeout_s: 420
+  on_unsupported: proceed
+
+# Cross-System Intelligence (Feature 12): verified recovery outcomes of the systems of this organization may be used as a SMALL, capped hint when comparing
+# alternatives. Never an approval: this system's own Safety rules, allow-lists, simulation and human approval apply unchanged. Delete this block to switch it off.
+cross_system:
+  enabled: true
+  organization: faultproof-demo
+  share_outcomes: true
+  learn_from_others: true

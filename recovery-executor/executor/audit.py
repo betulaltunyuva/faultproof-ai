@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS executor_requests (
     target      TEXT,
     incident_id TEXT,
     status      TEXT NOT NULL,
-    detail      TEXT NOT NULL
+    detail      TEXT NOT NULL,
+    action_id   TEXT
 );
 """
 
@@ -35,19 +36,22 @@ class AuditLog:
                 self._path.parent.mkdir(parents=True, exist_ok=True)
                 with closing(sqlite3.connect(self._path)) as conn:
                     conn.executescript(SCHEMA)
+                    if "action_id" not in {r[1] for r in conn.execute("PRAGMA table_info(executor_requests)")}:  # audit logs from before action ids keep every row
+                        conn.execute("ALTER TABLE executor_requests ADD COLUMN action_id TEXT")
+                        conn.commit()
                 self._ready = True
         conn = sqlite3.connect(self._path, timeout=5.0)
         conn.row_factory = sqlite3.Row
         return conn
 
-    def begin(self, action: str | None, target: str | None, incident_id: str | None) -> int:
+    def begin(self, action: str | None, target: str | None, incident_id: str | None, action_id: str | None = None) -> int:
         """Record a request the moment it arrives (status ``received``); returns its id."""
         now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
         with closing(self._connect()) as conn, conn:
             cur = conn.execute(
-                "INSERT INTO executor_requests (received_at, action, target, incident_id, status, detail)"
-                " VALUES (?, ?, ?, ?, 'received', '')",
-                (now, action, target, incident_id),
+                "INSERT INTO executor_requests (received_at, action, target, incident_id, status, detail, action_id)"
+                " VALUES (?, ?, ?, ?, 'received', '', ?)",
+                (now, action, target, incident_id, action_id),
             )
         return int(cur.lastrowid)
 
@@ -56,6 +60,12 @@ class AuditLog:
             conn.execute(
                 "UPDATE executor_requests SET status = ?, detail = ? WHERE id = ?", (status, detail, request_id)
             )
+
+    def find_by_action_id(self, action_id: str) -> AuditRecord | None:
+        """The FIRST request that carried this action id (later ones are duplicates of it)."""
+        with closing(self._connect()) as conn:
+            row = conn.execute("SELECT * FROM executor_requests WHERE action_id = ? ORDER BY id ASC LIMIT 1", (action_id,)).fetchone()
+        return AuditRecord.model_validate(dict(row)) if row else None
 
     def list(self, incident_id: str | None = None, limit: int = 200) -> list[AuditRecord]:
         where, params = ("WHERE incident_id = ?", (incident_id,)) if incident_id else ("", ())

@@ -1,0 +1,9 @@
+id: fileproc_worker_stuck
+title: Worker is running but its jobs do not complete
+system_id: file-processing-demo
+description: >
+  The worker answers /health and keeps its heartbeat, but every job it takes fails. Only the job metrics and the end-to-end test show it.
+category: http_error
+faults:
+  - {type: chaos, service_url: "http://127.0.0.1:8401", error_rate: 1.0}
+root_causes: [worker]

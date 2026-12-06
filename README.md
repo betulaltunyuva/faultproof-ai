@@ -327,6 +327,39 @@ Quota Exhausted / Unavailable**, and **Mock LLM** (never shown as a live model).
 the evidence, labelled as such and counted as riskier; **Planning has no fallback**: no model, no plan, no automatic action.
 A recovery is still only "successful" after Verification passed.
 
+### 8. Multi-fault intelligence
+
+An incident can hold **several independent root causes** ("faults"). `analysis.multi_fault: true` in `systems/*.yaml` switches it on
+(both demo systems have it); with it off, or with a single cause, the old single-fault pipeline runs unchanged.
+
+* **Separating causes** (`backend/app/agents/fault_analysis.py`, no LLM, no service names): a service is a *root cause* if nothing
+  failing sits below it in the dependency graph, **or** if it shows a cause of its own although something below it also fails
+  (an error it logged that is not a reaction to a dependency, or a health endpoint that does not answer at all). Everything else is a
+  *victim* attached to the roots beneath it: a cascade is ONE fault, a shared victim belongs to both of its causes, unrelated
+  symptoms are never forced onto one root, old log lines from earlier experiments are ignored, and a cause the model did not name is
+  added (marked as found by evidence). Every failing service gets a read-only health test, so a crashed service that has no logs is still found.
+  It is a heuristic over evidence: a second fault that leaves no own-origin signal can be missed.
+* **Per-fault state** (`FaultState`, stored in the incident): id, root cause, victims, supporting/contradicting evidence, planned action and
+  rationale, expected impact, risk, safety decision, recovery and verification status, attempts, notes. When Monitoring first saw each
+  service failing is kept (`service_first_seen`). One open incident per system stays the rule: new failing services join it
+  (duplicate alarms for known services add nothing) and trigger a new, bounded analysis (`analysis.max_reanalysis`).
+* **Planning** (`recovery_plan.py`): one planning answer per fault, merged into ordered steps: what others depend on is repaired first, the
+  same action on the same target becomes one step, a step records which other faults it touches, and a fault the model will not act on
+  gets no step ("needs attention"). Steps run strictly one after the other.
+* **Safety, approval, recovery**: every step is reviewed on its own (its own risk level and, if risky, its own human approval), goes through the
+  one-shot ledger and a per-target busy check, and is executed only by the recovery executor. A step whose prerequisite was not carried out is
+  not run. Attempts are bounded (`max_recovery_attempts` + 1 per extra fault); a fault that did not recover after its attempts goes to a person.
+* **Verification**: each fault is verified on its own services (health + error rate/latency from Prometheus; services shared with another
+  unrepaired fault are left to the end-to-end check), then the real transaction is checked. Overall states: **FULLY_RECOVERED** only if every fault
+  was verified AND the real transaction works; **PARTIALLY_RECOVERED** (Redis back, order still failing is *not* success); **FAILED**;
+  **NEEDS_ATTENTION** (no safe automatic action); **INCONCLUSIVE** (nothing to verify against). The Chaos Lab keeps this apart from its own cleanup:
+  faults still active when cleanup began are listed as repaired by the lab, never as an agent recovery.
+* New lab scenarios (isolated demo system only): `multi_inventory_latency_order_errors`, `multi_two_service_crashes`, `multi_cascade_single_root`,
+  `multi_partial_redis_and_network`, `multi_success_and_failed_action`, `multi_duplicate_alarm_order`, `multi_staggered_redis_then_order`, besides
+  `double_fault_redis_and_order`.
+* Storage: three nullable columns (`faults`, `recovery_state`, `service_first_seen`) are added to `incidents` by `ALTER TABLE` for older databases; the old
+  `proposed_action` / `recovery_status` / `verification_status` fields stay and mirror the multi-fault run (first step, any executed, fully verified).
+
 ### What was verified how
 
 | Feature | Unit tests (fakes, no Docker/LLM) | Real Docker run (mock LLM, no quota) | Real Gemini |
@@ -338,6 +371,7 @@ A recovery is still only "successful" after Verification passed.
 | Incident memory | ✅ | ✅ a second incident found the first as *PRIOR* evidence | not run |
 | Ablation | ✅ plan, graph RCA, reports | **not run**: no ablation results exist yet | not run |
 | AI resilience | ✅ every error kind, quota, status, fallback | mock status only | **not run**: the quota was exhausted earlier; the Gemini error paths are tested with fake HTTP responses only |
+| Multi-fault intelligence | ✅ separation, plan, per-step safety/approval, partial/full states, migration, re-analysis, concurrency | ✅ two faults separated and both repaired (Redis + order errors, two crashes, a second fault appearing 40 s later: `FULLY_RECOVERED`, `agents_recovered=true`) | not run |
 
 Honest limits seen in the real runs: a network fault on the order → inventory link was detected but attributed to `order`
 (the ranking is a heuristic, not an oracle) and a restart cannot repair it (*recovery failed*, then the lab removed the toxic);
@@ -508,7 +542,7 @@ The unit tests never touch Docker or the network: Docker, Jaeger, Toxiproxy, Gem
 | 4 | Safety, Recovery, Verification, recovery executor | ✅ |
 | 5 | Fault experiments and baseline comparison | ✅ |
 | 6 | Dashboard (topology, incident timeline, charts, experiment results page) | ✅ |
-| 7 | Chaos Lab, hypothesis testing, risk-aware recovery with human approval, tracing, incident memory, ablation infrastructure, AI failure resilience | ✅ code and tests; see *What was verified how* |
+| 7 | Chaos Lab, hypothesis testing, risk-aware recovery with human approval, tracing, incident memory, ablation infrastructure, AI failure resilience, multi-fault intelligence | ✅ code and tests; see *What was verified how* |
 | 5b | Second demo system (notification API + queue + worker), run by the unchanged agents with only `systems/notification.yaml` | ✅ (3 of 3 faults diagnosed, repaired and verified with Gemini and with the mock LLM) |
 
 ---
@@ -516,3 +550,42 @@ The unit tests never touch Docker or the network: Docker, Jaeger, Toxiproxy, Gem
 ## License
 
 MIT
+
+## Counterfactual Recovery Simulator
+
+Before the real system is touched, the Orchestrator tries the candidate recovery plans in isolated, throw-away copies of the demo system (`compose.sim.yaml`, one `fpsim-*` compose
+project per plan: own network, generated container names, no volumes, loopback ports, resource limits). The observed fault is re-created from what can be *read* from the real system
+(stopped container, fault-configuration endpoint), each plan is applied, judged by the Verification Agent with real test transactions, measured (error rate, p95, recovery time, side effects)
+and removed again. Plans are ranked with reasons; only a plan that recovered the sandbox completely goes on to the normal Safety review, risk assessment and human approval, which still run
+for real. If nothing could be simulated, the report says so and the unchanged pipeline continues (`simulation.on_unsupported`). Configure per system in `systems/*.yaml` (`simulation:`);
+details and test results: `docs/COUNTERFACTUAL_RECOVERY_REPORT.md`; real-Docker check: `backend\.venv\Scripts\python.exe scripts\simulation_docker_test.py`.
+
+
+## Adversarial Agent Security Lab
+
+Logs, traces, remembered incidents and model output are treated as untrusted data: free text is neutralised structurally (known-shape fields only, instruction-like text withheld), evidence carries
+its trust level and incident, the model's citations are checked against what was really collected, contradicting evidence makes a diagnosis INCONCLUSIVE, and a deterministic `ActionGate`
+(allow-listed tools with Pydantic parameters, a Safety ticket, a matching human approval, one use only) stands between every agent and the recovery executor. The **Security Lab** tab runs 13
+synthetic attack scenarios (TEST MODE, in-memory, no Docker/network/real LLM) and records every decision; download the report there or via `/api/security/report`.
+Details and results: `docs/ADVERSARIAL_SECURITY_REPORT.md`.
+
+
+## Intelligent recovery strategy selection
+
+The Planning Agent's options become *strategies* (`backend/app/agents/strategy.py`): each is checked against hard policies first (allow-lists, protected services, root-cause candidates, unacceptable risk,
+busy targets, overlapping steps, an action that already failed on an unchanged diagnosis, a failed simulation), the survivors get a transparent, configurable comparison score
+(`systems/*.yaml: strategy:`; not a probability of success), simulation measurements and incident memory feed into it (capped), and the best one goes on to the unchanged Safety Agent / human approval /
+ActionGate. After a failed verification the next round picks a different safe alternative or stops with NEEDS_ATTENTION. The incident page shows the comparison ("Recovery strategy comparison");
+`GET /api/incidents/{id}/strategies`. Details: `docs/INTELLIGENT_RECOVERY_STRATEGY_REPORT.md`.
+
+## Async failure intelligence and advanced root-cause reasoning
+
+Systems with an `async:` section (`systems/*.yaml`) are observed through queue depth, oldest pending job, worker heartbeat, last success, throughput and failure/retry counts; a running container is not "healthy" if no job completes. Recovery is verified with real synthetic jobs. Details: `docs/ASYNC_FAILURE_INTELLIGENCE_REPORT.md`.
+
+Diagnosis separates **root cause, independent failure, cascading failure, symptom, correlated event and unknown** (`backend/app/rca/`): the dependency graph and the evidence decide, the order in time only supports or contradicts. Evidence is scored per independent source (five records of one log are one source), the model's confidence is never treated as a probability, and thin evidence ends as INCONCLUSIVE. The first diagnosis, the corrected one and the reason are kept per round; recovery outcomes feed the next diagnosis as feedback (a failed action questions a hypothesis, a success does not prove it). The overall recovery state of an incident is reconciled in one place (`state_reconcile.py`). The incident page shows it all ("Root cause analysis"); `GET /api/incidents/{id}/rca`. Details: `docs/ADVANCED_ROOT_CAUSE_REASONING_REPORT.md`.
+
+## Predictive failure detection (early warnings)
+
+Systems with a `predictive:` section (`systems/*.yaml`) are watched through the **history** of their metrics (Prometheus range queries, timestamps kept): error rate, p95 latency, throughput, SLO error-budget burn, memory/CPU when exported, and for queue + worker systems queue depth, backlog growth, heartbeat age, job duration, retries and completion rate. Only metrics a system really exports are used; missing, stale, gappy or too short series are reported as *insufficient data*, never as normal or abnormal. The methods are light and explainable (robust baseline, EWMA, Theil-Sen slope, rank correlation, threshold proximity, a linear forecast with stated limits); nothing is trained.
+
+**A warning is not an incident.** It has its own statuses (`PREDICTIVE_WARNING`, `CONFIRMED_ANOMALY`, `ACTUAL_INCIDENT`, `RESOLVED_WARNING`, `EXPIRED`, `UNKNOWN`) and table; it needs a confirmation window, is deduplicated, cooled down and closed with hysteresis; and it never starts a recovery. Only read-only things happen (an extra health re-check, a bounded faster evaluation, suggestions for a person). If a real incident follows, the warning is linked to it and the normal Diagnosis → Planning → Safety → Approval → Recovery → Verification chain applies. Dashboard tab *Predictive*; `GET /api/systems/{id}/predictive`. Details: `docs/PREDICTIVE_FAILURE_DETECTION_REPORT.md`.

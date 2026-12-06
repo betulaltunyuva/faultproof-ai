@@ -13,6 +13,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from app.agents.state_reconcile import apply_reconciliation
 from app.adapters.system_registry import SystemRegistry
 from app.chaos.driver import FaultDriver
 from app.chaos.models import (
@@ -97,6 +98,23 @@ def stages_from_state(incident: IncidentRecord | None, decisions: list[AgentDeci
                     if verification
                     else StageState(stage="verification", state="running" if not done else "pending")
                 )
+    if incident.faults:  # several faults: the stages summarize them (details are in the fault list)
+        total = len(incident.faults)
+        recovered = sum(f.status == "recovered" for f in incident.faults)
+        if any(f.status == "awaiting_approval" for f in incident.faults):
+            stages["safety"] = StageState(stage="safety", state="running", detail="waiting for human approval")
+        elif any(f.safety_decision == "approved" for f in incident.faults):
+            stages["safety"] = StageState(stage="safety", state="ok", detail="per fault")
+        if any(f.status == "recovering" for f in incident.faults):
+            stages["recovery"] = StageState(stage="recovery", state="running", detail=f"{recovered}/{total} faults recovered")
+        elif any(f.recovery_status == "executed" for f in incident.faults):
+            stages["recovery"] = StageState(stage="recovery", state="ok", detail=f"{sum(f.recovery_status == 'executed' for f in incident.faults)} action(s) executed")
+        elif any(f.recovery_status == "failed" for f in incident.faults):
+            stages["recovery"] = StageState(stage="recovery", state="failed")
+        if incident.recovery_state == "FULLY_RECOVERED":
+            stages["verification"] = StageState(stage="verification", state="ok", detail=f"{recovered}/{total} faults verified")
+        elif incident.recovery_state in ("PARTIALLY_RECOVERED", "FAILED"):
+            stages["verification"] = StageState(stage="verification", state="failed", detail=f"{recovered}/{total} faults verified")
     # stages after a rejection or a failure were never reached
     order = list(STAGES)
     stop_at = next((i for i, n in enumerate(order) if stages[n].state in ("failed", "rejected")), None)
@@ -237,6 +255,7 @@ class ChaosLab:
     async def _run(self, experiment_id: str, scenario: LabScenario, system: SystemConfig) -> None:
         store, applied = self._store, []
         injected_at = None
+        last_injected_at = ""
         status, outcome = "failed", "unknown"
         incident: IncidentRecord | None = None
         notes: list[str] = []
@@ -245,11 +264,21 @@ class ChaosLab:
             injected_at = _now()
             store.set_injected(experiment_id, injected_at)
             for fault in scenario.faults:
+                if fault.delay_s:  # a staggered second fault: the stop button still works while waiting
+                    try:
+                        await asyncio.wait_for(self._stop.wait(), timeout=fault.delay_s)
+                        break
+                    except asyncio.TimeoutError:
+                        pass
                 applied.append(fault)  # cleanup also covers a fault whose injection call failed half-way
+                last_injected_at = _now()
                 await asyncio.to_thread(self._driver.inject, fault)
                 store.add_event(experiment_id, _now(), "fault_injected", {"fault": fault.label()})
 
-            outcome = await self._follow(experiment_id, system, injected_at, seen)
+            # With a staggered fault the agents may well finish an analysis BEFORE the second fault exists: only a verdict reached
+            # after the last injection counts (Monitoring notices the new failing service and analyses again).
+            staggered = any(f.delay_s for f in scenario.faults)
+            outcome = await self._follow(experiment_id, system, injected_at, seen, last_injected_at if staggered else None)
             incident = self._find_incident(system.system_id, injected_at)
             status = "stopped" if outcome == "stopped" else "completed"
         except asyncio.CancelledError:
@@ -260,12 +289,15 @@ class ChaosLab:
             notes.append(f"experiment error: {type(exc).__name__}: {str(exc)[:160]}")
             store.add_event(experiment_id, _now(), "error", {"error": type(exc).__name__})
         finally:
+            still_active = await asyncio.to_thread(self._still_active, applied)  # BEFORE the lab touches anything
+            if still_active:
+                store.add_event(experiment_id, _now(), "faults_active_at_cleanup", {"faults": still_active})
             cleanup_ok = await asyncio.shield(self._cleanup(experiment_id, applied, system.system_id))
             healthy = await asyncio.to_thread(self._driver.system_healthy, system.system_id)
             await self._await_resolution(experiment_id, system.system_id, notes)
             incident = incident or (self._find_incident(system.system_id, injected_at) if injected_at else None)
             executed = sum(d.agent == "recovery" and d.status == "ok" for d in self._incidents.list_decisions(incident.incident_id)) if incident else 0
-            report = self._report(scenario, incident, outcome, injected_at, healthy, cleanup_ok, notes, executed)  # type: ignore[arg-type]
+            report = self._report(scenario, incident, outcome, injected_at, healthy, cleanup_ok, notes, executed, still_active)  # type: ignore[arg-type]
             store.add_event(experiment_id, _now(), "finished", {"status": status, "outcome": report.outcome})
             store.finish(experiment_id, status, _now(), report)
             self._active_id = None
@@ -287,7 +319,7 @@ class ChaosLab:
             )
         return decisions
 
-    async def _follow(self, experiment_id: str, system: SystemConfig, injected_at: str, seen: set[int]) -> str:
+    async def _follow(self, experiment_id: str, system: SystemConfig, injected_at: str, seen: set[int], final_after: str | None = None) -> str:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + self._detect_s
         incident: IncidentRecord | None = None
@@ -305,7 +337,7 @@ class ChaosLab:
                     deadline = loop.time() + self._analysis_s
             if incident is not None:
                 decisions = self._emit_decisions(experiment_id, incident.incident_id, seen)
-                final = next((d for d in reversed(decisions) if d.agent == "orchestrator"), None)
+                final = next((d for d in reversed(decisions) if d.agent == "orchestrator" and (final_after is None or d.created_at >= final_after)), None)
                 if final is not None:
                     return _outcome_from(str(final.output.get("result")))
             if loop.time() >= deadline:
@@ -315,6 +347,16 @@ class ChaosLab:
                 await asyncio.wait_for(self._stop.wait(), timeout=self._poll_s)
             except asyncio.TimeoutError:
                 pass
+
+    def _still_active(self, faults: list[LabFault]) -> list[str] | None:
+        """Labels of injected faults that are still in effect (None if the driver cannot tell)."""
+        probe = getattr(self._driver, "fault_active", None)
+        if probe is None or not faults:
+            return None
+        states = [(f, probe(f)) for f in faults]
+        if any(s is None for _, s in states):
+            return None
+        return [f.label() for f, s in states if s]
 
     async def _await_resolution(self, experiment_id: str, system_id: str, notes: list[str]) -> None:
         """The system is healthy again; give Monitoring a bounded time to close the incident (it needs several clean checks)."""
@@ -359,6 +401,7 @@ class ChaosLab:
         cleanup_ok: bool,
         notes: list[str],
         executed: int = 0,
+        still_active: list[str] | None = None,
     ) -> ExperimentReport:
         candidates = [c.service for c in incident.root_cause_candidates] if incident else []
         if outcome == "completed":
@@ -369,6 +412,13 @@ class ChaosLab:
         if executed and outcome != "recovered":
             notes.append(f"{executed} recovery action(s) were executed in earlier rounds; the outcome is the final state of the last round")
         action = incident.proposed_action if incident else None
+        agents_recovered: bool | None = None
+        if still_active is not None:
+            agents_recovered = outcome == "recovered" and not still_active
+            if still_active:
+                notes.append(f"still active when cleanup began and repaired by the LAB, not by the agents: {still_active}")
+                if outcome == "recovered":
+                    outcome = "partially_recovered"  # the agents said recovered, yet an injected fault was still there
         return ExperimentReport(
             outcome=outcome,  # type: ignore[arg-type]
             incident_id=incident.incident_id if incident else None,
@@ -384,6 +434,14 @@ class ChaosLab:
             system_healthy_at_end=healthy,
             cleanup_ok=cleanup_ok,
             duration_s=None,
+            recovery_state=incident.recovery_state if incident else None,
+            faults=[
+                {"fault_id": f.fault_id, "root_cause": f.root_cause, "affected_services": f.affected_services, "status": f.status, "action": f"{f.action.type} {f.action.target}" if f.action else None,
+                 "verification_status": f.verification_status, "attempts": f.attempts}
+                for f in (incident.faults if incident else [])
+            ],
+            agents_recovered=agents_recovered,
+            cleanup_repaired=still_active or [],
             notes=notes,
         )
 
@@ -395,6 +453,8 @@ class ChaosLab:
             return None
         incident = self._incidents.get(record.incident_id) if record.incident_id else None
         decisions = self._incidents.list_decisions(record.incident_id) if record.incident_id else []
+        if incident is not None and incident.faults:
+            incident = apply_reconciliation(incident, decisions)  # the same overall state the incident page shows
         report = record.report
         if report is not None:
             report = report.model_copy(update={"duration_s": round(_seconds(record.started_at, record.finished_at), 1) if record.finished_at else None})
@@ -411,6 +471,9 @@ def _outcome_from(result: str) -> str:
         "stopped_by_safety": "blocked_by_safety",
         "approval_denied": "blocked_by_safety",
         "approval_expired": "blocked_by_safety",
+        "partially_recovered": "partially_recovered",
+        "needs_attention": "needs_attention",
+        "inconclusive": "inconclusive",
         "recovery_failed": "recovery_failed",
         "verification_failed": "recovery_failed",
         "failed": "analysis_failed",

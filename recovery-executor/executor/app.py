@@ -21,7 +21,7 @@ from pydantic import ValidationError
 
 from executor.audit import AuditLog
 from executor.docker_ops import DockerError, DockerOps, DockerSdkOps
-from executor.models import CONTAINER_NAME, ActionRequest, ActionResult, AuditRecord, ContainerInfo
+from executor.models import CONTAINER_NAME, ActionLookup, ActionRequest, ActionResult, AuditRecord, ContainerInfo
 from executor.policy import MANAGED_LABEL, Policy
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -41,10 +41,23 @@ class RecoveryExecutor:
             exists=labels is not None,
             managed=(labels or {}).get(MANAGED_LABEL) == "true",
             in_allow_list=self.policy.lookup(name) is not None,
+            running=self._running(name, labels),
         )
 
+    def _running(self, name: str, labels: dict[str, str] | None) -> bool | None:
+        status = getattr(self.docker, "status", None)  # optional read-only capability of the Docker layer
+        if labels is None or status is None:
+            return None
+        return status(name) == "running"
+
     def handle(self, request: ActionRequest) -> ActionResult:
-        request_id = self.audit.begin(request.action, request.target, request.incident_id)
+        earlier = self.audit.find_by_action_id(request.action_id) if request.action_id else None
+        request_id = self.audit.begin(request.action, request.target, request.incident_id, request.action_id)
+        if earlier is not None:
+            # the same attempt arrived twice (a retry after a lost answer, a resumed run): it is never carried out a second time
+            detail = f"duplicate action_id {request.action_id}: not executed again (the first request ended as '{earlier.status}')"
+            self.audit.finish(request_id, "noop", detail)
+            return ActionResult(request_id=request_id, status="noop", action=request.action, target=request.target, detail=detail)
         try:
             status, detail = self._decide_and_act(request)
         except DockerError as exc:
@@ -146,7 +159,17 @@ def create_app(
             )
         return JSONResponse(executor.handle(parsed).model_dump())
 
-    @app.get("/containers/{name}")
+    @app.get("/actions/{action_id}")
+    def action_lookup(action_id: str) -> ActionLookup:
+        """Read-only: what became of an action id? Used by the backend to find out what a run that died mid-recovery had done."""
+        if not re.fullmatch(r"ACT-[A-Za-z0-9-]{6,40}", action_id):
+            raise HTTPException(status_code=422, detail="invalid action id")
+        record = executor.audit.find_by_action_id(action_id)
+        if record is None:
+            return ActionLookup(action_id=action_id, found=False)
+        return ActionLookup(action_id=action_id, found=True, status=record.status, detail=record.detail, action=record.action, target=record.target)
+
+    @app.get("/containers/{name}", response_model_exclude_none=True)  # `running` is left out when the Docker layer cannot tell
     def container(name: str) -> ContainerInfo:
         if not re.fullmatch(CONTAINER_NAME, name):
             raise HTTPException(status_code=422, detail="invalid container name")

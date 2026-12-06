@@ -98,7 +98,7 @@ class ThresholdBaseline:
         if self.system.prometheus_url is not None:
             window = self.system.monitoring.window if self.system.monitoring else "30s"
             try:
-                metrics = await collect_metrics(PrometheusClient(self._http, str(self.system.prometheus_url)), window)
+                metrics = await collect_metrics(PrometheusClient.for_system(self._http, self.system), window)
             except PrometheusError:
                 metrics = None
 

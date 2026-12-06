@@ -1,0 +1,11 @@
+id: multi_success_and_failed_action
+title: One action succeeds, the other cannot
+description: >
+  The order service returns errors (reverting the test configuration or restarting repairs it) and, independently, the
+  order -> inventory link has a Toxiproxy latency toxic that no agent action can remove. One recovery is verified, the other is not.
+  Needs the isolated chaos network (compose.chaos.yaml).
+category: multi_fault
+faults:
+  - {type: chaos, service_url: "http://127.0.0.1:8101", error_rate: 1.0}
+  - {type: network, proxy: inventory, toxic: latency, latency_ms: 1500}
+root_causes: [order, inventory]

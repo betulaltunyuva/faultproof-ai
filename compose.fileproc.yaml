@@ -1,0 +1,61 @@
+# Third demo system (file processing), started TOGETHER with the main stack so the same Prometheus scrapes it:
+#   docker compose -f compose.yaml -f compose.fileproc.yaml up -d --build
+# Isolated demo environment only: synthetic files, its own Redis, ports on 127.0.0.1, no restart policy (a failure stays until an agent fixes it).
+name: faultproof
+
+x-fileproc-component: &fileproc-component
+  restart: "no"
+  labels:
+    faultproof.system: file-processing-demo
+    faultproof.managed: "true"
+
+services:
+  fileproc-queue:
+    image: redis:7.2-alpine
+    container_name: fileproc-queue
+    restart: "no"
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    labels:
+      faultproof.system: file-processing-demo
+      faultproof.managed: "true"
+      faultproof.service: queue
+
+  fileproc-worker:
+    <<: *fileproc-component
+    build:
+      context: ./demo-apps/fileproc
+      args: { SERVICE: worker }
+    image: faultproof/fileproc-worker:dev
+    container_name: fileproc-worker
+    environment:
+      SERVICE_NAME: worker
+      REDIS_URL: redis://fileproc-queue:6379/0
+    ports: ["127.0.0.1:8401:8000"]
+    depends_on: [fileproc-queue]
+
+  fileproc-result:
+    <<: *fileproc-component
+    build:
+      context: ./demo-apps/fileproc
+      args: { SERVICE: result }
+    image: faultproof/fileproc-result:dev
+    container_name: fileproc-result
+    environment:
+      SERVICE_NAME: result
+      REDIS_URL: redis://fileproc-queue:6379/0
+    ports: ["127.0.0.1:8402:8000"]
+    depends_on: [fileproc-queue]
+
+  fileproc-api:
+    <<: *fileproc-component
+    build:
+      context: ./demo-apps/fileproc
+      args: { SERVICE: api }
+    image: faultproof/fileproc-api:dev
+    container_name: fileproc-api
+    environment:
+      SERVICE_NAME: api
+      REDIS_URL: redis://fileproc-queue:6379/0
+      RESULT_URL: http://fileproc-result:8000
+    ports: ["127.0.0.1:8400:8000"]
+    depends_on: [fileproc-queue, fileproc-result]

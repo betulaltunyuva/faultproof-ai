@@ -1,0 +1,11 @@
+id: fileproc_worker_stalled
+title: Worker is running but takes no work (every job hangs for 25 s)
+system_id: file-processing-demo
+description: >
+  The worker container is up, answers /health and keeps its heartbeat, but every job it takes hangs for 25 seconds (injected delay): in practice
+  nothing completes and the queue fills. /health is green everywhere; only queue depth, oldest-pending age and last-success time show it.
+  Rolling back the injected configuration repairs it; restarting the worker may lose the job that is being processed.
+category: latency
+faults:
+  - {type: chaos, service_url: "http://127.0.0.1:8401", latency_ms: 25000}
+root_causes: [worker]

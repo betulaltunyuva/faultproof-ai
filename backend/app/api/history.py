@@ -9,7 +9,7 @@ import httpx
 from pydantic import BaseModel
 
 from app.schemas.system import SystemConfig
-from app.tools.prometheus import PrometheusError
+from app.tools.prometheus import PrometheusError, scope_promql
 
 
 class SeriesPoint(BaseModel):
@@ -69,12 +69,16 @@ async def fetch_history(
     window = system.monitoring.window if system.monitoring else "30s"
     end = time.time()
     start = end - minutes * 60
+    label = system.prometheus_system_label
+    scope = (lambda q: scope_promql(q, label, system.system_id)) if label else (lambda q: q)  # a shared Prometheus holds other systems' series too
     errors = await _range_query(
         http,
         base,
-        f'(sum by (service) (rate(http_requests_total{{status=~"5.."}}[{window}]))'
-        f" or sum by (service) (rate(http_requests_total[{window}])) * 0)"  # no 5xx series = 0 errors, not a gap
-        f" / sum by (service) (rate(http_requests_total[{window}]))",
+        scope(
+            f'(sum by (service) (rate(http_requests_total{{status=~"5.."}}[{window}]))'
+            f" or sum by (service) (rate(http_requests_total[{window}])) * 0)"  # no 5xx series = 0 errors, not a gap
+            f" / sum by (service) (rate(http_requests_total[{window}]))"
+        ),
         start,
         end,
         step_s,
@@ -82,8 +86,7 @@ async def fetch_history(
     p95 = await _range_query(
         http,
         base,
-        "histogram_quantile(0.95, sum by (service, le) "
-        f"(rate(http_request_duration_seconds_bucket[{window}])))",
+        scope("histogram_quantile(0.95, sum by (service, le) " f"(rate(http_request_duration_seconds_bucket[{window}])))"),
         start,
         end,
         step_s,

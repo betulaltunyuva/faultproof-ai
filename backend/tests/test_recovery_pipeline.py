@@ -365,7 +365,9 @@ async def test_failed_verification_with_a_safe_retry_starts_a_new_diagnosis_roun
 
 async def test_retries_are_bounded_by_the_recovery_attempt_limit(tmp_path) -> None:  # type: ignore[no-untyped-def]
     llm = ScriptedLLM(planning=[forced_plan("restart", "fake-worker")] * 10)  # never fixes anything
-    rig = Rig(tmp_path, make_system(safety={"max_recovery_attempts": 2}), llm)
+    system = make_system(safety={"max_recovery_attempts": 2})
+    system = system.model_copy(update={"strategy": system.strategy.model_copy(update={"enabled": False})})  # the attempt limit itself; strategy selection (which refuses to repeat a failed action) has its own tests
+    rig = Rig(tmp_path, system, llm)
     outcome = await rig.run()
 
     assert outcome.status == "verification_failed"

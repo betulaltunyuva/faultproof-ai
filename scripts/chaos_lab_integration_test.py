@@ -34,7 +34,14 @@ EXPECTED = {
     "inventory_error_injection": {"recovered"},
     "inventory_latency_injection": {"recovered"},
     "order_error_injection": {"recovered", "recovery_failed"},  # a mid-chain fault: the honest outcome is reported either way
-    "double_fault_redis_and_order": {"recovered", "recovery_failed", "blocked_by_safety"},
+    "double_fault_redis_and_order": {"recovered", "partially_recovered", "needs_attention"},
+    "multi_two_service_crashes": {"recovered", "partially_recovered", "needs_attention"},
+    "multi_staggered_redis_then_order": {"recovered", "partially_recovered", "needs_attention"},
+    "multi_cascade_single_root": {"recovered"},
+    "multi_duplicate_alarm_order": {"recovered", "partially_recovered", "needs_attention"},
+    "multi_inventory_latency_order_errors": {"recovered", "partially_recovered", "needs_attention"},
+    "multi_partial_redis_and_network": {"partially_recovered", "needs_attention", "recovery_failed"},  # the toxic cannot be removed by any agent action
+    "multi_success_and_failed_action": {"partially_recovered", "needs_attention", "recovery_failed"},
     "network_latency_inventory": {"recovery_failed", "recovered"},
 }
 
@@ -131,6 +138,9 @@ def main() -> int:
                     iid = report["incident_id"]
                     diag = next((d for d in client.get(f"{api}/api/incidents/{iid}/decisions").json() if d["agent"] == "diagnosis"), None)
                     hyp = diag and diag["output"].get("hypothesis_testing")
+                    inc = client.get(f"{api}/api/incidents/{iid}").json()
+                    log(f"  faults ({len(inc['faults'])}): {[(f['fault_id'], f['root_cause'], f['status'], f['verification_status']) for f in inc['faults']]} recovery_state={inc['recovery_state']}")
+                    log(f"  agents_recovered={report['agents_recovered']} cleanup_repaired={report['cleanup_repaired']}")
                     log(f"  hypotheses: {[(h['service'], h['score']) for h in (hyp or {}).get('hypotheses', [])]} changed={hyp and hyp['ranking_changed']} "
                         f"inconclusive={hyp and hyp['inconclusive']} tests={len((hyp or {}).get('tests', []))}")
                     if not hyp or len(hyp["hypotheses"]) < 2:
@@ -141,6 +151,11 @@ def main() -> int:
                     log(f"  evidence kinds: {kinds}")
                     if traces["available"] and traces["traces"] and "trace" not in kinds:
                         log("  (note: traces exist but none were collected as evidence)")
+                    for rep in client.get(f"{api}/api/incidents/{iid}/simulations").json():
+                        log(f"  simulation {rep['simulation_id']}: decision={rep['decision']} selected={rep['selected_plan_id']} plans={[(p['plan_id'], p['label'], p['status']) for p in rep['plans']]} "
+                            f"real={rep['real']['safety_decision']}/{rep['real']['recovery']}/{rep['real']['verification']}")
+                        if any(p["sandbox_project"] and not p["cleaned_up"] for p in rep["plans"]):
+                            failures.append(f"{sid}: a simulation sandbox was not cleaned up")
                     similar = client.get(f"{api}/api/incidents/{iid}/similar").json()
                     log(f"  similar past incidents: {[(m['record']['incident_id'], m['similarity']) for m in similar['matches']]}")
                 exp = client.get(f"{api}/api/chaos/experiments/{eid}/export?format=csv")

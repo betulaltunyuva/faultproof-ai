@@ -18,3 +18,12 @@ scrape_configs:
         labels: { system: notification-demo, service: api }
       - targets: ["notify-worker:8000"]
         labels: { system: notification-demo, service: worker }
+
+  - job_name: file-processing-demo
+    static_configs:
+      - targets: ["fileproc-api:8000"]
+        labels: { system: file-processing-demo, service: api }
+      - targets: ["fileproc-worker:8000"]
+        labels: { system: file-processing-demo, service: worker }
+      - targets: ["fileproc-result:8000"]
+        labels: { system: file-processing-demo, service: result }

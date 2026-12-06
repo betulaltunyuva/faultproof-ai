@@ -1,0 +1,10 @@
+id: multi_staggered_redis_then_order
+title: It looks like one cause, then a second one appears
+description: >
+  Redis is stopped. About 40 seconds later, while the agents are already working on it, the order service starts failing on its own.
+  The system must notice the new failing service, analyse again (bounded) and not call the incident fixed after Redis alone.
+category: multi_fault
+faults:
+  - {type: stop_container, container: demo-redis}
+  - {type: chaos, service_url: "http://127.0.0.1:8101", error_rate: 1.0, delay_s: 40}
+root_causes: [redis, order]

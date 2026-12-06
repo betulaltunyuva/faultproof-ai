@@ -6,11 +6,17 @@ const LiveSystem = lazy(() => import('./LiveSystem'))
 const Experiments = lazy(() => import('./Experiments'))
 const ChaosLab = lazy(() => import('./ChaosLab'))
 const Memory = lazy(() => import('./Memory'))
+const Security = lazy(() => import('./Security'))
+const Reliability = lazy(() => import('./Reliability'))
+const Predictive = lazy(() => import('./Predictive'))
 
 const TABS = [
   { id: 'live', label: 'Live system' },
+  { id: 'predictive', label: 'Predictive' },
   { id: 'lab', label: 'Chaos Lab' },
   { id: 'memory', label: 'Memory' },
+  { id: 'security', label: 'Security Lab' },
+  { id: 'reliability', label: 'Reliability' },
   { id: 'experiments', label: 'Experiments' },
 ] as const
 type TabId = (typeof TABS)[number]['id']
@@ -61,7 +67,7 @@ export default function App() {
       </header>
 
       <Suspense fallback={<p className="text-sm text-slate-400">Loading…</p>}>
-        {tab === 'live' ? <LiveSystem /> : tab === 'lab' ? <ChaosLab /> : tab === 'memory' ? <Memory /> : <Experiments />}
+        {tab === 'live' ? <LiveSystem /> : tab === 'predictive' ? <Predictive /> : tab === 'lab' ? <ChaosLab /> : tab === 'memory' ? <Memory /> : tab === 'security' ? <Security /> : tab === 'reliability' ? <Reliability /> : <Experiments />}
       </Suspense>
     </div>
   )

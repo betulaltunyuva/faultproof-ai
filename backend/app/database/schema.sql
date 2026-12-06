@@ -14,6 +14,11 @@ CREATE TABLE IF NOT EXISTS incidents (
     verification_status TEXT NOT NULL DEFAULT 'not_started',
     diagnosis_inconclusive INTEGER NOT NULL DEFAULT 0,
     diagnosis_source    TEXT NOT NULL DEFAULT 'llm',
+    faults              TEXT NOT NULL DEFAULT '[]',
+    recovery_state      TEXT,
+    service_first_seen  TEXT NOT NULL DEFAULT '{}',
+    async_state         TEXT,
+    rca_state           TEXT,
     detected_at         TEXT NOT NULL,
     updated_at          TEXT NOT NULL,
     resolved_at         TEXT

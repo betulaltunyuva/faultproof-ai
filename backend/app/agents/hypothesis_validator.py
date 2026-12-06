@@ -22,6 +22,8 @@ import networkx as nx
 from app.schemas.analysis import DiagnosisCandidate, DiagnosisResult, Evidence, HypothesisAssessment, HypothesisReport, ProbeResult
 from app.schemas.incident import IncidentRecord
 from app.schemas.system import SystemConfig
+from app.asyncwork.evidence import is_condition_evidence
+from app.rca.quality import assess_quality, direct_evidence_ids
 from app.tools.dependency_graph import build_dependency_graph, dependencies_of
 from app.tools.probes import PROBES
 
@@ -38,7 +40,11 @@ W_LATENCY = 0.15
 W_TRACE = 0.15  # a trace shows the first error was raised here (observation, not proof of cause)
 W_TRACE_PEER = 0.10  # a trace shows a call TO this service failing
 W_MEMORY = 0.10  # a similar earlier incident had this root cause: a prior, never proof
+W_ASYNC = 0.30  # a measured async condition (stalled worker, failing jobs, queue unreachable, ...) names this service as the culprit
 W_PROBE_FAILED = 0.35  # its own health endpoint does not answer healthy
+W_FEEDBACK_OK = 0.05  # an action on it was followed by a verified recovery: consistent with the hypothesis, NOT proof (the system may have recovered by itself)
+C_FEEDBACK_FAILED = 0.10  # an action on it was verified as not fixing the system: the hypothesis is questioned, NOT refuted (per attempt, capped)
+CAP_FEEDBACK_FAILED = 0.20
 C_VICTIM_EXPLICIT = 0.30  # a dependency_up metric says one of its own dependencies is down: a victim, not the origin
 C_VICTIM = 0.30  # one of its dependencies is also affected (structural hint only)
 C_PROBE_HEALTHY = 0.25  # health endpoint is fine and there are no own error signals
@@ -100,7 +106,8 @@ class HypothesisValidator:
 
         if service in origins and not explicit:
             add(W_ORIGIN, f"{service} is the deepest component that explains every affected service")
-        own = [e for e in evidence if e.service == service and e.kind in ("log", "metric") and "dependency_up" not in e.id and "p95" not in e.id]
+        own = [e for e in evidence if e.service == service and e.kind in ("log", "metric") and "dependency_up" not in e.id and "p95" not in e.id and ":async:" not in e.id]
+        async_ev = [e for e in evidence if e.service == service and e.kind == "metric" and is_condition_evidence(e.id)]
         own_pts = min(CAP_OWN_ERROR, W_OWN_ERROR * len(own))
         own_ids = [e.id for e in own]
         caller_logs = [e for e in evidence if e.kind == "log" and e.service != service and service in e.refers_to]
@@ -117,6 +124,9 @@ class HypothesisValidator:
         if dep_down:
             add(W_DEPENDENCY_DOWN, "a caller's dependency_up metric reports it down", discountable=False)
             sup_ids += [e.id for e in dep_down]
+        if async_ev:
+            add(W_ASYNC, f"measured async condition(s): {', '.join(e.id.rsplit(':', 1)[1] for e in async_ev)}", discountable=False)
+            sup_ids += [e.id for e in async_ev]
         if latency:
             add(W_LATENCY, "its own p95 latency was measured")
             sup_ids += [e.id for e in latency]
@@ -129,6 +139,17 @@ class HypothesisValidator:
         if traces_peer:
             add(W_TRACE_PEER, "traces show calls to it failing", discountable=False)
             sup_ids += [e.id for e in traces_peer]
+
+        feedback_here = [e for e in evidence if e.kind == "feedback" and e.service == service]
+        not_fixed = [e for e in feedback_here if e.id.endswith(":not_fixed")]
+        fixed = [e for e in feedback_here if e.id.endswith(":fixed")]
+        if fixed:
+            add(W_FEEDBACK_OK, "an action on it was followed by a verified recovery (consistent with the hypothesis, not proof: the system may have recovered by itself)", discountable=False)
+            sup_ids += [e.id for e in fixed]
+        if not_fixed:
+            against.append((min(CAP_FEEDBACK_FAILED, C_FEEDBACK_FAILED * len(not_fixed)),
+                            f"{len(not_fixed)} action(s) on it were verified as NOT fixing the system: the hypothesis is questioned, not refuted (the action may have been insufficient, or another fault hides behind it)"))
+            sup_ids += [e.id for e in not_fixed]
 
         memory_here = [e for e in evidence if e.kind == "memory" and e.service == service]
         if memory_here:
@@ -143,7 +164,7 @@ class HypothesisValidator:
             if not healthy:
                 add(W_PROBE_FAILED, f"health probe: {health.finding}")
                 sup_ids.append(health.evidence_id or "")
-            elif not own and not dep_down:
+            elif not own and not dep_down and not async_ev:
                 against.append((C_PROBE_HEALTHY, f"health probe says healthy and no own error signals ({health.finding})"))
         elif cfg is None or cfg.health_url is None:
             missing.append(f"'{service}' has no health endpoint: it cannot be probed directly")
@@ -203,6 +224,17 @@ class HypothesisValidator:
                     evidence.append(ev)
         return results, evidence
 
+    async def test_services(self, services: list[str]) -> tuple[list[ProbeResult], list[Evidence]]:
+        """Run the allowed read-only tests on exactly these services (each service at most once)."""
+        done: set[tuple[str, str]] = set()
+        tests: list[ProbeResult] = []
+        evidence: list[Evidence] = []
+        for service in services:
+            t, e = await self._run_tests([service], done)
+            tests += t
+            evidence += e
+        return tests, evidence
+
     # --- main --------------------------------------------------------------------------------
 
     async def validate(
@@ -225,22 +257,48 @@ class HypothesisValidator:
         done: set[tuple[str, str]] = set()
         ranked = self._rank(names, llm_conf, all_evidence, tests, affected, origins)
         rounds = 1
+        first_guess = result.candidates[0].service
+        revisions: list[dict[str, Any]] = [
+            {"round": 0, "step": "the model's first ranking", "top": first_guess, "ranking": [c.service for c in result.candidates], "evidence_added": [], "tests": [], "changed": False},
+            {"round": 1, "step": "the evidence collected so far, weighed by explicit rules", "top": ranked[0].service if ranked else None, "ranking": [s.service for s in ranked[:MAX_HYPOTHESES]],
+             "scores": {s.service: s.score for s in ranked[:MAX_HYPOTHESES]}, "evidence_added": [], "tests": [], "changed": bool(ranked) and ranked[0].service != first_guess,
+             "reason": self._why(next((x for x in ranked if x.service == first_guess), None), ranked[0], []) if ranked and ranked[0].service != first_guess else None},
+        ]
         while rounds < cfg.max_hypothesis_rounds:
             targets = [s.service for s in ranked[: 2 * rounds]]  # round 1: the top two, later rounds: the next ones
+            before = ranked[0] if ranked else None
             new_tests, new_ev = await self._run_tests(targets, done)
             rounds += 1
-            if not new_tests:
+            if not new_tests:  # nothing new could be learned: asking again would only repeat the same question
+                revisions.append({"round": rounds, "step": "no further allowed test could add evidence", "top": before.service if before else None, "ranking": [s.service for s in ranked[:MAX_HYPOTHESES]], "evidence_added": [], "tests": [], "changed": False})
                 break
             tests += new_tests
             all_evidence += new_ev
             ranked = self._rank(names, llm_conf, all_evidence, tests, affected, origins)
+            moved = bool(before and ranked and ranked[0].service != before.service)
+            revisions.append({
+                "round": rounds, "step": "read-only tests, then re-weighing", "top": ranked[0].service if ranked else None, "ranking": [s.service for s in ranked[:MAX_HYPOTHESES]],
+                "scores": {s.service: s.score for s in ranked[:MAX_HYPOTHESES]}, "evidence_added": [e.id for e in new_ev], "tests": [f"{t.test}:{t.service}" for t in new_tests],
+                "changed": moved, "reason": self._why(before, ranked[0], [e.id for e in new_ev]) if moved and ranked else None,
+            })
             if self._decisive(ranked):
                 break
 
         inconclusive = not self._decisive(ranked)
         new_order = [s.service for s in ranked]
-        first_guess = result.candidates[0].service
         changed = bool(new_order) and new_order[0] != first_guess
+        # evidence quality of every hypothesis (independent sources, trust, freshness, contradictions); the model's confidence is not an input
+        by_id = {e.id: e for e in all_evidence}
+        direct_ids = direct_evidence_ids(all_evidence)
+        reference = self._reference(incident)
+        quality = {
+            s.service: assess_quality(s.service, s.supporting, s.contradicting, s.missing, by_id, direct_ids, reference, cfg.quality_sufficient, cfg.quality_weak)
+            for s in ranked[:MAX_HYPOTHESES]
+        }
+        gate: str | None = None
+        if ranked and quality[ranked[0].service].verdict == "insufficient":
+            gate = f"the evidence behind '{ranked[0].service}' is insufficient (quality {quality[ranked[0].service].score:.2f} < {cfg.quality_weak:.2f}; {quality[ranked[0].service].independent_sources} independent source(s))"
+            inconclusive = True
         assessments = [
             HypothesisAssessment(
                 service=s.service,
@@ -252,14 +310,38 @@ class HypothesisValidator:
                 supporting=s.supporting,
                 contradicting=s.contradicting,
                 missing_evidence=s.missing,
+                quality=quality[s.service].as_dict(),
             )
             for i, s in enumerate(ranked[:MAX_HYPOTHESES])
         ]
         verdict = self._verdict(ranked, first_guess, changed, inconclusive, tests)
+        if gate:
+            verdict += f"; INCONCLUSIVE by evidence quality: {gate}"
         report = HypothesisReport(
-            hypotheses=assessments, tests=tests, rounds=rounds, ranking_changed=changed, inconclusive=inconclusive, verdict=verdict
+            hypotheses=assessments, tests=tests, rounds=rounds, ranking_changed=changed, inconclusive=inconclusive, verdict=verdict,
+            initial_top=first_guess, final_top=new_order[0] if new_order else None, revisions=revisions, quality_gate=gate,
+            change_reason=next((r.get("reason") for r in reversed(revisions) if r.get("changed") and r.get("reason")), None) if changed else None,
         )
         return Validation(report, all_evidence[len(evidence):], self._reranked(result, ranked, assessments))
+
+    @staticmethod
+    def _reference(incident: IncidentRecord):  # type: ignore[no-untyped-def]
+        from datetime import datetime, timezone  # noqa: PLC0415
+
+        try:
+            return datetime.fromisoformat(incident.detected_at.replace("Z", "+00:00"))
+        except ValueError:
+            return datetime.now(timezone.utc)
+
+    @staticmethod
+    def _why(before: "_Scored | None", now: "_Scored", added: list[str]) -> str:
+        """The reason a different hypothesis leads now, from the evidence itself."""
+        parts = [f"'{now.service}' now leads with {len(now.supporting)} supporting evidence item(s)"]
+        if added:
+            parts.append(f"after new evidence {added[:4]}")
+        if before is not None:
+            parts.append(f"'{before.service}' was demoted ({len(before.contradicting)} contradicting finding(s)" + (f": {before.contradicting[0]}" if before.contradicting else "") + ")")
+        return "; ".join(parts)
 
     def _rank(self, names, llm_conf, evidence, tests, affected, origins) -> list[_Scored]:  # type: ignore[no-untyped-def]
         scored = [self._score(n, llm_conf.get(n), evidence, tests, affected, origins) for n in names]

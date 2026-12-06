@@ -26,6 +26,10 @@ class FaultDriver(Protocol):
 
     def system_healthy(self, system_id: str) -> bool: ...
 
+    def fault_active(self, fault: LabFault) -> bool | None:
+        """Is this injected fault still in effect right now? None = cannot tell."""
+        ...
+
 
 class DockerFaultDriver:
     def __init__(self, healthy_urls: dict[str, str], toxiproxy_url: str | None = None, max_latency_s: float | None = None) -> None:
@@ -73,6 +77,18 @@ class DockerFaultDriver:
             resp = httpx.delete(f"{self._proxy_api()}/proxies/{fault.proxy}/toxics/lab_{fault.toxic}", timeout=5.0)
             if resp.status_code not in (204, 404):
                 raise DriverError(f"toxiproxy returned HTTP {resp.status_code}")
+
+    def fault_active(self, fault: LabFault) -> bool | None:
+        try:
+            if fault.type == "stop_container":
+                proc = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", fault.container or ""], capture_output=True, text=True, timeout=20)
+                return None if proc.returncode != 0 else proc.stdout.strip() != "true"
+            if fault.type == "chaos":
+                state = httpx.get(f"{fault.service_url}/chaos", timeout=5.0).json()
+                return bool(state.get("error_rate") or state.get("latency_ms"))
+            return httpx.get(f"{self._proxy_api()}/proxies/{fault.proxy}/toxics/lab_{fault.toxic}", timeout=5.0).status_code == 200
+        except (httpx.HTTPError, ValueError, OSError, subprocess.SubprocessError, DriverError):
+            return None
 
     def system_healthy(self, system_id: str) -> bool:
         """Several real transactions must succeed (and be fast enough if a latency limit is set)."""

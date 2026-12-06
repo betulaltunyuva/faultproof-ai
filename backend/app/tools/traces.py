@@ -161,6 +161,7 @@ def trace_evidence(traces: list[TraceView], known_services: set[str]) -> list[Ev
                 service=origin,
                 summary=f"trace {t.trace_id[:8]} {t.path()} ({t.duration_ms:.0f} ms, {t.span_count} spans): {detail}"[:240],
                 refers_to=refers if t.error else [origin],
+                observed_at=t.started_at,
             )
         )
     return out

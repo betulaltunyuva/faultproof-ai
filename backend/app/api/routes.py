@@ -4,12 +4,24 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
 
+from app.agents.state_reconcile import apply_reconciliation
 from app.adapters.system_registry import SystemRegistry
 from app.api.approvals import router as approvals_router
 from app.api.chaos import router as chaos_router
 from app.api.experiments import router as experiments_router
 from app.api.llm import router as llm_router
 from app.api.memory import router as memory_router
+from app.api.orchestration import router as orchestration_router
+from app.api.security import router as security_router
+from app.api.simulation import router as simulation_router
+from app.api.asyncwork import router as async_router
+from app.api.rca import router as rca_router
+from app.api.predictive import router as predictive_router
+from app.api.slo import router as slo_router
+from app.api.adaptive import router as adaptive_router
+from app.api.crosssystem import router as crosssystem_router
+from app.api.reliability import router as reliability_router
+from app.api.strategy import router as strategy_router
 from app.api.traces import router as traces_router
 from app.api.history import MetricsHistory, fetch_history
 from app.schemas.decision import AgentDecision
@@ -25,6 +37,17 @@ router.include_router(approvals_router)
 router.include_router(traces_router)
 router.include_router(memory_router)
 router.include_router(llm_router)
+router.include_router(simulation_router)
+router.include_router(security_router)
+router.include_router(strategy_router)
+router.include_router(adaptive_router)
+router.include_router(crosssystem_router)
+router.include_router(reliability_router)
+router.include_router(orchestration_router)
+router.include_router(slo_router)
+router.include_router(async_router)
+router.include_router(rca_router)
+router.include_router(predictive_router)
 
 
 def _registry(request: Request) -> SystemRegistry:
@@ -57,7 +80,9 @@ async def get_system(system_id: str, request: Request) -> SystemConfig:
 async def list_incidents(
     request: Request, system_id: str | None = None, status: Literal["open", "resolved"] | None = None, limit: int = 100
 ) -> list[IncidentRecord]:
-    return request.app.state.incidents.list(system_id=system_id, status=status, limit=max(1, min(limit, 500)))
+    repo = request.app.state.incidents
+    # incidents with tracked faults are shown with their reconciled overall state (older records included)
+    return [apply_reconciliation(i, repo.list_decisions(i.incident_id)) if i.faults else i for i in repo.list(system_id=system_id, status=status, limit=max(1, min(limit, 500)))]
 
 
 @router.get("/incidents/{incident_id}")
@@ -65,7 +90,7 @@ async def get_incident(incident_id: str, request: Request) -> IncidentRecord:
     incident = request.app.state.incidents.get(incident_id)
     if incident is None:
         raise HTTPException(status_code=404, detail=f"unknown incident '{incident_id}'")
-    return incident
+    return apply_reconciliation(incident, request.app.state.incidents.list_decisions(incident_id)) if incident.faults else incident
 
 
 @router.get("/incidents/{incident_id}/decisions")

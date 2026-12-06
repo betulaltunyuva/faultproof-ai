@@ -156,14 +156,24 @@ def chaos_is_clear() -> bool:
         return False
 
 
-def systems_dir_for(tmp: Path, max_recovery: int) -> Path:
-    """Copy of systems/ with the recovery limit of the scenario and a shorter verification timeout."""
+def systems_dir_for(tmp: Path, max_recovery: int, forced_plan: bool = False) -> Path:
+    """Copy of systems/ with the recovery limit of the scenario and a shorter verification timeout.
+
+    With a forced plan the strategy-selection layer and the counterfactual simulator are switched off in the copy:
+    these scenarios exist to show that the Safety and Verification agents themselves block / catch a bad plan. With
+    those layers on, they already stop such a plan before Safety sees it (further lines of defence, tested in
+    backend/tests and by the Chaos Lab).
+    """
     target = tmp / "systems"
     target.mkdir()
     for path in (ROOT / "systems").glob("*.yaml"):
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
         data.setdefault("safety", {})["max_recovery_attempts"] = max_recovery
         data["verification"]["timeout_s"] = VERIFY_TIMEOUT_S
+        if forced_plan:
+            data.setdefault("strategy", {})["enabled"] = False
+            if "simulation" in data:  # the counterfactual simulator would also stop a bad plan before Safety (third layer)
+                data["simulation"]["enabled"] = False
         (target / path.name).write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
     return target
 
@@ -215,7 +225,7 @@ def run_scenario(key: str, provider: str, executor_ok: bool) -> None:
         **os.environ,
         "PYTHONPATH": str(ROOT / "backend"),
         "FAULTPROOF_DB_PATH": str(Path(tmp.name) / "phase4.db"),
-        "FAULTPROOF_SYSTEMS_DIR": str(systems_dir_for(Path(tmp.name), spec["max_recovery"])),
+        "FAULTPROOF_SYSTEMS_DIR": str(systems_dir_for(Path(tmp.name), spec["max_recovery"], forced_plan=bool(spec["plans"]))),
         "FAULTPROOF_EXECUTOR_URL": EXECUTOR,
         "LLM_PROVIDER": provider,
         "PHASE4_FORCED_PLANS": json.dumps(spec["plans"]),

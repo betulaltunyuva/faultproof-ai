@@ -20,8 +20,18 @@ from app.chaos.lab import ChaosLab
 from app.chaos.store import ChaosStore
 from app.config.settings import get_settings
 from app.database.approvals import ApprovalStore
+from app.durability import DurabilityStore
+from app.database.simulations import SimulationStore
+from app.database.outcomes import OutcomeStore
+from app.reliability import Reliability, ReliabilityConfig
+from app.reliability.core import Watchdog
+from app.database.strategies import StrategyStore
+from app.security.events import SecurityMonitor, SecurityStore
+from app.simulation.runtime import DockerComposeRuntime
+from app.simulation.simulator import Simulator
 from app.database.incidents import IncidentRepository
 from app.memory.store import MemoryStore
+from app.predictive import PredictiveStore
 from app.llm import LLMProvider, MeteredProvider, create_provider
 from app.tools.executor_client import ExecutorClient
 
@@ -45,7 +55,17 @@ def create_app(
         app.state.incidents = incidents or IncidentRepository(settings.db_path)
         app.state.approvals = ApprovalStore(app.state.incidents.db_path)
         app.state.memory = MemoryStore(settings.memory_db_path or app.state.incidents.db_path)
-        app.state.approvals.cancel_pending("the backend restarted; nobody was waiting for this request any more")
+        app.state.strategies = StrategyStore(app.state.incidents.db_path)
+        app.state.outcomes = OutcomeStore(app.state.incidents.db_path)
+        app.state.security_store = SecurityStore(app.state.incidents.db_path)
+        app.state.security_store.mark_interrupted()
+        app.state.durability = DurabilityStore(app.state.incidents.db_path)
+        app.state.predictive_store = PredictiveStore(app.state.incidents.db_path)
+        app.state.reliability = Reliability(app.state.incidents.db_path, ReliabilityConfig.from_env())
+        app.state.reliability.store.event("backend_started", "backend", "the backend process started; interrupted runs of earlier processes are resumed by the orchestrator")
+        # requests of runs that another, still living backend worker owns are left alone; everything else was asked by a process that is gone
+        alive = tuple(r.incident_id for r in app.state.durability.list_runs(500) if r.finished_at is None and app.state.durability.lease_live(r))
+        app.state.approvals.cancel_pending("the backend restarted; nobody was waiting for this request any more", keep_incidents=alive) if alive else app.state.approvals.cancel_pending("the backend restarted; nobody was waiting for this request any more")
         app.state.allowed_origins = tuple(settings.cors_origins)
         app.state.approver_token = approver_token if approver_token is not None else settings.approver_token
         app.state.lab_access = lab_access or LabAccess(settings.chaos_lab_enabled, settings.chaos_lab_token)
@@ -73,18 +93,38 @@ def create_app(
                 raw_provider,
                 price_in_per_1m=settings.llm_price_in_per_1m,
                 price_out_per_1m=settings.llm_price_out_per_1m,
+                max_concurrent=app.state.reliability.config.max_concurrent_llm,
             )
             app.state.llm = provider
             executor = ExecutorClient(app.state.http, settings.executor_url) if settings.executor_url else None
+            simulator = None
+            if executor is not None and any(sy.simulation and sy.simulation.enabled for sy in app.state.registry.all()):
+                simulator = Simulator(
+                    DockerComposeRuntime(), app.state.http, executor,
+                    max_parallel=max(sy.simulation.max_parallel for sy in app.state.registry.all() if sy.simulation and sy.simulation.enabled),
+                )
+                app.state.simulator = simulator
+                app.state.simulations = SimulationStore(app.state.incidents.db_path)
+                app.state.simulations.mark_interrupted()
+                await simulator.cleanup_leftovers()  # sandboxes an earlier, killed backend may have left behind (fpsim-* only)
+            app.state.executor = executor
             orchestrator = Orchestrator(
                 app.state.registry, app.state.http, app.state.incidents, provider, executor, approvals=app.state.approvals,
-                memory=app.state.memory if settings.memory_enabled else None,
+                memory=app.state.memory if settings.memory_enabled else None, simulator=simulator, simulations=getattr(app.state, "simulations", None),
+                security=SecurityMonitor(app.state.security_store), strategies=app.state.strategies, outcomes=app.state.outcomes, durability=app.state.durability,
+                reliability=app.state.reliability,
             )
+            app.state.orchestrator = orchestrator
+            watchdog = Watchdog(app.state.reliability, app.state.durability, orchestrator._worker_id, orchestrator.cancel_analysis, app.state.approvals)
+            app.state.watchdog = watchdog
+            tasks.append(asyncio.create_task(watchdog.run_forever(), name="watchdog"))
             orchestrator.resume_pending()
+            tasks.append(asyncio.create_task(orchestrator.run_resume_watcher(), name="resume-watcher"))  # also takes over runs of workers that died
             for system in app.state.registry.all():
                 if system.monitoring is not None:
                     agent = MonitoringAgent(
-                        system, app.state.http, app.state.incidents, on_incident_opened=orchestrator.schedule
+                        system, app.state.http, app.state.incidents, on_incident_opened=orchestrator.schedule, on_incident_updated=orchestrator.reanalyze_if_new,
+                        predictive_store=app.state.predictive_store,
                     )
                     tasks.append(asyncio.create_task(agent.run_forever(), name=f"monitoring-{system.system_id}"))
         yield
@@ -95,6 +135,8 @@ def create_app(
         await asyncio.gather(*tasks, return_exceptions=True)
         if orchestrator is not None:
             await orchestrator.shutdown()
+        if getattr(app.state, "simulator", None) is not None:
+            await app.state.simulator.aclose()
         if provider is not None and llm is None and hasattr(provider, "aclose"):  # the wrapper delegates to the real client
             await provider.aclose()
         if http is None:

@@ -1,0 +1,10 @@
+id: multi_inventory_latency_order_errors
+title: Two independent faults - inventory slow, order failing
+description: >
+  Inventory gets 1500 ms of added latency while the order service, independently, answers every request with HTTP 500.
+  Two causes with different symptoms: the diagnosis must not blame inventory for order's errors, or the reverse.
+category: multi_fault
+faults:
+  - {type: chaos, service_url: "http://127.0.0.1:8102", latency_ms: 1500}
+  - {type: chaos, service_url: "http://127.0.0.1:8101", error_rate: 1.0}
+root_causes: [inventory, order]

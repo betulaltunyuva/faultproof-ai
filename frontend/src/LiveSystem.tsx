@@ -1,7 +1,11 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { api } from './api'
 import Approvals from './Approvals'
+import { activeFaults } from './faultState'
 import Incidents from './Incidents'
+import Slo from './Slo'
+import AsyncPanel from './AsyncPanel'
+import { OrchestrationStrip } from './Orchestration'
 import Traces from './Traces'
 import { fmtTime } from './format'
 import { HEALTH } from './health'
@@ -34,6 +38,7 @@ export default function LiveSystem() {
 
   const health = useMemo(() => new Map(status?.services.map((s) => [s.service_id, s])), [status])
   const openIncident = incidents?.find((i) => i.status === 'open') ?? null
+  const incidentIds = useMemo(() => incidents?.map((i) => i.incident_id) ?? [], [incidents])
   const apiError = systemsError ?? statusError ?? incidentsError
 
   return (
@@ -66,6 +71,12 @@ export default function LiveSystem() {
               </span>
             </div>
           )}
+          {openIncident && openIncident.faults.length > 0 && (
+            <Badge tone={activeFaults(openIncident).length ? 'warn' : 'ok'}>
+              {activeFaults(openIncident).length} active fault(s) of {openIncident.faults.length}
+              {openIncident.recovery_state ? ` · ${openIncident.recovery_state.replace(/_/g, ' ').toLowerCase()}` : ''}
+            </Badge>
+          )}
       </div>
 
       {apiError && (
@@ -74,7 +85,8 @@ export default function LiveSystem() {
         </div>
       )}
 
-      <Approvals />
+      <OrchestrationStrip incidentIds={incidentIds} />
+      <Approvals incidentIds={incidentIds} />
 
       {system && (
         <>
@@ -136,6 +148,9 @@ export default function LiveSystem() {
               </p>
             )}
           </Card>
+
+          <AsyncPanel key={`async-${system.system_id}`} systemId={system.system_id} />
+          <Slo key={system.system_id} systemId={system.system_id} />
 
           <Traces systemId={system.system_id} />
           <Incidents incidents={incidents ?? []} />

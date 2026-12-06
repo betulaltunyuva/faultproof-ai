@@ -22,6 +22,9 @@ analysis:
   log_limit_per_service: 20   # newest WARNING+ log records collected per service
   log_min_level: WARNING
   deterministic_fallback: true  # model down -> rule-based, read-only ranking (planning still needs the model: no model, no automatic action)
+  multi_fault: true            # separate independent root causes inside one incident and repair them one by one
+  max_faults: 4
+  max_reanalysis: 2           # new analyses when more services start failing after the first analysis
   hypothesis_testing: true    # weigh rival root-cause hypotheses and run read-only tests (heuristic scores, not probabilities)
   max_hypothesis_rounds: 2    # initial assessment + at most one round of tests
   min_conclusive_score: 0.35  # below this the diagnosis is inconclusive and Safety refuses an automatic action
@@ -34,6 +37,36 @@ safety:
   require_evidence: true          # a root-cause candidate with evidence is required
   require_target_in_candidates: true  # the action must target a diagnosed candidate
   max_recovery_attempts: 2        # recovery actions per incident (retries included)
+
+# Service-level objectives: what "good enough for users" means for THIS system (nothing here is universal).
+# A service can answer /health with 200 and still be too slow or fail a share of its requests: the SLO catches that.
+slo:
+  enabled: true
+  detect: true             # a confirmed breach is a Monitoring finding (needs min_requests in the window: no traffic = no verdict)
+  verify: true             # after a recovery, Verification also measures the objectives for a stabilization window
+  targets:
+    availability: 0.95     # at most 5% of requests may fail with a 5xx
+    p95_latency_s: 1.0
+    min_requests: 10       # fewer requests in the window: no verdict (neither breach nor success)
+  evaluation_window: 30s   # Prometheus window of one evaluation (short blips are averaged out)
+  budget_window: 15m       # the error budget is counted over this window
+  breach_confirm: 2        # consecutive breaching evaluations before a breach is real
+  stabilization_s: 10      # the objectives must hold this long after a recovery
+  verify_interval_s: 0.5
+  verify_min_requests: 8
+
+# Predictive Failure Detection (Feature 13): early warnings from the metric history (read-only; a warning is not an incident and never starts a recovery).
+predictive:
+  enabled: true
+  interval_s: 15
+  lookback_s: 900         # history read for every evaluation
+  step_s: 15
+  min_samples: 12         # fewer samples: "insufficient data", no judgement
+  confirm_cycles: 3       # a signal must show in this many consecutive evaluations before a warning exists
+  clear_cycles: 3         # ... and be gone for this many before it is closed
+  cooldown_s: 300         # the same signal does not open a new warning for this long after one closed (unless it is worse)
+  warmup_s: 60
+  horizons_min: [5, 15, 30]
 
 services:
   - id: gateway
@@ -84,3 +117,28 @@ verification:
   interval_s: 2
   required_passes: 2   # consecutive healthy checks needed
   max_latency_s: 1.0   # the checkout must also be fast: a latency fault still answers 200 (same limit as monitoring p95)
+
+# Counterfactual Recovery Simulator: recovery plans are tried in a throw-away copy of this system (compose.sim.yaml) before the real one is touched.
+simulation:
+  enabled: true
+  compose_file: compose.sim.yaml
+  entry_service: gateway
+  entry_path: /checkout-test
+  services: {gateway: gateway, order: order, inventory: inventory, redis: redis}   # service id -> service in compose.sim.yaml
+  container_port: 8000
+  fault_state_path: /chaos          # a service reports its injected fault configuration here (read only); it is re-created in the sandbox
+  requests: 20
+  max_error_rate: 0.05
+  max_candidates: 3
+  max_parallel: 1
+  plan_timeout_s: 150
+  total_timeout_s: 420
+  on_unsupported: proceed           # nothing could be simulated -> the unchanged pipeline (Safety, risk, approval) runs, and the report says so
+
+# Cross-System Intelligence (Feature 12): verified recovery outcomes of the systems of this organization may be used as a SMALL, capped hint when comparing
+# alternatives. Never an approval: this system's own Safety rules, allow-lists, simulation and human approval apply unchanged. Delete this block to switch it off.
+cross_system:
+  enabled: true
+  organization: faultproof-demo
+  share_outcomes: true
+  learn_from_others: true

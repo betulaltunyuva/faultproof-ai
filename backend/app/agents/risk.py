@@ -13,7 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.incident import IncidentRecord
-from app.schemas.system import SystemConfig
+from app.schemas.system import ServiceConfig, SystemConfig
 from app.tools.dependency_graph import build_dependency_graph, dependents_of
 
 RiskLevel = Literal["low", "medium", "high", "unacceptable"]
@@ -42,6 +42,22 @@ class RiskAssessment(BaseModel):
         return self.decision == "approval_required"
 
 
+def _async_factors(system: SystemConfig, incident: IncidentRecord, action_type: str, service: ServiceConfig) -> list[RiskFactor]:
+    """Jobs are other people's work: an action that can lose or duplicate them is riskier. Only systems with an `async:` section and a recorded queue state."""
+    cfg, st = system.async_work, incident.async_state
+    if cfg is None or not st or action_type != "restart":
+        return []
+    signals = st.get("signals") or {}
+    pending = float(signals.get("queue_depth") or 0)
+    kinds = {c.get("kind") for c in st.get("conditions", [])}
+    out: list[RiskFactor] = []
+    if service.id == cfg.queue and pending > 0 and not cfg.queue_persistent:
+        out.append(RiskFactor(name="queued_jobs_lost", points=3, detail=f"'{service.id}' keeps its jobs in memory: restarting it drops the {pending:.0f} job(s) waiting"))
+    if service.id == cfg.worker and "worker_stalled" in kinds:
+        out.append(RiskFactor(name="jobs_in_flight", points=2, detail=f"'{service.id}' is alive but takes no work: a job may be mid-processing and could be lost or run twice after a restart"))
+    return out
+
+
 def assess_risk(system: SystemConfig, incident: IncidentRecord, recovery_attempts_used: int = 0) -> RiskAssessment | None:
     """None when there is nothing to assess (no action, ``no_action`` or an unknown target)."""
     action = incident.proposed_action
@@ -65,6 +81,10 @@ def assess_risk(system: SystemConfig, incident: IncidentRecord, recovery_attempt
     ]
     if service.kind == "datastore":
         factors.append(RiskFactor(name="stateful_component", points=1, detail="a datastore: restarting it can drop in-flight data"))
+    for other in incident.faults:
+        if other.status != "recovered" and other.root_cause != (incident.root_cause_candidates[0].service if incident.root_cause_candidates else service.id) and other.root_cause in dependents:
+            factors.append(RiskFactor(name="interrupts_other_fault", points=1, detail=f"it also interrupts {other.fault_id} ('{other.root_cause}'), a separate fault that is not repaired yet"))
+    factors.extend(_async_factors(system, incident, action.type, service))
     if incident.diagnosis_source == "fallback":
         factors.append(RiskFactor(name="fallback_diagnosis", points=2, detail="the model was unavailable; the ranking is rule-based, not model-checked"))
     if incident.diagnosis_inconclusive:

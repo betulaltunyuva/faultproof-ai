@@ -17,6 +17,9 @@ Outcome = Literal[
     "not_detected",  # no alarm opened in time
     "timed_out",  # an alarm opened but the agents did not finish in time
     "stopped",  # the operator stopped the experiment
+    "partially_recovered",  # some faults were repaired and verified by the agents, others were not
+    "needs_attention",  # no safe automatic action was possible for (some of) the faults
+    "inconclusive",  # not enough evidence to verify
     "unknown",
 ]
 STAGES = ("monitoring", "diagnosis", "planning", "safety", "recovery", "verification")
@@ -32,6 +35,7 @@ class LabFault(BaseModel):
     latency_ms: int = Field(0, ge=0, le=60_000)
     proxy: str | None = None  # network: name of a Toxiproxy proxy (isolated Docker test network only)
     toxic: Literal["latency", "timeout", "reset_peer"] | None = None
+    delay_s: int = Field(0, ge=0, le=300, description="Start this fault this many seconds after the first one (a staggered, second fault).")
 
     @model_validator(mode="after")
     def _check(self) -> "LabFault":
@@ -102,6 +106,11 @@ class ExperimentReport(BaseModel):
     system_healthy_at_end: bool | None = None
     cleanup_ok: bool | None = None
     duration_s: float | None = None
+    # what the AGENTS achieved, kept apart from what the lab's own cleanup repaired afterwards
+    recovery_state: str | None = None
+    faults: list[dict[str, Any]] = Field(default_factory=list)
+    agents_recovered: bool | None = Field(None, description="True only if no injected fault was still active when the lab started its cleanup.")
+    cleanup_repaired: list[str] = Field(default_factory=list, description="Faults that were STILL ACTIVE when cleanup started: repaired by the lab, not by the agents.")
     notes: list[str] = Field(default_factory=list)
 
 

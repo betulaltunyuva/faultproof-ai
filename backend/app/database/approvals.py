@@ -136,15 +136,35 @@ class ApprovalStore:
             )
         return cur.rowcount
 
-    def cancel_pending(self, reason: str, now: str | None = None) -> int:
-        """After a restart nobody is waiting for the old requests any more: they must not be approvable."""
+    def cancel_pending(self, reason: str, now: str | None = None, keep_incidents: tuple[str, ...] = ()) -> int:
+        """After a restart nobody is waiting for the old requests any more: they must not be approvable.
+
+        ``keep_incidents``: incidents whose run is still alive in ANOTHER backend worker; their requests are not touched.
+        """
         stamp = now or _now()
+        marks = ", ".join("?" for _ in keep_incidents)
+        keep = f" AND incident_id NOT IN ({marks})" if keep_incidents else ""
         with closing(self._connect()) as conn, conn:
             cur = conn.execute(
-                "UPDATE approvals SET status = 'cancelled', decided_at = ?, decided_by = 'system', note = ? WHERE status = 'pending'",
-                (stamp, reason),
+                f"UPDATE approvals SET status = 'cancelled', decided_at = ?, decided_by = 'system', note = ? WHERE status = 'pending'{keep}",
+                (stamp, reason, *keep_incidents),
             )
         return cur.rowcount
+
+    def cancel_for_incident(self, incident_id: str, reason: str) -> int:
+        """A resumed run asks again; whatever the interrupted run had asked for must not stay approvable."""
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute(
+                "UPDATE approvals SET status = 'cancelled', decided_at = ?, decided_by = 'system', note = ? WHERE status = 'pending' AND incident_id = ?",
+                (_now(), reason, incident_id),
+            )
+        return cur.rowcount
+
+    def unclaim_execution(self, incident_id: str, round_: int, action_key: str) -> bool:
+        """Give back the one-shot claim of an action that was PROVEN never to have reached the executor (see crash-proof reconciliation)."""
+        with closing(self._connect()) as conn, conn:
+            cur = conn.execute("DELETE FROM recovery_ledger WHERE incident_id = ? AND round = ? AND action_key = ?", (incident_id, round_, action_key))
+        return cur.rowcount == 1
 
     def cancel(self, approval_id: str, reason: str) -> bool:
         with closing(self._connect()) as conn, conn:

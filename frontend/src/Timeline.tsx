@@ -232,7 +232,40 @@ function HypothesisPanel({ report }: { report: Json | undefined }) {
   )
 }
 
+function MultiPlanSteps({ d }: { d: AgentDecision }) {
+  const steps = arr(d.output.steps)
+  const unplanned = Object.entries((d.output.unplanned ?? {}) as Record<string, string>)
+  return (
+    <Step agent="Planning" tone="ok" title={`Recovery plan: ${steps.length} step(s) for ${arr(d.input_summary.faults).length} fault(s)`} time={fmtTime(d.created_at)}>
+      <ol className="space-y-2">
+        {steps.map((s) => {
+          const action = (s.action ?? {}) as Json
+          return (
+            <li key={str(s.step_id)} className="rounded-md bg-slate-800/60 p-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="info">{str(s.step_id)}</Badge>
+                <Chip>{str(action.type)}</Chip>
+                <span className="font-semibold text-slate-100">{str(action.target)}</span>
+                <span className="text-xs text-slate-400">for {strs(s.fault_ids).join(', ')}</span>
+                {strs(s.depends_on).length > 0 && <span className="text-xs text-slate-500">after {strs(s.depends_on).join(', ')}</span>}
+              </div>
+              <p className="mt-1">{str(s.rationale)}</p>
+              {s.expected_impact != null && <p className="mt-1 text-xs text-slate-400">Expected impact: {str(s.expected_impact)}</p>}
+            </li>
+          )
+        })}
+      </ol>
+      {unplanned.map(([fid, why]) => (
+        <p key={fid} className="rounded bg-amber-500/10 px-2 py-1 text-xs text-amber-200">
+          {fid}: {why}
+        </p>
+      ))}
+    </Step>
+  )
+}
+
 function PlanningStep({ d }: { d: AgentDecision }) {
+  if (d.status === 'ok' && d.output.multi_fault === true) return <MultiPlanSteps d={d} />
   if (d.status !== 'ok')
     return (
       <Step agent="Planning" tone="bad" title={`Planning failed${attemptLabel(d)}`} time={fmtTime(d.created_at)}>

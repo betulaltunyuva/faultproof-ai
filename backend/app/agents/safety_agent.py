@@ -53,7 +53,7 @@ class SafetyAgent:
         self.system = system
         self._executor = executor
 
-    async def review(self, incident: IncidentRecord, recovery_attempts_used: int) -> SafetyVerdict:
+    async def review(self, incident: IncidentRecord, recovery_attempts_used: int, max_attempts: int | None = None) -> SafetyVerdict:
         """Check the incident's proposed action against every policy."""
         policy = self.system.safety
         checks: list[Check] = []
@@ -128,6 +128,8 @@ class SafetyAgent:
                 f"service '{service.id}' " + ("is" if service.id in diagnosed else "is not") + f" a diagnosed candidate {sorted(diagnosed)}",
             )
 
+        if incident.diagnosis_inconclusive and not self.system.analysis.hypothesis_testing:
+            add("evidence_sufficient", False, "the evidence did not hold together (contradictions or only untrusted text behind the diagnosis); no automatic action")
         if self.system.analysis.hypothesis_testing:
             add(
                 "diagnosis_conclusive",
@@ -146,16 +148,58 @@ class SafetyAgent:
                 + ("never allowed" if risk.level == "unacceptable" else f"decision: {risk.decision}"),
             )
 
+        limit = max_attempts if max_attempts is not None else policy.max_recovery_attempts
         add(
             "recovery_attempt_limit",
-            recovery_attempts_used < policy.max_recovery_attempts,
-            f"{recovery_attempts_used} of {policy.max_recovery_attempts} recovery attempts used",
+            recovery_attempts_used < limit,
+            f"{recovery_attempts_used} of {limit} recovery attempts used",
         )
         return SafetyVerdict(all(c.passed for c in checks), checks, risk)
 
-    def may_retry(self, recovery_attempts_used: int) -> SafetyVerdict:
+    def review_plan(self, steps: list[dict[str, object]], busy_targets: set[str] | frozenset[str] = frozenset()) -> tuple[SafetyVerdict, SafetyVerdict]:
+        """Two SEPARATE verdicts on a whole candidate plan, before anything is simulated.
+
+        1. ``simulation``: may this plan be tried in the sandbox? (every action type and target is a known, permitted one, has a sandbox copy,
+           and the steps do not overlap on one service)
+        2. ``real``: could this plan, if it won, be applied to the real system? (static policies only: the full review with risk, approval
+           and attempt limits still happens again, step by step, right before the real action; a successful simulation never replaces it)
+        """
+        policy = self.system.safety
+        sim = self.system.simulation
+        by_container = {s.container: s for s in self.system.services if s.container}
+        sim_checks: list[Check] = []
+        real_checks: list[Check] = []
+        targets: dict[str, set[str]] = {}
+        for step in steps:
+            action = step["action"]  # type: ignore[index]
+            kind, target = action["type"], action.get("target")  # type: ignore[index, union-attr]
+            where = f"{step.get('step_id')}: {kind} {target}"
+            service = by_container.get(target or "")
+            known = service is not None and kind in ("restart", "rollback_config")
+            sim_checks.append(Check("known_action_and_target", known, f"{where} " + ("is a known action on a known service" if known else "is not a known action on a service of this system")))
+            if service is None:
+                continue
+            targets.setdefault(service.id, set()).add(f"{step.get('step_id')}:{kind}")
+            has_copy = sim is not None and sim.enabled and service.id in sim.services
+            sim_checks.append(Check("sandbox_copy_exists", has_copy, f"service '{service.id}' " + ("has" if has_copy else "has no") + " sandbox copy"))
+            ok_type = kind in policy.allowed_action_types
+            real_checks.append(Check("action_type_permitted", ok_type, f"{where}: '{kind}' " + ("is" if ok_type else "is not") + f" in safety.allowed_action_types {policy.allowed_action_types}"))
+            ok_service = kind in service.allowed_actions
+            real_checks.append(Check("action_allowed_for_service", ok_service, f"{where}: '{kind}' " + ("is" if ok_service else "is not") + f" in allowed_actions of '{service.id}'"))
+            protected = service.id in policy.protected_services
+            real_checks.append(Check("service_not_protected", not protected, f"service '{service.id}' " + ("is protected" if protected else "is not protected")))
+            busy = (target or "") in busy_targets
+            real_checks.append(Check("target_not_busy", not busy, f"'{target}' " + ("is being worked on by another recovery right now" if busy else "is free")))
+        overlapping = {sid: sorted(a) for sid, a in targets.items() if len(a) > 1}
+        for check_list in (sim_checks, real_checks):
+            check_list.append(Check("no_overlapping_steps", not overlapping, "no two steps act on the same service" if not overlapping else f"several steps act on the same service: {overlapping}"))
+        if not steps:
+            sim_checks.append(Check("plan_has_steps", False, "the plan has no step"))
+        return SafetyVerdict(all(c.passed for c in sim_checks), sim_checks), SafetyVerdict(all(c.passed for c in real_checks), real_checks)
+
+    def may_retry(self, recovery_attempts_used: int, max_attempts: int | None = None) -> SafetyVerdict:
         """The "is a new attempt safe?" gate after a failed verification."""
-        limit = self.system.safety.max_recovery_attempts
+        limit = max_attempts if max_attempts is not None else self.system.safety.max_recovery_attempts
         ok = recovery_attempts_used < limit
         return SafetyVerdict(
             ok,

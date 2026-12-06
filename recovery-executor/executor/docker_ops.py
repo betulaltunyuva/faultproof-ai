@@ -42,6 +42,16 @@ class DockerSdkOps:
         except docker.errors.DockerException as exc:
             raise DockerError(str(exc)) from exc
 
+    def status(self, container: str) -> str | None:
+        """Read-only: ``running``, ``exited``... (None if the container does not exist)."""
+        docker = self._docker()
+        try:
+            return str(self._client.containers.get(container).status)  # type: ignore[union-attr]
+        except docker.errors.NotFound:
+            return None
+        except docker.errors.DockerException as exc:
+            raise DockerError(str(exc)) from exc
+
     def restart(self, container: str, timeout_s: int = 10) -> str:
         docker = self._docker()
         try:

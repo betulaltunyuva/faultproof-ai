@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import re
@@ -19,10 +20,12 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.llm.base import LLMError, LLMInvalidOutput, LLMProvider, T
+from app.llm.base import LLMError, LLMInvalidOutput, LLMProvider, LLMUnavailable, T
+from app.reliability.runtime import DEPS, beat
 
 _KEY_SHAPE = re.compile(r"AIza[0-9A-Za-z_\-]{20,}")
 RECENT = 10
+BREAKER_KINDS = ("timeout", "connection", "unavailable", "error")  # a quota or a refused key is not an outage: waiting a little cannot tell us anything
 
 
 def _tokens(text: str) -> int:
@@ -39,8 +42,10 @@ class MeteredProvider(LLMProvider):
         price_in_per_1m: float | None = None,
         price_out_per_1m: float | None = None,
         clock=time.monotonic,  # type: ignore[no-untyped-def]
+        max_concurrent: int | None = None,
     ) -> None:
         self._inner = inner
+        self._sem = asyncio.Semaphore(max_concurrent) if max_concurrent else None  # model calls get their own limit, separate from recovery actions
         self.name = inner.name
         self.is_live = inner.is_live
         self._ttl, self._size, self._clock = cache_ttl_s, cache_size, clock
@@ -65,18 +70,34 @@ class MeteredProvider(LLMProvider):
     # --- calls -------------------------------------------------------------------------------
 
     async def complete(self, task: str, instructions: str, payload: dict[str, Any]) -> str:
+        if self._inner.is_live and not DEPS.allow("llm"):  # the model keeps failing: no further load on it until a trial call is due; callers use their fallback
+            self.failures["circuit_open"] += 1
+            raise LLMUnavailable("the language-model circuit breaker is open: calls are paused after repeated failures and a trial call follows after the cooldown")
         started = self._clock()
         self.calls += 1
         self.tokens_in += _tokens(instructions + json.dumps(payload, default=str))
+        beat()
         try:
-            text = await self._inner.complete(task, instructions, payload)
+            if self._sem is not None:
+                async with self._sem:
+                    text = await self._inner.complete(task, instructions, payload)
+            else:
+                text = await self._inner.complete(task, instructions, payload)
         except LLMError as exc:
             self._finish(started, False, exc.kind, str(exc))
+            if exc.kind in BREAKER_KINDS and self._inner.is_live:
+                DEPS.failure("llm", exc.kind)
+            beat()
             raise
         except Exception as exc:  # noqa: BLE001
             self._finish(started, False, "error", repr(exc))
+            if self._inner.is_live:
+                DEPS.failure("llm", "error")
             raise
         self._finish(started, True, "ok", "")
+        if self._inner.is_live:
+            DEPS.success("llm")
+        beat()
         self.tokens_out += _tokens(text)
         return text
 

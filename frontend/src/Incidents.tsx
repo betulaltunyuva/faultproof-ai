@@ -1,7 +1,16 @@
 import { useState } from 'react'
-import { api, type Incident } from './api'
+import { api, type Incident, type RunView } from './api'
+import { RunBadge, RunCard } from './Orchestration'
 import { fmtDateTime, type Tone } from './format'
+import Faults from './Faults'
 import { SimilarIncidentsCard } from './Memory'
+import Simulation from './Simulation'
+import AsyncRecovery from './AsyncRecovery'
+import RcaPanel from './RcaPanel'
+import SloRecovery from './SloRecovery'
+import AdaptiveRecovery from './AdaptiveRecovery'
+import CrossSystem from './CrossSystem'
+import Strategy from './Strategy'
 import Timeline from './Timeline'
 import Traces from './Traces'
 import { outcomeOf } from './outcome'
@@ -18,7 +27,7 @@ function stageTone(value: string): Tone {
   return 'mute'
 }
 
-function IncidentRow({ incident, selected, onSelect }: { incident: Incident; selected: boolean; onSelect: () => void }) {
+function IncidentRow({ incident, selected, onSelect, run }: { incident: Incident; selected: boolean; onSelect: () => void; run?: RunView }) {
   const problem = incident.safety_decision === 'rejected' || incident.verification_status === 'failed' || incident.recovery_status === 'failed'
   return (
     <button
@@ -31,6 +40,7 @@ function IncidentRow({ incident, selected, onSelect }: { incident: Incident; sel
         <span className="whitespace-nowrap font-mono text-sm font-semibold text-slate-100">{incident.incident_id}</span>
         <Badge tone={incident.status === 'open' ? 'warn' : 'ok'}>{incident.status}</Badge>
         {problem && <Badge tone="bad">problem</Badge>}
+        <RunBadge run={run} />
         <span className="ml-auto text-xs text-slate-500">{fmtDateTime(incident.detected_at)}</span>
       </div>
       <div className="mt-1 truncate text-xs text-slate-400">affected: {incident.affected_services.join(', ') || '—'}</div>
@@ -61,6 +71,16 @@ function Detail({ incident }: { incident: Incident }) {
         {incident.resolved_at && <Badge>resolved {fmtDateTime(incident.resolved_at)}</Badge>}
       </div>
       {error && <p className="text-sm text-red-300">Could not load agent decisions: {error}</p>}
+      {incident.state_reconciled && <p className="text-xs text-slate-400">Shown state reconciled with the recorded verification: {incident.state_reconciled}</p>}
+      <RunCard incidentId={incident.incident_id} />
+      <RcaPanel incident={incident} />
+      <SloRecovery incident={incident} />
+      <AsyncRecovery incident={incident} />
+      <Faults incident={incident} />
+      <Strategy incident={incident} />
+      <AdaptiveRecovery incident={incident} />
+      <CrossSystem incident={incident} />
+      <Simulation incident={incident} />
       <Timeline incident={incident} decisions={decisions ?? []} />
       <Traces systemId={incident.system_id} incidentId={incident.incident_id} />
       <SimilarIncidentsCard incidentId={incident.incident_id} />
@@ -70,6 +90,7 @@ function Detail({ incident }: { incident: Incident }) {
 
 export default function Incidents({ incidents }: { incidents: Incident[] }) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const { data: runs } = usePoll(api.orchestrationRuns, POLL_MS, 'orch-runs')
   const selected = incidents.find((i) => i.incident_id === selectedId) ?? incidents[0] ?? null
 
   return (
@@ -80,7 +101,7 @@ export default function Incidents({ incidents }: { incidents: Incident[] }) {
         <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
           <div className="max-h-[70vh] space-y-2 overflow-y-auto pr-1">
             {incidents.map((i) => (
-              <IncidentRow key={i.incident_id} incident={i} selected={i.incident_id === selected?.incident_id} onSelect={() => setSelectedId(i.incident_id)} />
+              <IncidentRow key={i.incident_id} incident={i} selected={i.incident_id === selected?.incident_id} onSelect={() => setSelectedId(i.incident_id)} run={runs?.find((r) => r.incident_id === i.incident_id)} />
             ))}
           </div>
           {selected && <Detail key={selected.incident_id} incident={selected} />}

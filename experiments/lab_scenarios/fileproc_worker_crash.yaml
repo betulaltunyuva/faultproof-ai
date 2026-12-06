@@ -1,0 +1,10 @@
+id: fileproc_worker_crash
+title: File worker container stops
+system_id: file-processing-demo
+description: >
+  The file worker container is stopped. The queue and the result service are fine, but nobody processes the jobs: the API health check
+  fails (no worker heartbeat) and every end-to-end file test times out.
+category: service_crash
+faults:
+  - {type: stop_container, container: fileproc-worker}
+root_causes: [worker]

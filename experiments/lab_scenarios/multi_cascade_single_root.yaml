@@ -1,0 +1,9 @@
+id: multi_cascade_single_root
+title: One cause, a cascade over three services
+description: >
+  Only Redis is stopped; gateway, order and inventory fail because they depend on it. This must be reported as ONE fault with
+  victims, not as four. Used to check that the multi-fault logic does not invent extra causes.
+category: service_crash
+faults:
+  - {type: stop_container, container: demo-redis}
+root_causes: [redis]

@@ -1,0 +1,10 @@
+id: multi_two_service_crashes
+title: Two independent crashes - Redis and the order service
+description: >
+  Redis and the order container are both stopped. The order service is not down because of Redis: it is stopped itself.
+  The diagnosis has to find two causes, each needing its own restart, in dependency order.
+category: multi_fault
+faults:
+  - {type: stop_container, container: demo-redis}
+  - {type: stop_container, container: demo-order}
+root_causes: [redis, order]
