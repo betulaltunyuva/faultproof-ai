@@ -1,5 +1,5 @@
 import type { Fault, Incident } from './api'
-import type { Tone } from './format'
+import { actionText, type Tone } from './format'
 import { RECOVERY_STATE, activeFaults } from './faultState'
 import { Badge } from './ui'
 
@@ -63,7 +63,7 @@ export default function Faults({ incident }: { incident: Incident }) {
               </div>
               {f.action ? (
                 <div className="text-slate-300">
-                  action: <b>{f.action.type}</b> {f.action.target}
+                  action: <b>{actionText(f.action)}</b>
                   {f.rationale && <span className="text-slate-500"> · {f.rationale}</span>}
                 </div>
               ) : (

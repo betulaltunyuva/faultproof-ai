@@ -1,5 +1,5 @@
 import type { AgentDecision, Incident, Json, SimReport, StageName } from './api'
-import type { Tone } from './format'
+import { actionText, type Tone } from './format'
 
 export const STAGE_ORDER: StageName[] = ['monitoring', 'diagnosis', 'planning', 'simulation', 'safety', 'recovery', 'verification']
 export const STAGE_LABEL: Record<StageName, string> = {
@@ -27,8 +27,7 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' 
 const arr = (v: unknown): Json[] => (Array.isArray(v) ? (v as Json[]) : [])
 const ms = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : NaN)
 const clip = (s: string, n = 90) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
-const action = (a: { type: string; target: string | null } | null | undefined) =>
-  !a ? '' : a.type === 'no_action' ? 'no action' : `${a.type.replace('_', ' ')}${a.target ? ` ${a.target}` : ''}`
+const action = (a: { type: string; target: string | null } | null | undefined, opts?: { done?: boolean; detail?: string | null }) => actionText(a, opts)
 
 /**
  * The analysis round the story is about. Normally the latest one. But once a round has executed a recovery that
@@ -170,7 +169,7 @@ export function derivePipeline(
   const rs = incident.recovery_status
   const recFault = faults.find((f) => f.recovery_status === 'executed')
   if (before && (faults.some((f) => f.status === 'recovering') || rs === 'in_progress')) take('recovery', 'running', 'Applying the action…')
-  else if (before && (rs === 'executed' || recFault)) take('recovery', 'ok', faults.length > 1 ? `${faults.filter((f) => f.recovery_status === 'executed').length} actions executed` : `Executed: ${action(incident.proposed_action)}`)
+  else if (before && (rs === 'executed' || recFault)) take('recovery', 'ok', faults.length > 1 ? `${faults.filter((f) => f.recovery_status === 'executed').length} actions executed` : `${action(incident.proposed_action, { done: true, detail: str(recovery?.output.detail) })}`)
   else if (before && (rs === 'failed' || faults.some((f) => f.recovery_status === 'failed'))) take('recovery', 'failed', clip(str(recovery?.output.error) || 'The action failed'))
   else if (before) take('recovery', running(true) ? 'running' : 'pending', running(true) ? 'Waiting for the executor…' : '')
   before = steps.recovery.state === 'ok'

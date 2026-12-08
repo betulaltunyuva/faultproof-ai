@@ -23,6 +23,7 @@ from app.schemas.analysis import DiagnosisCandidate, DiagnosisResult, Evidence, 
 from app.schemas.incident import IncidentRecord
 from app.schemas.system import SystemConfig
 from app.asyncwork.evidence import is_condition_evidence
+from app.agents.runtime_evidence import is_deploy_evidence, is_late_deploy_evidence
 from app.rca.quality import assess_quality, direct_evidence_ids
 from app.tools.dependency_graph import build_dependency_graph, dependencies_of
 from app.tools.probes import PROBES
@@ -42,6 +43,11 @@ W_TRACE_PEER = 0.10  # a trace shows a call TO this service failing
 W_MEMORY = 0.10  # a similar earlier incident had this root cause: a prior, never proof
 W_ASYNC = 0.30  # a measured async condition (stalled worker, failing jobs, queue unreachable, ...) names this service as the culprit
 W_PROBE_FAILED = 0.35  # its own health endpoint does not answer healthy
+W_DEPLOY = 0.30  # a release became active shortly BEFORE it first failed ("the last deploy" hypothesis): a lead, never proof
+C_DEPLOY_AFTER_ONSET = 0.10  # ... but the release came AFTER its first failure: that explanation is dismissed (a small weakening, not a refutation of other causes)
+W_RESOURCE = 0.30  # a measured resource of its own (pool, memory...) is saturated
+W_OOM = 0.45  # the kernel killed its container for exceeding the memory limit: a direct, measured fact about THIS service
+VICTIM_DISCOUNT_WITH_OWN_SIGNAL = 0.5  # a failing dependency explains only part of the failure of a service that also has an own-origin signal (deploy, OOM, saturation)
 W_FEEDBACK_OK = 0.05  # an action on it was followed by a verified recovery: consistent with the hypothesis, NOT proof (the system may have recovered by itself)
 C_FEEDBACK_FAILED = 0.10  # an action on it was verified as not fixing the system: the hypothesis is questioned, NOT refuted (per attempt, capped)
 CAP_FEEDBACK_FAILED = 0.20
@@ -106,7 +112,12 @@ class HypothesisValidator:
 
         if service in origins and not explicit:
             add(W_ORIGIN, f"{service} is the deepest component that explains every affected service")
-        own = [e for e in evidence if e.service == service and e.kind in ("log", "metric") and "dependency_up" not in e.id and "p95" not in e.id and ":async:" not in e.id]
+        own = [e for e in evidence if e.service == service and e.kind in ("log", "metric") and "dependency_up" not in e.id and "p95" not in e.id and ":async:" not in e.id and ":resource:" not in e.id]
+        deploy = [e for e in evidence if e.service == service and e.kind == "change" and is_deploy_evidence(e.id)]
+        late_deploy = [e for e in evidence if e.service == service and e.kind == "change" and is_late_deploy_evidence(e.id)]
+        saturated = [e for e in evidence if e.service == service and e.kind == "metric" and ":resource:" in e.id]
+        oom = [e for e in evidence if e.service == service and e.kind == "container" and e.id.endswith(":oom_killed")]
+        own_signal = bool(deploy or saturated or oom)
         async_ev = [e for e in evidence if e.service == service and e.kind == "metric" and is_condition_evidence(e.id)]
         own_pts = min(CAP_OWN_ERROR, W_OWN_ERROR * len(own))
         own_ids = [e.id for e in own]
@@ -130,6 +141,18 @@ class HypothesisValidator:
         if latency:
             add(W_LATENCY, "its own p95 latency was measured")
             sup_ids += [e.id for e in latency]
+        if deploy:
+            add(W_DEPLOY, f"a release became active shortly before it first failed ({deploy[0].summary})", discountable=False)
+            sup_ids += [e.id for e in deploy]
+        if saturated:
+            add(W_RESOURCE, f"a measured resource of its own is saturated ({saturated[0].summary})", discountable=False)
+            sup_ids += [e.id for e in saturated]
+        if oom:
+            add(W_OOM, "the kernel killed its container for exceeding its memory limit", discountable=False)
+            sup_ids += [e.id for e in oom]
+        if late_deploy:
+            against.append((C_DEPLOY_AFTER_ONSET, f"the 'last deploy' explanation is dismissed: {late_deploy[0].summary}"))
+            sup_ids += [e.id for e in late_deploy]
 
         traces_here = [e for e in evidence if e.kind == "trace" and e.service == service and len(e.refers_to) > 1]
         traces_peer = [e for e in evidence if e.kind == "trace" and e.service != service and service in e.refers_to]
@@ -164,7 +187,7 @@ class HypothesisValidator:
             if not healthy:
                 add(W_PROBE_FAILED, f"health probe: {health.finding}")
                 sup_ids.append(health.evidence_id or "")
-            elif not own and not dep_down and not async_ev:
+            elif not own and not dep_down and not async_ev and not own_signal:
                 against.append((C_PROBE_HEALTHY, f"health probe says healthy and no own error signals ({health.finding})"))
         elif cfg is None or cfg.health_url is None:
             missing.append(f"'{service}' has no health endpoint: it cannot be probed directly")
@@ -176,10 +199,12 @@ class HypothesisValidator:
         if cfg is not None and cfg.logs_url is None:
             missing.append(f"'{service}' exposes no logs: only indirect evidence")
 
+        share = VICTIM_DISCOUNT_WITH_OWN_SIGNAL if own_signal else 1.0
+        note = " (halved: it also has a signal of its own)" if own_signal else ""
         if explicit:
-            against.append((C_VICTIM_EXPLICIT, f"dependency_up reports its own dependency {sorted(explicit)} down: a victim, not the origin"))
+            against.append((C_VICTIM_EXPLICIT * share, f"dependency_up reports its own dependency {sorted(explicit)} down: a victim, not the origin{note}"))
         elif structural:
-            against.append((C_VICTIM, f"its own dependency {sorted(structural)} is failing too: probably a victim, not the origin"))
+            against.append((C_VICTIM * share, f"its own dependency {sorted(structural)} is failing too: probably a victim, not the origin{note}"))
         if service not in affected and not support:
             against.append((C_UNAFFECTED, "not affected and no evidence names it"))
 

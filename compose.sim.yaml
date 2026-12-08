@@ -36,6 +36,8 @@ services:
   order:
     <<: *sim
     image: faultproof/order-service:dev
+    mem_limit: 256m           # same limit as the real order service (a sandbox copy must be able to reproduce what the limit causes)
+    memswap_limit: 256m
     environment:
       SERVICE_NAME: order
       INVENTORY_URL: http://inventory:8000

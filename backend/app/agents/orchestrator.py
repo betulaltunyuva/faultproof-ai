@@ -264,7 +264,7 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
         incident_id = state["incident_id"]
         attempt = state.get("diagnosis_attempts", 0) + 1
         incident, system = self._system(incident_id)
-        agent = DiagnosisAgent(system, self._http, self._llm, self._memory, self._security)  # type: ignore[arg-type]
+        agent = DiagnosisAgent(system, self._http, self._llm, self._memory, self._security, self._executor)  # type: ignore[arg-type]
         history = self._repo.list_decisions(incident_id)
         reusable = self._reusable_diagnoses(history)
         try:
@@ -386,7 +386,7 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
                                   blocked_action=f"{incident.proposed_action.type} {incident.proposed_action.target}" if incident.proposed_action else None, outcome=stale[:250])  # type: ignore[union-attr]
             return {"safety_approved": False, "outcome": "needs_attention"}
         try:
-            verdict = await SafetyAgent(system, self._executor).review(incident, used)  # type: ignore[arg-type]
+            verdict = await SafetyAgent(system, self._executor, self._http).review(incident, used)  # type: ignore[arg-type]
         except Exception as exc:  # noqa: BLE001 - an unexpected failure must never turn into an approval
             self._record(state, "safety", 1, "error", summary, {"decision": "rejected", "reasons": [repr(exc)]})
             self._repo.set_stage_status(incident_id, _now(), safety_decision="rejected")

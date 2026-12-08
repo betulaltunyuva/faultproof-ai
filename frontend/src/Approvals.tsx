@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, type Approval } from './api'
-import { fmtTime, type Tone } from './format'
+import { actionText, fmtTime, type Tone } from './format'
 import { Badge, Card } from './ui'
 import { usePoll } from './usePoll'
 
@@ -89,7 +89,7 @@ export default function Approvals({ incidentIds }: { incidentIds: string[] }) {
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Badge tone={RISK_TONE[a.risk.level] ?? 'mute'}>{a.risk.level} risk</Badge>
                   <span className="font-semibold text-slate-100">
-                    {a.action.type} {a.action.target}
+                    {actionText(a.action)}
                   </span>
                   <span className="text-slate-400">for {a.incident_id}</span>
                   <span className="ml-auto text-xs text-slate-500">expires {fmtTime(a.expires_at)}</span>
@@ -116,7 +116,7 @@ export default function Approvals({ incidentIds }: { incidentIds: string[] }) {
             <li key={a.approval_id} className="flex flex-wrap items-center gap-2 py-1.5">
               <Badge tone={STATUS_TONE[a.status]}>{a.status}</Badge>
               <span className="text-slate-200">
-                {a.action.type} {a.action.target}
+                {actionText(a.action)}
               </span>
               <span className="text-xs text-slate-500">
                 {a.incident_id} · {a.risk.level} risk{a.decided_by ? ` · by ${a.decided_by}` : ''}

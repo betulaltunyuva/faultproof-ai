@@ -58,4 +58,10 @@ def extract_signature(affected: list[str], evidence: list[dict[str, Any]]) -> Si
                 edges.add(f"{svc}->{dep}")
         elif kind == "trace" and "first error" in summary:
             kinds.add("trace_error")
+        elif kind == "container" and eid.endswith(":oom_killed"):
+            kinds.add("oom_killed")
+        elif kind == "change" and eid.endswith(":deploy"):
+            kinds.add("recent_deploy")
+        if kind == "metric" and ":resource:" in eid:
+            kinds.add("saturated_" + eid.rsplit(":", 1)[1])
     return Signature(affected=sorted(set(affected)), error_kinds=sorted(kinds), edges=sorted(edges))

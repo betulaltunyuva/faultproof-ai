@@ -23,6 +23,8 @@ class ContainerInfo(BaseModel):
     managed: bool
     in_allow_list: bool
     running: bool | None = None  # None = the executor could not tell
+    oom_killed: bool | None = None  # the kernel killed the container for exceeding its memory limit (read-only Docker state; None = unknown)
+    exit_code: int | None = None  # exit code of its last run (137 = killed)
 
 
 class ExecutorResult(BaseModel):

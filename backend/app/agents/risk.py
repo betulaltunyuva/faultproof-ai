@@ -18,7 +18,7 @@ from app.tools.dependency_graph import build_dependency_graph, dependents_of
 
 RiskLevel = Literal["low", "medium", "high", "unacceptable"]
 LEVEL_ORDER: dict[str, int] = {"low": 0, "medium": 1, "high": 2, "unacceptable": 3}
-ACTION_POINTS = {"restart": 1, "rollback_config": 0}  # reverting a test/fault configuration is reversible
+ACTION_POINTS = {"restart": 1, "rollback_config": 0, "rollback_deployment": 1}  # reverting a test/fault configuration is reversible; switching the running release back changes live code (undone by deploying again)
 CRITICALITY_POINTS = {"low": 0, "medium": 1, "high": 2}
 UNACCEPTABLE_AT = 7
 

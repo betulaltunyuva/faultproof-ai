@@ -1,7 +1,7 @@
 """The only 'tools' the platform can ever carry out, with validated parameters and allow-lists.
 
 The language model has NO tool access at all: it returns JSON text that is parsed and validated, nothing more. The only things that can
-change the real system are the two actions below, and only through ``ActionGate`` -> recovery executor (which checks the allow-list again).
+change the real system are the three actions below, and only through ``ActionGate`` -> recovery executor (which checks the allow-list again).
 There is no shell, no file access, no free Docker command and no URL fetch anywhere in this list.
 """
 
@@ -34,7 +34,11 @@ class RollbackConfigParams(ToolParams):
     """Reset the test / fault-injection configuration of one managed service."""
 
 
-TOOLS: dict[str, type[ToolParams]] = {"restart": RestartParams, "rollback_config": RollbackConfigParams}
+class RollbackDeploymentParams(ToolParams):
+    """Activate the previous release of one managed service (its own release endpoint; no image or container is replaced)."""
+
+
+TOOLS: dict[str, type[ToolParams]] = {"restart": RestartParams, "rollback_config": RollbackConfigParams, "rollback_deployment": RollbackDeploymentParams}
 
 
 def validate_tool_call(system: SystemConfig, name: str, params: dict[str, object]) -> ToolParams:
@@ -68,7 +72,7 @@ def _origin(url: str) -> tuple[str, str, int] | None:
 def allowed_origins(system: SystemConfig) -> set[tuple[str, str, int]]:
     urls: list[str] = [str(system.verification.endpoint)]
     for s in system.services:
-        urls += [str(u) for u in (s.base_url, s.health_url, s.logs_url) if u]
+        urls += [str(u) for u in (s.base_url, s.health_url, s.logs_url, s.release_url) if u]
     urls += [str(u) for u in (system.prometheus_url, system.tracing.jaeger_url if system.tracing else None) if u]
     return {o for u in urls if (o := _origin(u))}
 

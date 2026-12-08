@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-FaultType = Literal["stop_container", "chaos", "network"]
+FaultType = Literal["stop_container", "chaos", "network", "bad_deploy", "pool_leak", "memory_leak"]
 ExperimentStatus = Literal["running", "completed", "stopped", "failed", "interrupted"]
 # What happened to the incident: the lab reports these separately.
 Outcome = Literal[
@@ -26,7 +26,12 @@ STAGES = ("monitoring", "diagnosis", "planning", "safety", "recovery", "verifica
 
 
 class LabFault(BaseModel):
-    """One fault the lab may start. Only these three kinds exist; nothing else can be executed."""
+    """One fault the lab may start. Only these kinds exist; nothing else can be executed.
+
+    ``bad_deploy``: activate ``version`` (a release that exists in the image) on the service at ``service_url``. Cleanup rolls it back.
+    ``pool_leak`` / ``memory_leak``: switch on the service's leaking code path (``leak_per_request`` on its /chaos); cleanup switches it off AND restarts
+    ``container``, because what already leaked (connections, memory) is only returned by a new process.
+    """
 
     type: FaultType
     container: str | None = None  # stop_container
@@ -35,6 +40,8 @@ class LabFault(BaseModel):
     latency_ms: int = Field(0, ge=0, le=60_000)
     proxy: str | None = None  # network: name of a Toxiproxy proxy (isolated Docker test network only)
     toxic: Literal["latency", "timeout", "reset_peer"] | None = None
+    version: str | None = Field(None, pattern=r"^[0-9A-Za-z][0-9A-Za-z._-]{0,31}$", description="bad_deploy: the release to activate")
+    leak_per_request: int = Field(0, ge=0, le=100_000, description="pool_leak: connections leaked per request; memory_leak: KB leaked per request")
     delay_s: int = Field(0, ge=0, le=300, description="Start this fault this many seconds after the first one (a staggered, second fault).")
 
     @model_validator(mode="after")
@@ -46,6 +53,10 @@ class LabFault(BaseModel):
                 raise ValueError("chaos needs 'service_url'")
             if not (self.error_rate or self.latency_ms):
                 raise ValueError("chaos needs error_rate or latency_ms")
+        if self.type == "bad_deploy" and (not self.service_url or not self.version):
+            raise ValueError("bad_deploy needs 'service_url' and 'version'")
+        if self.type in ("pool_leak", "memory_leak") and (not self.service_url or not self.container or not self.leak_per_request):
+            raise ValueError(f"{self.type} needs 'service_url', 'container' and 'leak_per_request'")
         if self.type == "network":
             if not self.proxy or not self.toxic:
                 raise ValueError("network needs 'proxy' and 'toxic'")
@@ -58,6 +69,10 @@ class LabFault(BaseModel):
             return f"stop container {self.container}"
         if self.type == "chaos":
             return f"chaos {self.service_url} error_rate={self.error_rate} latency_ms={self.latency_ms}"
+        if self.type == "bad_deploy":
+            return f"bad deploy {self.version} on {self.service_url}"
+        if self.type in ("pool_leak", "memory_leak"):
+            return f"{self.type.replace('_', ' ')} {self.service_url} leak_per_request={self.leak_per_request}"
         return f"network {self.proxy}: {self.toxic}" + (f" {self.latency_ms}ms" if self.toxic == "latency" else "")
 
 
@@ -65,7 +80,7 @@ class LabScenario(BaseModel):
     id: str = Field(pattern=r"^[a-z0-9][a-z0-9_]*$")
     title: str
     description: str = ""
-    category: Literal["service_crash", "http_error", "latency", "network", "multi_fault"]
+    category: Literal["service_crash", "http_error", "latency", "network", "multi_fault", "bad_deploy", "resource_exhaustion"]
     system_id: str = "commerce-demo"
     faults: list[LabFault] = Field(min_length=1, max_length=3)
     root_causes: list[str] = Field(min_length=1, description="Ground truth: services that are really broken.")

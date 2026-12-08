@@ -45,7 +45,7 @@ export interface RootCauseCandidate {
 }
 
 export interface ProposedAction {
-  type: 'restart' | 'rollback_config' | 'no_action'
+  type: 'restart' | 'rollback_config' | 'rollback_deployment' | 'no_action'
   target: string | null
 }
 

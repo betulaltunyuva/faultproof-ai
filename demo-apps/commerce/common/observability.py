@@ -6,7 +6,8 @@ Every service gets the same four things, so the agents can treat them uniformly:
   and kept in a ring buffer exposed at ``GET /logs``;
 * Prometheus metrics at ``GET /metrics``;
 * request-id propagation (``x-request-id``) so one checkout can be followed across services;
-* a fault-injection switch at ``/chaos`` (error rate, added latency) used by experiments.
+* a fault-injection switch at ``/chaos`` (error rate, added latency, a resource leak in the business code) used by experiments;
+* release information and rollback at ``/release`` (see ``common/release.py``); memory usage / limit gauges.
 """
 
 from __future__ import annotations
@@ -29,10 +30,11 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Gauge, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
+from common.release import attach_release
 from common.tracing import current_trace_id, setup_tracing
 
 SERVICE_NAME = os.getenv("SERVICE_NAME", "unknown")
-INFRA_PATHS = frozenset({"/health", "/metrics", "/logs", "/chaos"})
+INFRA_PATHS = frozenset({"/health", "/metrics", "/logs", "/chaos", "/release", "/release/rollback", "/resources"})
 LOG_BUFFER_SIZE = int(os.getenv("LOG_BUFFER_SIZE", "500"))
 
 REQUESTS = Counter(
@@ -56,6 +58,35 @@ CHAOS_ACTIVE = Gauge(
     "1 while fault injection is enabled on this service.",
     ["service"],
 )
+
+
+MEMORY_USAGE = Gauge("app_memory_usage_bytes", "Memory used by this service's container (cgroup), falling back to the process resident set.", ["service"])
+MEMORY_LIMIT = Gauge("app_memory_limit_bytes", "Memory limit of this service's container (NaN when it has none).", ["service"])
+
+
+def _read_int(path: str) -> int | None:
+    try:
+        raw = open(path, encoding="utf-8").read().strip()
+        return int(raw) if raw.isdigit() else None
+    except OSError:
+        return None
+
+
+def memory_usage_bytes() -> float:
+    used = _read_int("/sys/fs/cgroup/memory.current") or _read_int("/sys/fs/cgroup/memory/memory.usage_in_bytes")
+    if used is not None:
+        return float(used)
+    try:  # no cgroup files (running outside Docker): resident set of this process
+        return float(int(open("/proc/self/statm", encoding="utf-8").read().split()[1]) * os.sysconf("SC_PAGE_SIZE"))
+    except (OSError, ValueError, AttributeError):
+        return float("nan")
+
+
+def memory_limit_bytes() -> float:
+    limit = _read_int("/sys/fs/cgroup/memory.max") or _read_int("/sys/fs/cgroup/memory/memory.limit_in_bytes")
+    if limit is None or limit >= 1 << 60:  # "max" / unlimited
+        return float(os.getenv("APP_MEMORY_LIMIT_BYTES", "nan"))
+    return float(limit)
 
 
 class JsonLogger:
@@ -104,10 +135,15 @@ class JsonLogger:
 class ChaosConfig(BaseModel):
     error_rate: float = Field(0.0, ge=0.0, le=1.0, description="Fraction of requests answered with HTTP 500.")
     latency_ms: int = Field(0, ge=0, le=30_000, description="Delay added to every business request.")
+    leak_per_request: int = Field(
+        0, ge=0, le=100_000,
+        description="Resource a service's business code leaks on every request (a code defect trigger, in memory only: a restart clears it). "
+        "inventory: Redis connections taken from the pool and never returned; order: KB of memory kept forever.",
+    )
 
     @property
     def active(self) -> bool:
-        return self.error_rate > 0 or self.latency_ms > 0
+        return self.error_rate > 0 or self.latency_ms > 0 or self.leak_per_request > 0
 
 
 def new_request_id() -> str:
@@ -121,6 +157,9 @@ def instrument(app: FastAPI, logger: JsonLogger) -> None:
     app.state.chaos = chaos
     app.state.logger = logger
     CHAOS_ACTIVE.labels(logger.service).set(0)
+    MEMORY_USAGE.labels(logger.service).set_function(memory_usage_bytes)
+    MEMORY_LIMIT.labels(logger.service).set_function(memory_limit_bytes)
+    attach_release(app, logger.service, logger)
 
     @app.middleware("http")
     async def observe(request: Request, call_next):  # type: ignore[no-untyped-def]
@@ -184,7 +223,7 @@ def instrument(app: FastAPI, logger: JsonLogger) -> None:
     async def set_chaos(config: ChaosConfig) -> ChaosConfig:
         app.state.chaos = config
         CHAOS_ACTIVE.labels(logger.service).set(1 if config.active else 0)
-        logger.warning("chaos_enabled", error_rate=config.error_rate, latency_ms=config.latency_ms)
+        logger.warning("chaos_enabled", error_rate=config.error_rate, latency_ms=config.latency_ms, leak_per_request=config.leak_per_request)
         return config
 
     @app.delete("/chaos", tags=["chaos"])

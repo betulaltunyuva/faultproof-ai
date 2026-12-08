@@ -16,6 +16,8 @@ class DockerOps(Protocol):
     def restart(self, container: str, timeout_s: int = 10) -> str:
         """Restart the container; returns its status afterwards (e.g. ``running``)."""
 
+    # Optional read-only capabilities (the executor asks with getattr): ``status(container)`` and ``exit_state(container)``.
+
 
 class DockerSdkOps:
     """Real implementation. The Docker connection is opened lazily, on first use."""
@@ -51,6 +53,18 @@ class DockerSdkOps:
             return None
         except docker.errors.DockerException as exc:
             raise DockerError(str(exc)) from exc
+
+    def exit_state(self, container: str) -> tuple[bool | None, int | None] | None:
+        """Read-only: ``(OOMKilled, exit code)`` of the container's last run (None if it does not exist)."""
+        docker = self._docker()
+        try:
+            state = self._client.containers.get(container).attrs.get("State", {})  # type: ignore[union-attr]
+        except docker.errors.NotFound:
+            return None
+        except docker.errors.DockerException as exc:
+            raise DockerError(str(exc)) from exc
+        code = state.get("ExitCode")
+        return (bool(state["OOMKilled"]) if "OOMKilled" in state else None), (int(code) if isinstance(code, int) else None)
 
     def restart(self, container: str, timeout_s: int = 10) -> str:
         docker = self._docker()

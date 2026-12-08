@@ -1,0 +1,10 @@
+id: memory_leak_order
+title: Memory leak - order-service grows until OOMKilled
+description: >
+  Every order request keeps about 400 KB in memory. The container has a 256 MB limit: latency grows as memory fills, the predictive layer
+  can warn early, and the kernel finally kills the container (OOMKilled, exit code 137). The right repair is a restart, but the cause is a
+  defect in the code, so the incident report must say the leak will return.
+category: resource_exhaustion
+faults:
+  - {type: memory_leak, container: demo-order, service_url: "http://127.0.0.1:8101", leak_per_request: 400}
+root_causes: [order]

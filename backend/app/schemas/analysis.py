@@ -13,7 +13,7 @@ class Evidence(BaseModel):
     """One piece of collected evidence: a log record or a metric reading, with a stable id."""
 
     id: str
-    kind: Literal["log", "metric", "probe", "trace", "memory", "feedback"]
+    kind: Literal["log", "metric", "probe", "trace", "memory", "feedback", "change", "container"]
     service: str
     summary: str
     refers_to: list[str] = Field(default_factory=list, description="Services this evidence is about.")

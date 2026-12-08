@@ -9,10 +9,14 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+import httpx
+
 from app.agents.risk import RiskAssessment, assess_risk
 from app.schemas.incident import IncidentRecord
 from app.schemas.system import SystemConfig
 from app.tools.executor_client import ExecutorClient, ExecutorUnavailable
+from app.tools.prometheus import PrometheusClient
+from app.tools.release import read_release, version_health
 
 
 @dataclass
@@ -49,10 +53,34 @@ class SafetyVerdict:
 class SafetyAgent:
     name = "safety"
 
-    def __init__(self, system: SystemConfig, executor: ExecutorClient) -> None:
+    def __init__(self, system: SystemConfig, executor: ExecutorClient, http: httpx.AsyncClient | None = None) -> None:
         self.system = system
         self._executor = executor
+        self._http = http  # read-only: the release endpoint and Prometheus (needed to judge a rollback_deployment)
 
+    async def _release_checks(self, service_id: str, add) -> None:  # type: ignore[no-untyped-def]
+        """rollback_deployment only goes back to a release that is KNOWN to have been healthy. Anything it cannot establish fails closed."""
+        service = self.system.service(service_id)
+        if service is None or service.release_url is None:
+            add("release_known", False, f"'{service_id}' has no release endpoint (release_url) in the system definition: nothing to roll back to")
+            return
+        if self._http is None:
+            add("release_known", False, "cannot read the release history (no HTTP client); failing closed")
+            return
+        info = await read_release(self._http, service)
+        if info is None:
+            add("release_known", False, f"the release endpoint of '{service_id}' could not be read; failing closed")
+            return
+        add("release_known", True, f"'{service_id}' runs release {info.current}")
+        if not info.previous:
+            add("previous_release_exists", False, f"'{service_id}' has no previous release to go back to")
+            return
+        add("previous_release_exists", True, f"previous release is {info.previous}")
+        if self.system.prometheus_url is None:
+            add("previous_release_healthy", False, "no Prometheus configured: a healthy period of the previous release cannot be verified; failing closed")
+            return
+        health = await version_health(PrometheusClient.for_system(self._http, self.system), self.system, info, info.previous)
+        add("previous_release_healthy", health.state == "healthy", health.detail or f"previous release {info.previous}: {health.state}")
     async def review(self, incident: IncidentRecord, recovery_attempts_used: int, max_attempts: int | None = None) -> SafetyVerdict:
         """Check the incident's proposed action against every policy."""
         policy = self.system.safety
@@ -112,6 +140,9 @@ class SafetyAgent:
                 )
             except ExecutorUnavailable as exc:
                 add("container_managed", False, f"cannot verify, executor unavailable ({exc}); failing closed")
+
+        if action.type == "rollback_deployment" and service is not None:
+            await self._release_checks(service.id, add)
 
         if policy.require_evidence:
             with_evidence = [c for c in incident.root_cause_candidates if c.evidence_ids]
@@ -175,7 +206,7 @@ class SafetyAgent:
             kind, target = action["type"], action.get("target")  # type: ignore[index, union-attr]
             where = f"{step.get('step_id')}: {kind} {target}"
             service = by_container.get(target or "")
-            known = service is not None and kind in ("restart", "rollback_config")
+            known = service is not None and kind in ("restart", "rollback_config", "rollback_deployment")
             sim_checks.append(Check("known_action_and_target", known, f"{where} " + ("is a known action on a known service" if known else "is not a known action on a service of this system")))
             if service is None:
                 continue

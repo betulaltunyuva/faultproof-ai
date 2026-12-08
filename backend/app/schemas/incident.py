@@ -7,7 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 
-ProposedActionType = Literal["restart", "rollback_config", "no_action"]
+ProposedActionType = Literal["restart", "rollback_config", "rollback_deployment", "no_action"]
 
 
 class RootCauseCandidate(BaseModel):

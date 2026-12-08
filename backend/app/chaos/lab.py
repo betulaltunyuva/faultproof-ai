@@ -183,8 +183,14 @@ class ChaosLab:
         for fault in scenario.faults:
             if fault.type == "stop_container" and fault.container not in containers:
                 raise LabError(f"container '{fault.container}' is not part of system '{system.system_id}'")
-            if fault.type == "chaos" and (fault.service_url or "").rstrip("/") not in bases:
+            if fault.type in ("chaos", "bad_deploy", "pool_leak", "memory_leak") and (fault.service_url or "").rstrip("/") not in bases:
                 raise LabError(f"'{fault.service_url}' is not a service URL of system '{system.system_id}'")
+            if fault.type in ("pool_leak", "memory_leak") and fault.container not in containers:
+                raise LabError(f"container '{fault.container}' is not part of system '{system.system_id}'")
+            if fault.type == "bad_deploy":
+                service = next((s for s in system.services if s.base_url and str(s.base_url).rstrip("/") == (fault.service_url or "").rstrip("/")), None)
+                if service is None or service.release_url is None:
+                    raise LabError(f"'{fault.service_url}' has no release endpoint (release_url) in system '{system.system_id}'")
         unknown = [r for r in scenario.root_causes if r not in known]
         if unknown:
             raise LabError(f"ground-truth services {unknown} are not in system '{system.system_id}'")

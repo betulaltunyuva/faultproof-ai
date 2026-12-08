@@ -94,8 +94,8 @@ def build_catalog(system: SystemConfig, cfg: PredictiveConfig) -> list[MetricSpe
                                     f'histogram_quantile(0.95, sum by (service, le) (rate(http_request_duration_seconds_bucket{{service="{a.worker}",method="{m.job_method}"}}[{w}])))',
                                     "slow_processing", threshold=a.thresholds.slow_p95_s, services=(a.worker,), floor=0.02, min_level=0.05))
     for extra in cfg.extra_metrics:
-        specs.append(MetricSpec(extra.name, extra.name.replace("_", " "), extra.unit, extra.direction, extra.promql, "custom_trend",
-                                threshold=extra.threshold, services=tuple(extra.services)))
+        specs.append(MetricSpec(extra.name, extra.name.replace("_", " "), extra.unit, extra.direction, extra.promql, extra.kind,
+                                threshold=extra.threshold, services=tuple(extra.services), floor=extra.floor, min_level=extra.min_level))
     if cfg.metrics:
         specs = [s for s in specs if s.name in cfg.metrics or s.name in {e.name for e in cfg.extra_metrics}]
     # SLO latency targets override the monitoring threshold for p95

@@ -68,8 +68,10 @@ def own_origin(service: str, evidence: list[Evidence], since: datetime | None = 
             ids.append(e.id)
         elif e.kind == "probe" and e.id.endswith(":health") and "unreachable" in e.summary:
             ids.append(e.id)
-        elif e.kind == "metric" and is_condition_evidence(e.id):
-            ids.append(e.id)  # a measured async condition (stalled worker, failing jobs, ...) is a cause of the service's own
+        elif e.kind == "metric" and (is_condition_evidence(e.id) or ":resource:" in e.id):
+            ids.append(e.id)  # a measured async condition (stalled worker, failing jobs, ...) or a saturated resource is a cause of the service's own
+        elif e.kind == "container" or (e.kind == "change" and e.id.endswith(":deploy")):
+            ids.append(e.id)  # killed by the kernel (OOM) / a release that preceded its first failure: causes of the service's own, whatever fails below it
     return ids
 
 
@@ -123,7 +125,8 @@ def analyze_faults(
         services = [root, *victims]
         own = [e for e in evidence if e.service == root and e.kind != "memory"]
         callers = [e for e in evidence if e.service != root and root in e.refers_to and e.kind in ("log", "metric", "trace")]
-        ids = list(dict.fromkeys([e.id for e in own] + [e.id for e in callers]))[:MAX_EVIDENCE_PER_FAULT]
+        decisive = [e.id for e in own if e.kind == "container" or (e.kind == "change" and e.id.endswith(":deploy")) or ":resource:" in e.id]  # first: a long log list must not push them out
+        ids = list(dict.fromkeys(decisive + [e.id for e in own] + [e.id for e in callers]))[:MAX_EVIDENCE_PER_FAULT]
         first_seen = incident.service_first_seen.get(root)
         old = previous.get(root)
         if old is not None:

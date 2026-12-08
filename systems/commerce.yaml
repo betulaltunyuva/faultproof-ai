@@ -28,10 +28,15 @@ analysis:
   hypothesis_testing: true    # weigh rival root-cause hypotheses and run read-only tests (heuristic scores, not probabilities)
   max_hypothesis_rounds: 2    # initial assessment + at most one round of tests
   min_conclusive_score: 0.35  # below this the diagnosis is inconclusive and Safety refuses an automatic action
+  recent_change_window_s: 900  # a release activated this recently before a service first failed is evidence ("the last deploy"); one that came AFTER the failure is not
+  # Resource saturation read as measured evidence (used / limit, per service). Nothing in the agent code knows what a "pool" or "memory" is.
+  resources:
+    - {id: connection_pool, label: connection pool, used: db_pool_in_use, limit: db_pool_max, saturation: 0.9, unit: " connections"}
+    - {id: memory, label: container memory, used: app_memory_usage_bytes, limit: app_memory_limit_bytes, saturation: 0.9}
 
 # Policies enforced by the Safety Agent (rule-based, not decided by the LLM).
 safety:
-  allowed_action_types: [restart, rollback_config]
+  allowed_action_types: [restart, rollback_config, rollback_deployment]
   protected_services: []          # services that are never touched automatically
   require_managed_container: true # target must carry the faultproof.managed label
   require_evidence: true          # a root-cause candidate with evidence is required
@@ -58,15 +63,25 @@ slo:
 # Predictive Failure Detection (Feature 13): early warnings from the metric history (read-only; a warning is not an incident and never starts a recovery).
 predictive:
   enabled: true
-  interval_s: 15
-  lookback_s: 900         # history read for every evaluation
-  step_s: 15
-  min_samples: 12         # fewer samples: "insufficient data", no judgement
+  interval_s: 5
+  lookback_s: 600         # history read for every evaluation
+  step_s: 5               # a leak that fills the container in 1-2 minutes needs a fine resolution
+  min_samples: 10         # fewer samples: "insufficient data", no judgement
   confirm_cycles: 3       # a signal must show in this many consecutive evaluations before a warning exists
   clear_cycles: 3         # ... and be gone for this many before it is closed
   cooldown_s: 300         # the same signal does not open a new warning for this long after one closed (unless it is worse)
-  warmup_s: 60
-  horizons_min: [5, 15, 30]
+  warmup_s: 30
+  transient_s: 20
+  horizons_min: [1, 5, 15]
+  # A generic resource-usage signal: memory used / memory limit of each service (the limit comes from the container, not from this file).
+  extra_metrics:
+    - name: memory_usage_ratio
+      promql: app_memory_usage_bytes / app_memory_limit_bytes
+      unit: ratio
+      threshold: 0.9
+      kind: memory_growth
+      floor: 0.01
+      min_level: 0.05
 
 services:
   - id: gateway
@@ -75,8 +90,9 @@ services:
     base_url: http://127.0.0.1:8100
     health_url: http://127.0.0.1:8100/health
     logs_url: http://127.0.0.1:8100/logs
+    release_url: http://127.0.0.1:8100/release
     dependencies: [order]
-    allowed_actions: [restart, rollback_config]
+    allowed_actions: [restart, rollback_config, rollback_deployment]
 
   - id: order
     kind: http
@@ -84,8 +100,9 @@ services:
     base_url: http://127.0.0.1:8101
     health_url: http://127.0.0.1:8101/health
     logs_url: http://127.0.0.1:8101/logs
+    release_url: http://127.0.0.1:8101/release
     dependencies: [inventory]
-    allowed_actions: [restart, rollback_config]
+    allowed_actions: [restart, rollback_config, rollback_deployment]
 
   - id: inventory
     kind: http
@@ -93,8 +110,9 @@ services:
     base_url: http://127.0.0.1:8102
     health_url: http://127.0.0.1:8102/health
     logs_url: http://127.0.0.1:8102/logs
+    release_url: http://127.0.0.1:8102/release
     dependencies: [redis]
-    allowed_actions: [restart, rollback_config]
+    allowed_actions: [restart, rollback_config, rollback_deployment]
 
   - id: redis
     kind: datastore
@@ -127,6 +145,7 @@ simulation:
   services: {gateway: gateway, order: order, inventory: inventory, redis: redis}   # service id -> service in compose.sim.yaml
   container_port: 8000
   fault_state_path: /chaos          # a service reports its injected fault configuration here (read only); it is re-created in the sandbox
+  fault_fields: [error_rate, latency_ms, leak_per_request]
   requests: 20
   max_error_rate: 0.05
   max_candidates: 3

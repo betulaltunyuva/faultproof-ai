@@ -31,7 +31,11 @@ from app.tools.prometheus import PrometheusClient, PrometheusError
 pytestmark = pytest.mark.anyio
 REPO = Path(__file__).resolve().parents[2]
 REGISTRY = SystemRegistry.from_directory(REPO / "systems")
-COMMERCE = REGISTRY.get("commerce-demo")
+LIVE_COMMERCE = REGISTRY.get("commerce-demo")
+# These tests were written for the 15 s resolution. The live commerce definition now samples every 5 s (a memory leak fills a container within 1-2 minutes);
+# the numbers the tests assume are pinned here, and test_realistic_faults.py checks the live definition against a leak.
+COMMERCE = LIVE_COMMERCE and LIVE_COMMERCE.model_copy(update={"predictive": LIVE_COMMERCE.predictive.model_copy(update={
+    "interval_s": 15.0, "lookback_s": 900.0, "step_s": 15.0, "min_samples": 12, "warmup_s": 60.0, "transient_s": 45.0, "horizons_min": [5.0, 15.0, 30.0], "extra_metrics": []})})
 FP = REGISTRY.get("file-processing-demo")
 assert COMMERCE is not None and FP is not None and COMMERCE.predictive and FP.predictive
 CFG = COMMERCE.predictive

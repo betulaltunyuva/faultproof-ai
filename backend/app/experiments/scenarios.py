@@ -37,7 +37,7 @@ class Inject(BaseModel):
 
 
 class ActionRef(BaseModel):
-    type: Literal["restart", "rollback_config", "no_action"]
+    type: Literal["restart", "rollback_config", "rollback_deployment", "no_action"]
     target: str | None = None
 
 

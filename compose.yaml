@@ -35,6 +35,7 @@ services:
     environment:
       SERVICE_NAME: inventory
       REDIS_URL: redis://redis:6379/0
+      REDIS_POOL_MAX: "10"      # fixed upper bound of the Redis connection pool (a leak fills it up)
       OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
     ports: ["127.0.0.1:8102:8000"]
     depends_on: [redis]
@@ -46,6 +47,8 @@ services:
       args: { SERVICE: order-service }
     image: faultproof/order-service:dev
     container_name: demo-order
+    mem_limit: 256m           # a memory leak ends in OOMKilled (exit 137), not in a slow host
+    memswap_limit: 256m       # no swap: the limit is a hard one
     environment:
       SERVICE_NAME: order
       INVENTORY_URL: http://inventory:8000

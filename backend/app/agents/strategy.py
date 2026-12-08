@@ -31,6 +31,8 @@ from app.tools.dependency_graph import build_dependency_graph, dependents_of
 NOTE = "Scores compare alternatives that passed every hard safety rule. They are not probabilities of success."
 
 
+REVERSIBILITY = {"rollback_config": 1.0, "rollback_deployment": 0.8, "restart": 0.4}  # how easily an action can be undone (a restart cannot)
+
 class FailedAction(BaseModel):
     type: str
     target: str | None
@@ -222,6 +224,8 @@ class StrategySelector:
             st.required_permissions.append(f"safety review of '{where}'")
             if action.type == "rollback_config":
                 st.rollback = "the configuration can be set again (reversible)"
+            elif action.type == "rollback_deployment":
+                st.rollback = "the release that was active before can be deployed again (reversible)"
         st.risk_level, st.risk_points, st.affected_services = worst, points, sorted(affected - set(st.target_services))
         st.required_permissions = list(dict.fromkeys(st.required_permissions))
         st.evidence_ids = sorted({e for c in incident.root_cause_candidates if c.service in st.target_services for e in c.evidence_ids} |
@@ -328,7 +332,7 @@ class StrategySelector:
             "history": 0.5 + 0.5 * st.history_net,
             "health": health,
             "recovery_time": rt,
-            "reversibility": sum(1.0 if s["action"]["type"] == "rollback_config" else 0.4 for s in st.steps) / max(1, len(st.steps)),
+            "reversibility": sum(REVERSIBILITY.get(s["action"]["type"], 0.4) for s in st.steps) / max(1, len(st.steps)),
         }
         if st.learned_used:
             parts["learned"] = 0.5 + 0.5 * st.learned_net

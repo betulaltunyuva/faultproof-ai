@@ -38,9 +38,11 @@ class MockProvider(LLMProvider):
         for origin in origins:
             related = [e for e in evidence if origin in e["refers_to"]]
             # Mix both kinds: metrics first (few), then the newest logs.
-            metrics = [e["id"] for e in related if e["kind"] == "metric"][:MAX_METRICS_PER_CANDIDATE]
-            logs = [e["id"] for e in related if e["kind"] == "log"][: MAX_EVIDENCE_PER_CANDIDATE - len(metrics)]
-            ids = logs + metrics
+            # facts the platform measured about the origin itself come first: a release that preceded its failure, a saturated resource, an OOM kill
+            special = [e["id"] for e in related if e.get("service") == origin and (e.get("kind") in ("change", "container") or ":resource:" in e["id"])]
+            metrics = [e["id"] for e in related if e["kind"] == "metric" and e["id"] not in special][:MAX_METRICS_PER_CANDIDATE]
+            logs = [e["id"] for e in related if e["kind"] == "log"][: max(1, MAX_EVIDENCE_PER_CANDIDATE - len(metrics) - len(special))]
+            ids = special + logs + metrics
             if not ids:
                 continue
             dependents = [s for s in analysis["dependents"].get(origin, []) if s in affected]
@@ -84,9 +86,32 @@ class MockProvider(LLMProvider):
             e["id"] in cited and ("injected_fault" in e["summary"] or "chaos_enabled" in e["summary"])
             for e in payload["evidence"]
         )
+        # What the cited, MEASURED evidence says about the top candidate (nothing here looks at a scenario name):
+        deploy = next((e for e in payload["evidence"] if e["id"] in cited and e["kind"] == "change" and e["id"].endswith(":deploy") and e["service"] == top["service"]), None)
+        exhausted = next((e for e in payload["evidence"] if e["id"] in cited and e["service"] == top["service"] and (e["kind"] == "container" or ":resource:" in e["id"] or "pool_exhausted" in e["summary"])), None)
+        service_actions = next((s.get("allowed_actions", []) for s in payload["services"] if s["id"] == top["service"]), [])
 
         options: list[dict[str, Any]] = []
-        if container:
+        if container and deploy is not None and "rollback_deployment" in service_actions:
+            options += [
+                {
+                    "type": "rollback_deployment",
+                    "target": container,
+                    "rationale": f"Evidence {deploy['id']} says a new release became active right before '{top['service']}' first failed; going back to the previous release removes the change.",
+                },
+                {
+                    "type": "restart",
+                    "target": container,
+                    "rationale": f"Restarting '{top['service']}' would keep the new release (it stays active across a restart), so it is only a fallback.",
+                },
+            ]
+        elif container and exhausted is not None:
+            options.append({
+                "type": "restart",
+                "target": container,
+                "rationale": f"Evidence {exhausted['id']} shows '{top['service']}' ran out of a resource it holds itself; only a restart returns what it leaked (a configuration rollback does not).",
+            })
+        elif container:
             rollback = {
                 "type": "rollback_config",
                 "target": container,

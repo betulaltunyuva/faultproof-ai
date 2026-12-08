@@ -45,9 +45,11 @@ class PrometheusClient:
     def for_system(cls, client: httpx.AsyncClient, system: "SystemConfig") -> "PrometheusClient":
         label = system.prometheus_system_label
         extra: tuple[str, ...] = ()
+        if system.analysis.resources:  # the system's own resource metrics belong to the same scope
+            extra += tuple(dict.fromkeys(m for r in system.analysis.resources for m in (r.used, r.limit) if re.fullmatch(r"[A-Za-z_:][A-Za-z0-9_:]*", m)))
         if system.async_work is not None:  # the system's own queue/worker metrics belong to the same scope
             skip = {"result_label", "done_value", "failed_value", "job_method"}
-            extra = tuple(v for k, v in system.async_work.metrics.model_dump().items() if k not in skip and v)
+            extra += tuple(v for k, v in system.async_work.metrics.model_dump().items() if k not in skip and v)
         return cls(client, str(system.prometheus_url), (label, system.system_id) if label else None, extra)
 
     def scoped(self, promql: str) -> str:

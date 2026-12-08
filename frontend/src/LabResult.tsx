@@ -1,7 +1,7 @@
 import { CircleSlash } from 'lucide-react'
 import { OUTCOME } from './labOutcome'
 import type { LabExperimentDetail } from './api'
-import type { Tone } from './format'
+import { actionTextFromString, type Tone } from './format'
 import { Badge } from './ui'
 import { TONE_TEXT, TONE_PANEL } from './tones'
 
@@ -14,7 +14,7 @@ export function ResultCard({ d }: { d: LabExperimentDetail }) {
   const facts: [string, string][] = [
     ['Detected', r.detected ? (r.mttd_s != null ? `after ${r.mttd_s} s` : 'yes') : 'no'],
     ['Root cause', r.rca_hits.length ? `${r.rca_hits.join(', ')} found` : `${r.root_causes.join(', ')} missed`],
-    ['Action', r.proposed_action ?? 'none'],
+    ['Action', actionTextFromString(r.proposed_action) || 'none'],
     ['Safety', r.safety_decision ?? '—'],
     ['Verification', r.verification_status ?? '—'],
     ['Total', r.duration_s != null ? `${r.duration_s} s` : '—'],
@@ -52,7 +52,7 @@ export function FullReport({ d }: { d: LabExperimentDetail }) {
     ['Ground-truth root cause', r.root_causes.join(', ')],
     ['Diagnosis candidates', r.rca_candidates.join(', ') || '—'],
     ['Ground truth named', r.rca_hits.length ? r.rca_hits.join(', ') : 'none'],
-    ['Proposed action', r.proposed_action ?? '—'],
+    ['Proposed action', actionTextFromString(r.proposed_action) || '—'],
     ['Safety / recovery / verification', `${r.safety_decision ?? '—'} / ${r.recovery_status ?? '—'} / ${r.verification_status ?? '—'}`],
     ['System healthy at the end', r.system_healthy_at_end == null ? '—' : r.system_healthy_at_end ? 'yes' : 'NO'],
     ['Cleanup', r.cleanup_ok == null ? '—' : r.cleanup_ok ? 'completed' : 'INCOMPLETE'],
@@ -76,7 +76,7 @@ export function FullReport({ d }: { d: LabExperimentDetail }) {
               <span className="font-mono text-slate-500">{f.fault_id}</span>
               <b>{f.root_cause}</b>
               <Badge tone={f.status === 'recovered' ? 'ok' : f.status === 'failed' ? 'bad' : 'warn'}>{f.status}</Badge>
-              <span className="text-slate-500">{f.action ?? 'no automatic action'} · verification {f.verification_status}</span>
+              <span className="text-slate-500">{actionTextFromString(f.action) || 'no automatic action'} · verification {f.verification_status}</span>
             </li>
           ))}
         </ul>

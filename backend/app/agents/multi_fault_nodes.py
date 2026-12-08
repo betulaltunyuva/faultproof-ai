@@ -258,7 +258,7 @@ class MultiFaultMixin:
             used = self._repo.count_decisions(incident_id, "recovery")  # type: ignore[attr-defined]
             summary = {"step_id": step.step_id, "fault_ids": step.fault_ids, "proposed_action": step.action.model_dump(), "recovery_attempts_used": used, "attempt_limit": limit}
             try:
-                verdict = await SafetyAgent(system, self._executor).review(view, used, limit)  # type: ignore[arg-type, attr-defined]
+                verdict = await SafetyAgent(system, self._executor, getattr(self, "_http", None)).review(view, used, limit)  # type: ignore[arg-type, attr-defined]
             except Exception as exc:  # noqa: BLE001 - never turn an error into an approval
                 self._record(state, "safety", 1, "error", summary, {"decision": "rejected", "reasons": [repr(exc)]})  # type: ignore[attr-defined]
                 mark(step.fault_ids, "needs_attention", "safety review crashed: rejected", safety_decision="rejected")

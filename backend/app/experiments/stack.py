@@ -91,7 +91,7 @@ def chaos_is_clear() -> bool:
     try:
         for base in SERVICE_BASES:
             state = httpx.get(f"{base}/chaos", timeout=3.0).json()
-            if state.get("error_rate") or state.get("latency_ms"):
+            if state.get("error_rate") or state.get("latency_ms") or state.get("leak_per_request"):
                 return False
         return True
     except httpx.HTTPError:

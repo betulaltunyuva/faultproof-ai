@@ -1,0 +1,11 @@
+id: bad_deploy_with_redis_down
+title: Two faults - bad deploy of order AND Redis down
+description: >
+  Redis is stopped while release 1.5.0 of the order service is active. Two independent root causes that need different repairs: Redis needs a
+  restart, order needs a rollback_deployment (a restart of order would keep the bad release). The lab records which of them the diagnosis names
+  and how far recovery gets.
+category: multi_fault
+faults:
+  - {type: bad_deploy, service_url: "http://127.0.0.1:8101", version: "1.5.0"}
+  - {type: stop_container, container: demo-redis}
+root_causes: [redis, order]

@@ -167,7 +167,8 @@ verification). `scripts/zero_code_check.py` proves that adding the third system 
 Chaos Lab (start real faults from the dashboard) · hypothesis testing with read-only probes · risk-aware recovery with
 human approval · distributed tracing (OpenTelemetry + Jaeger) · incident memory · multi-fault handling · counterfactual
 recovery simulator · crash-proof orchestration · SLO-aware verification · predictive early warnings · adversarial
-security lab · AI failure resilience (quota, timeouts, fallback).
+security lab · AI failure resilience (quota, timeouts, fallback) · realistic faults (bad deploy with `rollback_deployment`,
+connection-pool exhaustion, memory leak with OOM; a deploy is modelled as an in-image version switch, so a restart does not undo it).
 Each is described, with what was verified and how, in [docs/FEATURES.md](docs/FEATURES.md).
 
 ---

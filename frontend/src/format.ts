@@ -29,3 +29,40 @@ export function fmtSeconds(s: number | null | undefined): string {
   if (s < 120) return `${Math.round(s)} s`
   return `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`
 }
+
+/** "demo-order" -> "order": containers of the demo systems are named demo-<service>. */
+const shortName = (target: string | null | undefined) => (target ?? '').replace(/^demo-/, '')
+
+/** What the executor reported for a release rollback: "rolled 'demo-order' back from release 1.5.0 to 1.4.0 (...)". */
+const rolledBackTo = (detail: string | null | undefined) => /back from release \S+ to (\S+)/.exec(detail ?? '')?.[1] ?? null
+
+/**
+ * A recovery action as a person would say it. Proposed (default): "Roll back order to its previous release"; done: "Rolled back order to 1.4.0"
+ * (the version comes from the executor's own answer, never from a guess).
+ */
+export function actionText(a: { type: string; target: string | null } | null | undefined, opts: { done?: boolean; detail?: string | null } = {}): string {
+  if (!a) return ''
+  const t = shortName(a.target)
+  const done = !!opts.done
+  switch (a.type) {
+    case 'no_action':
+      return 'No automatic action'
+    case 'restart':
+      return `${done ? 'Restarted' : 'Restart'} ${t}`
+    case 'rollback_config':
+      return `${done ? 'Reset' : 'Reset'} the fault configuration of ${t}`
+    case 'rollback_deployment': {
+      const version = rolledBackTo(opts.detail)
+      return done ? `Rolled back ${t}${version ? ` to ${version}` : ' to its previous release'}` : `Roll back ${t} to its previous release`
+    }
+    default:
+      return `${a.type.replace(/_/g, ' ')}${t ? ` ${t}` : ''}`
+  }
+}
+
+/** The same for the text form the lab report uses ("rollback_deployment demo-order"). */
+export function actionTextFromString(s: string | null | undefined): string {
+  if (!s) return ''
+  const [type, ...rest] = s.trim().split(/\s+/)
+  return actionText({ type, target: rest.join(' ') || null })
+}

@@ -35,6 +35,7 @@ from app.simulation.runtime import Sandbox, SandboxError, SandboxRuntime, new_pr
 from app.tools.dependency_graph import build_dependency_graph, dependents_of
 from app.tools.executor_client import ExecutorClient, ExecutorUnavailable
 from app.tools.health import probe_service, probe_system
+from app.tools.release import read_release
 
 log = logging.getLogger("faultproof.simulation")
 
@@ -70,7 +71,7 @@ def sandbox_system(system: SystemConfig, config: SimulationConfig, sandbox: Sand
     data = system.model_dump(mode="json")
     for svc in data["services"]:
         base = sandbox.endpoints.get(svc["id"])
-        for key in ("base_url", "health_url", "logs_url"):
+        for key in ("base_url", "health_url", "logs_url", "release_url"):
             original = svc.get(key)
             if base is None or not original:
                 svc[key] = None
@@ -181,10 +182,16 @@ class Simulator:
                 except (httpx.HTTPError, ValueError):
                     fault_config = None
             active = bool(fault_config) and any(bool(v) for v in fault_config.values())  # type: ignore[union-attr]
+            deployed: str | None = None  # a release that was DEPLOYED (not the initial one, not a rollback) is state the sandbox can be given too
+            if running is not False and service.release_url is not None:
+                info = await read_release(self._http, service)
+                latest = info.history[-1] if info is not None and info.history else None
+                if info is not None and info.previous and latest is not None and latest.reason in (None, "deploy"):
+                    deployed = info.current
             entries.append({
                 "service": sid, "container": service.container, "running": running, "health": health.state if health else "unknown",
-                "fault_config": fault_config if active else None,
-                "reproduce": "stop" if running is False else ("inject" if active else None),
+                "fault_config": fault_config if active else None, "release": deployed,
+                "reproduce": "stop" if running is False else ("inject" if active else ("release" if deployed else None)),
             })
         unhealthy = [h.service_id for h in probe.services if h.state in ("unhealthy", "unreachable")]
         return RealState(
@@ -241,9 +248,20 @@ class Simulator:
                 return False
             await asyncio.sleep(1.0)
 
-    async def _reproduce(self, sandbox: Sandbox, config: SimulationConfig, entries: list[dict[str, Any]]) -> list[str]:
+    async def _reproduce(self, sandbox: Sandbox, config: SimulationConfig, entries: list[dict[str, Any]], sandbox_sys: SystemConfig | None = None) -> list[str]:
         """Re-create what was read from the real system. Returns problems (a fault that could not be re-created)."""
         problems: list[str] = []
+        for e in entries:
+            if e.get("release") and sandbox_sys is not None:  # the active release of the real service: the sandbox image holds the same versions
+                svc = sandbox_sys.service(e["service"])
+                if svc is None or svc.release_url is None:
+                    problems.append(f"{e['service']}: the release state could not be copied (no release endpoint in the sandbox)")
+                    continue
+                try:
+                    resp = await self._sandbox_http.post(str(svc.release_url).rstrip("/"), json={"version": e["release"]})
+                    resp.raise_for_status()
+                except (httpx.HTTPError, TypeError) as exc:
+                    problems.append(f"{e['service']}: release {e['release']} could not be activated in the sandbox ({type(exc).__name__})")
         for e in entries:
             if e["reproduce"] == "inject":
                 url = sandbox.endpoints.get(e["service"])
@@ -275,6 +293,19 @@ class Simulator:
                 while time.monotonic() < deadline and (await probe_service(self._sandbox_http, service)).state == "unreachable":
                     await asyncio.sleep(1.0)
             return True, f"restarted sandbox service '{service.id}'"
+        if action.type == "rollback_deployment":
+            if service.release_url is None:
+                return False, f"'{service.id}' has no release endpoint in the sandbox: the rollback cannot be simulated"
+            url = str(service.release_url).rstrip("/")
+            try:
+                before = (await self._sandbox_http.get(url)).json()
+                (await self._sandbox_http.post(url + "/rollback")).raise_for_status()
+                after = (await self._sandbox_http.get(url)).json()
+            except (httpx.HTTPError, ValueError) as exc:
+                return False, f"rollback failed: {type(exc).__name__}"
+            if not before.get("previous") or after.get("current") != before.get("previous"):
+                return False, f"the sandbox service '{service.id}' is on release {after.get('current')}, expected {before.get('previous')}"
+            return True, f"rolled sandbox service '{service.id}' back from release {before.get('current')} to {after.get('current')}"
         if action.type == "rollback_config":
             if service.base_url is None or not config.fault_state_path:
                 return False, f"'{service.id}' has no configuration to roll back"
@@ -300,6 +331,13 @@ class Simulator:
         self._projects.add(project)
         sandbox: Sandbox | None = None
         try:
+            for step in plan.steps:  # a rollback of a release is simulated only where the sandbox has the release endpoint to copy the state to
+                act = ProposedAction.model_validate(step["action"])
+                svc = next((s for s in system.services if s.container == act.target), None)
+                if act.type == "rollback_deployment" and (svc is None or svc.release_url is None or svc.id not in config.services):
+                    sim.status = "UNSUPPORTED"
+                    sim.summary = f"the release state of '{svc.id if svc else act.target}' cannot be copied into the sandbox (no release endpoint / no sandbox copy): this plan is NOT simulated"
+                    return sim
             if real.e2e_ok:  # nothing to reproduce: no sandbox is even started
                 sim.status, sim.summary = "INCONCLUSIVE", "the real system answers correctly right now: there is nothing to reproduce or recover"
                 return sim
@@ -315,7 +353,7 @@ class Simulator:
                     sim.status, sim.summary = "ERROR", "the sandbox did not become healthy before the fault was applied"
                     return sim
                 self._check(cancel)
-                problems = await self._reproduce(sandbox, config, real.reproduction.entries)
+                problems = await self._reproduce(sandbox, config, real.reproduction.entries, ssys)
                 await asyncio.sleep(self._settle_s)
                 sim.before = await self._measure(ssys, config)
                 if sim.before.success:

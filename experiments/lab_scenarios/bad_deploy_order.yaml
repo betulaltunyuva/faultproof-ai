@@ -1,0 +1,11 @@
+id: bad_deploy_order
+title: Bad deploy - order-service release 1.5.0, then rollback
+description: >
+  Release 1.5.0 of the order service is activated (a deploy). It has a real code defect: it sends inventory a renamed field,
+  inventory answers 422 and every checkout fails with 500, while /health of the order service stays 200. A restart is expected NOT to
+  help (the active release is kept across a restart); the right repair is rollback_deployment to 1.4.0. The release exists inside
+  the image: the demo models a deploy as switching the active version, not as replacing an image.
+category: bad_deploy
+faults:
+  - {type: bad_deploy, service_url: "http://127.0.0.1:8101", version: "1.5.0"}
+root_causes: [order]

@@ -16,7 +16,7 @@ try:  # the API package is tiny; if it is missing tracing is simply off
 except ImportError:  # pragma: no cover
     _trace = None  # type: ignore[assignment]
 
-EXCLUDED_URLS = "health,metrics,logs,chaos"  # infrastructure endpoints would drown the business traces
+EXCLUDED_URLS = "health,metrics,logs,chaos,release,resources"  # infrastructure endpoints would drown the business traces
 
 
 def current_trace_id() -> str | None:

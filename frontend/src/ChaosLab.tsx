@@ -94,7 +94,7 @@ export default function ChaosLab() {
                   <div className="min-w-0">
                     <div className="text-sm font-medium leading-snug text-slate-100">{s.title}</div>
                     <div className="flex items-center gap-1 text-xs text-slate-500">
-                      <span className="truncate">{s.category.replace('_', ' ')} · root cause: {s.root_causes.join(' + ')}</span>
+                      <span className="truncate">{s.category.replace(/_/g, ' ')} · root cause: {s.root_causes.join(' + ')}</span>
                       {s.description && <Tip text={s.description} align="left" />}
                     </div>
                   </div>

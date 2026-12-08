@@ -1,10 +1,12 @@
 """Recovery executor: typed requests in, a few allow-listed Docker/HTTP actions out.
 
 Rules (checked here again even when the Safety Agent already approved):
-* only ``restart``, ``rollback_config`` and ``no_action``; the request model forbids extra fields;
+* only ``restart``, ``rollback_config``, ``rollback_deployment`` and ``no_action``; the request model forbids extra fields;
 * the target must be a service container in ``systems/*.yaml`` whose ``allowed_actions`` lists the action;
 * the container must exist and carry the label ``faultproof.managed=true``;
-* ``no_action`` does nothing; ``rollback_config`` only resets the service's own ``/chaos`` settings.
+* ``no_action`` does nothing; ``rollback_config`` only resets the service's own ``/chaos`` settings; ``rollback_deployment`` only calls
+  ``POST <release_url>/rollback`` of that service (its own release endpoint, from the system definition) and then reads ``GET <release_url>`` to check
+  that the previous release is active. It never replaces an image, re-creates a container or runs compose.
 There is no endpoint that runs commands. Every request is written to the audit log with its outcome.
 """
 
@@ -42,7 +44,15 @@ class RecoveryExecutor:
             managed=(labels or {}).get(MANAGED_LABEL) == "true",
             in_allow_list=self.policy.lookup(name) is not None,
             running=self._running(name, labels),
+            **self._exit_state(name, labels),
         )
+
+    def _exit_state(self, name: str, labels: dict[str, str] | None) -> dict[str, object]:
+        reader = getattr(self.docker, "exit_state", None)  # optional read-only capability of the Docker layer
+        if labels is None or reader is None:
+            return {}
+        state = reader(name)
+        return {} if state is None else {"oom_killed": state[0], "exit_code": state[1]}
 
     def _running(self, name: str, labels: dict[str, str] | None) -> bool | None:
         status = getattr(self.docker, "status", None)  # optional read-only capability of the Docker layer
@@ -90,7 +100,30 @@ class RecoveryExecutor:
             if state != "running":
                 return "failed", f"restarted '{request.target}' but its status is '{state}'"
             return "executed", f"restarted '{request.target}'; status is running"
+        if request.action == "rollback_deployment":
+            return self._rollback_deployment(request.target, allowed.release_url)
         return self._rollback_config(request.target, allowed.base_url)
+
+    def _rollback_deployment(self, container: str, release_url: str | None) -> tuple[str, str]:
+        """Go back to the previous release through the service's own release endpoint, then check that it really is the active one."""
+        if not release_url:
+            return "rejected", f"'{container}' has no release_url in its system definition, so there is no release to roll back"
+        try:
+            before = self.http.get(release_url)
+            before.raise_for_status()
+            doc = before.json()
+            current, expected = doc.get("current"), doc.get("previous")
+            if not expected:
+                return "failed", f"'{container}' has no previous release (it runs {current}): nothing to go back to"
+            self.http.post(f"{release_url}/rollback").raise_for_status()
+            after = self.http.get(release_url)
+            after.raise_for_status()
+            now = after.json().get("current")
+        except (httpx.HTTPError, ValueError, AttributeError) as exc:
+            return "failed", f"could not roll back the release of '{container}': {type(exc).__name__}"
+        if now != expected:
+            return "failed", f"'{container}' runs release {now} after the rollback, expected {expected}"
+        return "executed", f"rolled '{container}' back from release {current} to {now} (verified through {release_url})"
 
     def _rollback_config(self, container: str, base_url: str | None) -> tuple[str, str]:
         if not base_url:

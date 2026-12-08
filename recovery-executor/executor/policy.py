@@ -20,6 +20,7 @@ class AllowedContainer:
     service_id: str
     actions: frozenset[str]
     base_url: str | None  # where the service's /chaos endpoint lives (for rollback_config)
+    release_url: str | None = None  # the service's own release endpoint (for rollback_deployment): the ONLY thing that action calls
 
 
 class Policy:
@@ -40,6 +41,7 @@ class Policy:
                     service_id=service["id"],
                     actions=frozenset(service.get("allowed_actions", [])),
                     base_url=(str(service["base_url"]).rstrip("/") if service.get("base_url") else None),
+                    release_url=(str(service["release_url"]).rstrip("/") if service.get("release_url") else None),
                 )
         return cls(containers)
 

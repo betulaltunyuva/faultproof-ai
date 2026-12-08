@@ -43,7 +43,12 @@ EXPECTED = {
     "multi_partial_redis_and_network": {"partially_recovered", "needs_attention", "recovery_failed"},  # the toxic cannot be removed by any agent action
     "multi_success_and_failed_action": {"partially_recovered", "needs_attention", "recovery_failed"},
     "network_latency_inventory": {"recovery_failed", "recovered"},
+    "bad_deploy_order": {"recovered"},
+    "pool_exhaustion_inventory": {"recovered"},
+    "memory_leak_order": {"recovered"},
+    "bad_deploy_with_redis_down": {"recovered"},  # one rollback + one restart: both are automatic and verified
 }
+ROWS: list[dict] = []  # one per run, printed as a table at the end
 
 
 def log(message: str) -> None:
@@ -130,6 +135,13 @@ def main() -> int:
                 report = detail["report"]
                 log(f"  status={detail['status']} outcome={report['outcome']} detected={report['detected']} mttd={report['mttd_s']}s "
                     f"candidates={report['rca_candidates']} hits={report['rca_hits']} healthy_end={report['system_healthy_at_end']} cleanup_ok={report['cleanup_ok']}")
+                actions = []
+                if report["incident_id"]:
+                    for d in client.get(f"{api}/api/incidents/{report['incident_id']}/decisions").json():
+                        if d["agent"] == "recovery":
+                            actions.append(json.dumps(d["output"].get("results") or d["output"].get("executed") or d["output"], default=str)[:160])
+                ROWS.append({"scenario": sid, "outcome": report["outcome"], "mttd_s": report["mttd_s"], "duration_s": round(time.time() - (deadline - args.timeout_s), 1),
+                             "hits": report["rca_hits"], "candidates": report["rca_candidates"], "actions": actions, "clean": bool(report["cleanup_ok"] and report["system_healthy_at_end"])})
                 if report["outcome"] not in EXPECTED.get(sid, {report["outcome"]}):
                     failures.append(f"{sid}: unexpected outcome {report['outcome']}")
                 if not report["cleanup_ok"] or not report["system_healthy_at_end"]:
@@ -179,6 +191,8 @@ def main() -> int:
                 tmp.cleanup()
             except OSError:
                 pass
+    for r in ROWS:
+        log(f"RUN {r['scenario']}: outcome={r['outcome']} mttd={r['mttd_s']}s total={r['duration_s']}s rca={r['hits']}/{r['candidates']} clean={r['clean']} actions={r['actions']}")
     if failures:
         log("FAILED:\n  " + "\n  ".join(failures))
         return 1

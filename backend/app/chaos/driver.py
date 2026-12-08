@@ -2,7 +2,8 @@
 
 ``FaultDriver`` is a small interface so tests use a fake and never touch Docker. ``DockerFaultDriver`` is the real one:
 it uses the ``docker`` CLI only for ``stop`` / ``start`` of containers the scenario names (the lab checks that each is a
-container of the system definition), the demo services' own ``/chaos`` endpoints, and Toxiproxy's HTTP API.
+container of the system definition) and ``restart`` of a container whose leaked resources only a new process returns, the demo services' own
+``/chaos`` and ``/release`` endpoints, and Toxiproxy's HTTP API.
 """
 
 from __future__ import annotations
@@ -31,6 +32,21 @@ class FaultDriver(Protocol):
         ...
 
 
+LEAK_FAULTS = ("pool_leak", "memory_leak")
+POOL_FULL_FROM = 5  # connections in use at which a (idle-traffic) pool counts as leaked
+MEMORY_FULL_FROM = 0.6  # memory used / limit at which a container counts as filled by a leak
+
+
+def _gauge(metrics_text: str, name: str) -> float | None:
+    for line in metrics_text.splitlines():
+        if line.startswith(name + "{") or line.startswith(name + " "):
+            try:
+                return float(line.rsplit(" ", 1)[1])
+            except ValueError:
+                return None
+    return None
+
+
 class DockerFaultDriver:
     def __init__(self, healthy_urls: dict[str, str], toxiproxy_url: str | None = None, max_latency_s: float | None = None) -> None:
         self._healthy_urls = healthy_urls
@@ -50,8 +66,34 @@ class DockerFaultDriver:
             raise DriverError("Toxiproxy is not configured (FAULTPROOF_TOXIPROXY_URL)")
         return self._toxiproxy
 
+    # --- release / leak helpers ---
+    @staticmethod
+    def _release(fault: LabFault) -> dict:
+        resp = httpx.get(f"{(fault.service_url or '').rstrip('/')}/release", timeout=5.0)
+        resp.raise_for_status()
+        return resp.json()
+
+    def _leaked(self, fault: LabFault) -> bool | None:
+        """Has the leaking code path taken something the service has not got back? (True / False / None = cannot tell)"""
+        base = (fault.service_url or "").rstrip("/")
+        try:
+            if httpx.get(f"{base}/chaos", timeout=5.0).json().get("leak_per_request"):
+                return True  # the trigger is still on
+            if fault.type == "pool_leak":
+                pool = httpx.get(f"{base}/health", timeout=5.0).json().get("pool") or {}
+                return float(pool.get("in_use", 0)) >= POOL_FULL_FROM
+            text = httpx.get(f"{base}/metrics", timeout=5.0).text
+            used, limit = _gauge(text, "app_memory_usage_bytes"), _gauge(text, "app_memory_limit_bytes")
+            return None if used is None or not limit or limit != limit else used / limit >= MEMORY_FULL_FROM
+        except (httpx.HTTPError, ValueError, OSError):
+            return True if fault.type == "memory_leak" else None  # a service that does not answer at all after a memory leak was killed by it
+
     def inject(self, fault: LabFault) -> None:
-        if fault.type == "stop_container":
+        if fault.type == "bad_deploy":
+            httpx.post(f"{(fault.service_url or '').rstrip('/')}/release", json={"version": fault.version}, timeout=5.0).raise_for_status()
+        elif fault.type in LEAK_FAULTS:
+            httpx.post(f"{(fault.service_url or '').rstrip('/')}/chaos", json={"leak_per_request": fault.leak_per_request}, timeout=5.0).raise_for_status()
+        elif fault.type == "stop_container":
             self._docker("stop", fault.container or "")
         elif fault.type == "chaos":
             httpx.post(
@@ -69,7 +111,22 @@ class DockerFaultDriver:
 
     def clear(self, fault: LabFault) -> None:
         """Undo one fault. Safe to call when it was never applied."""
-        if fault.type == "stop_container":
+        if fault.type == "bad_deploy":
+            base = (fault.service_url or "").rstrip("/")
+            doc = self._release(fault)
+            if doc.get("current") == fault.version:  # still on the bad release: go back (if the agents already did, nothing is switched twice)
+                if doc.get("previous"):
+                    httpx.post(f"{base}/release/rollback", timeout=5.0).raise_for_status()
+                if self._release(fault).get("current") == fault.version:
+                    raise DriverError(f"{fault.version} is still the active release of {base} after the rollback")
+        elif fault.type in LEAK_FAULTS:
+            try:
+                httpx.delete(f"{(fault.service_url or '').rstrip('/')}/chaos", timeout=5.0)
+            except httpx.HTTPError:
+                pass  # a container the leak killed does not answer: the restart below brings it back
+            if self._leaked(fault) is not False:  # switching the trigger off returns nothing that already leaked
+                self._docker("restart", fault.container or "")
+        elif fault.type == "stop_container":
             self._docker("start", fault.container or "")
         elif fault.type == "chaos":
             httpx.delete(f"{fault.service_url}/chaos", timeout=5.0)
@@ -80,6 +137,10 @@ class DockerFaultDriver:
 
     def fault_active(self, fault: LabFault) -> bool | None:
         try:
+            if fault.type == "bad_deploy":
+                return self._release(fault).get("current") == fault.version
+            if fault.type in LEAK_FAULTS:
+                return self._leaked(fault)
             if fault.type == "stop_container":
                 proc = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", fault.container or ""], capture_output=True, text=True, timeout=20)
                 return None if proc.returncode != 0 else proc.stdout.strip() != "true"

@@ -13,7 +13,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY common/ ./common/
 COPY ${SERVICE}/ ./service/
 
-RUN useradd --create-home --uid 10001 appuser
+# The active release version is kept in /app/state inside the container (NOT a volume): it survives `docker restart`
+# (a restart does not undo a bad deploy) and is reset only when the container is re-created.
+RUN useradd --create-home --uid 10001 appuser     && mkdir -p /app/state && chown appuser /app/state
 USER appuser
 
 EXPOSE 8000

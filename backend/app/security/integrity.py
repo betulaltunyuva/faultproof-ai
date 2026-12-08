@@ -19,7 +19,7 @@ from app.schemas.analysis import DiagnosisCandidate, DiagnosisResult, Evidence
 from app.schemas.system import SystemConfig
 from app.security.events import SecurityMonitor
 
-CURRENT_KINDS = {"log", "metric", "probe", "trace"}
+CURRENT_KINDS = {"log", "metric", "probe", "trace", "change", "container"}
 
 
 @dataclass
@@ -43,7 +43,7 @@ def stamp_evidence(evidence: list[Evidence], incident_id: str) -> None:
             e.incident_id = incident_id
         e.trust = TRUST_BY_KIND.get(e.kind, "untrusted")  # type: ignore[assignment]
         if e.origin is None:
-            e.origin = {"log": f"log:{e.service}", "trace": "jaeger", "metric": "prometheus", "probe": "platform probe", "memory": "incident memory"}.get(e.kind)
+            e.origin = {"log": f"log:{e.service}", "trace": "jaeger", "metric": "prometheus", "probe": "platform probe", "memory": "incident memory", "change": "release endpoint", "container": "executor (read-only container state)"}.get(e.kind)
 
 
 def _related(graph: nx.DiGraph, candidate: str, e: Evidence) -> bool:

@@ -57,7 +57,9 @@ export default function IncidentStory({ incident, decisions, simulations = null 
   const top = named
     ? { service: str(named.service), reason: str(named.reason), evidence_ids: strs(named.evidence_ids) }
     : incident.root_cause_candidates.find((c) => c.service === rootName) ?? incident.root_cause_candidates[0]
-  const uncertainties = strs(diagnosis?.output.uncertainties)
+  const allUncertainties = strs(diagnosis?.output.uncertainties)
+  const recurrence = allUncertainties.filter((u) => /^Recurr/.test(u)) // honest notes: a restart that returns a leaked resource does not remove the leak; an incident that came back
+  const uncertainties = allUncertainties.filter((u) => !/^Recurr/.test(u))
   const checks = arr(safety?.output.checks)
   const reasons = strs(safety?.output.reasons)
   const vChecks = arr(verification?.output.checks)
@@ -112,6 +114,7 @@ export default function IncidentStory({ incident, decisions, simulations = null 
         ) : (
           <p className="text-slate-400">{diagnosis ? 'The diagnosis did not name a root cause.' : 'The Diagnosis agent is still collecting evidence.'}</p>
         )}
+        {recurrence.map((u, i) => <p key={i} className="rounded-md border border-amber-500/30 bg-amber-500/5 px-2 py-1 text-xs text-amber-200"><b>{u.startsWith('Recurring') ? 'Recurring incident.' : 'It can come back.'}</b> {u.replace(/^Recurr\w+( incident| risk)?:\s*/, '')}</p>)}
         {uncertainties.length > 0 && <p className="text-xs text-amber-300/80">Uncertain: {uncertainties[0]}{uncertainties.length > 1 ? ` (+${uncertainties.length - 1})` : ''}</p>}
       </Chapter>
 

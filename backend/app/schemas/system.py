@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
-ActionType = Literal["restart", "rollback_config"]
+ActionType = Literal["restart", "rollback_config", "rollback_deployment"]
 Criticality = Literal["low", "medium", "high"]
 ServiceKind = Literal["http", "datastore", "worker"]
 HealthState = Literal["healthy", "unhealthy", "unreachable", "unknown"]
@@ -19,6 +19,10 @@ class ServiceConfig(BaseModel):
     base_url: HttpUrl | None = None
     health_url: HttpUrl | None = None
     logs_url: HttpUrl | None = None
+    release_url: HttpUrl | None = Field(
+        None, description="Release endpoint of the service (GET: current/previous/history; POST <release_url>/rollback: back to the previous release). "
+        "Optional: a service without it has no 'recent change' evidence and cannot use rollback_deployment."
+    )
     dependencies: list[str] = Field(default_factory=list)
     allowed_actions: list[ActionType] = Field(default_factory=list)
     criticality: Criticality = Field("medium", description="How costly it is to interrupt this service (feeds the risk level).")
@@ -48,12 +52,30 @@ class MonitoringConfig(BaseModel):
     resolve_checks: int = Field(3, ge=1, description="Consecutive clean checks required to resolve an incident.")
 
 
+class ResourceSignal(BaseModel):
+    """A saturation signal: ``used / limit`` of some resource of a service, both read from Prometheus (one series per ``service`` label).
+
+    Nothing here knows what the resource is: a connection pool, memory and a thread pool are all "used out of a limit". At or above
+    ``saturation`` it is evidence (measured, read-only) for the Diagnosis Agent and, when ``warn`` is set, a signal the predictive layer watches.
+    """
+
+    id: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    label: str = Field("", description="Human-readable name, e.g. 'connection pool'.")
+    used: str = Field(description="PromQL (instant) of the amount in use, one series per service.")
+    limit: str = Field(description="PromQL of the limit, one series per service.")
+    saturation: float = Field(0.9, gt=0, le=1, description="used/limit at or above this is saturated.")
+    unit: str = ""
+    services: list[str] = Field(default_factory=list, description="Only these services (empty: every service the query returns).")
+
+
 class AnalysisConfig(BaseModel):
     """Limits for the Orchestrator and the Diagnosis Agent (per system, from YAML)."""
 
     max_analysis_attempts: int = Field(2, ge=1, description="Attempts per agent before the analysis is marked failed.")
     log_limit_per_service: int = Field(20, ge=1, le=500, description="Newest log records collected per service.")
     log_min_level: Literal["WARNING", "ERROR"] = "WARNING"
+    recent_change_window_s: float = Field(900.0, gt=0, le=86400, description="A release that became active within this long before now is 'a recent change' (evidence); an older one is not mentioned.")
+    resources: list["ResourceSignal"] = Field(default_factory=list, description="Saturation signals (pool, memory...) read as measured evidence.")
     multi_fault: bool = Field(False, description="Separate independent root causes inside one incident and recover them one by one.")
     max_faults: int = Field(4, ge=1, le=8, description="Faults handled automatically per incident; the rest need attention.")
     max_reanalysis: int = Field(2, ge=0, le=5, description="New analyses after an incident gained new failing services.")
@@ -329,6 +351,9 @@ class PredictiveMetric(BaseModel):
     unit: str = ""
     threshold: float | None = Field(None, description="The value at which the metric counts as degraded (null: only the trend and the baseline deviation are judged).")
     services: list[str] = Field(default_factory=list, description="Only these services (empty: every service the query returns).")
+    kind: str = Field("custom_trend", pattern=r"^[a-z][a-z0-9_]*$", description="Kind of degradation (e.g. memory_growth): selects the advice text of the warning.")
+    min_level: float = Field(0.0, ge=0, description="A current value below this is too small to matter however it moved.")
+    floor: float = Field(0.0, ge=0, description="Smallest believable spread of the metric.")
 
 
 class PredictiveConfig(BaseModel):

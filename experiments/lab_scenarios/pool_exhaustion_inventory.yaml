@@ -1,0 +1,10 @@
+id: pool_exhaustion_inventory
+title: Connection pool exhaustion - inventory leaks Redis connections
+description: >
+  A leaking code path of the inventory service takes a Redis connection per request and never returns it. After ten requests the pool
+  (max 10) is full; requests wait and then fail with 503 while Redis itself stays healthy and answers ping. The right repair is a
+  restart of inventory; rollback_config only switches the trigger off and does not return the connections that already leaked.
+category: resource_exhaustion
+faults:
+  - {type: pool_leak, container: demo-inventory, service_url: "http://127.0.0.1:8102", leak_per_request: 1}
+root_causes: [inventory]

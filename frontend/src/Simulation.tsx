@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { api, type Incident, type SimMetrics, type SimPlan, type SimPlanStatus, type SimReport } from './api'
-import type { Tone } from './format'
+import { actionText, type Tone } from './format'
 import { Badge } from './ui'
 import { usePoll } from './usePoll'
 
@@ -87,7 +87,7 @@ function PlanCard({ plan, rank, selected, applied, why }: { plan: SimPlan; rank:
         <ul className="space-y-0.5 text-slate-400">
           {plan.step_results.map((r) => (
             <li key={r.step_id}>
-              <span className="font-mono text-slate-500">{r.step_id}</span> {r.action.type} {r.action.target}: {r.status} · {r.detail}
+              <span className="font-mono text-slate-500">{r.step_id}</span> {actionText(r.action)}: {r.status} · {r.detail}
             </li>
           ))}
         </ul>

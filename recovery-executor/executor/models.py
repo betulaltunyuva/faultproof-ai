@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Action = Literal["restart", "rollback_config", "no_action"]
+Action = Literal["restart", "rollback_config", "rollback_deployment", "no_action"]
 Status = Literal["executed", "noop", "rejected", "failed"]
 
 CONTAINER_NAME = r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,99}$"
@@ -37,6 +37,8 @@ class ContainerInfo(BaseModel):
     managed: bool  # carries the faultproof.managed=true label
     in_allow_list: bool  # appears as a service container in a systems/*.yaml definition
     running: bool | None = None  # read-only: is it running right now (None = unknown)
+    oom_killed: bool | None = None  # read-only: the kernel killed it for exceeding its memory limit (Docker's State.OOMKilled of its last run)
+    exit_code: int | None = None  # read-only: exit code of its last run (137 = killed)
 
 
 class AuditRecord(BaseModel):
