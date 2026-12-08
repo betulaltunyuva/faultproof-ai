@@ -143,6 +143,31 @@ backend\.venv\Scripts\python.exe scripts\chaos_lab_integration_test.py --scenari
 
 The unit tests never touch Docker or the network: Docker, Jaeger, Toxiproxy, Gemini and the recovery executor are fakes there.
 
+### Acceptance suite (one command, real Docker)
+
+`scripts/acceptance.py` runs every end-to-end check against all three demo systems with the real recovery executor and the mock
+LLM (no API key, no quota) and writes [ACCEPTANCE_REPORT.md](ACCEPTANCE_REPORT.md) (+ `experiments/reports/acceptance_report.json`).
+Exit code 1 when any case did not behave as expected.
+
+```powershell
+docker compose -f compose.yaml -f compose.chaos.yaml -f compose.fileproc.yaml up -d --build
+backend\.venv\Scripts\python.exe scriptscceptance.py --list     # what would run
+backend\.venv\Scripts\python.exe scriptscceptance.py --quick    # one case per group, about 15-20 minutes
+backend\.venv\Scripts\python.exe scriptscceptance.py            # everything, about 2 hours
+backend\.venv\Scripts\python.exe scriptscceptance.py --suite resilience
+```
+
+Groups: **commerce** (every Chaos Lab scenario, including the realistic faults), **fileproc** (6 scenarios; a scripted operator
+approves the high-risk steps, as a person would), **resilience** (backend killed while the executor acts, executor down, Prometheus
+down, a whole system stopped, no-fault control), **approval** (a request that expires; approve one step and reject the next),
+**safety** (phase 4: forbidden plan refused, a recovery that does not help is reported as failed, retry limit), **notification**.
+
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request: backend and executor tests, the three demo apps' tests, dashboard
+type check / lint / build, the zero-code check and a secret scan (`scripts/secret_scan.py`). `.github/workflows/acceptance.yml`
+runs the acceptance suite on a Linux runner with Docker; it is started by hand (Actions → Acceptance → Run workflow).
+
 ## Development phases
 
 | Phase | Scope | State |

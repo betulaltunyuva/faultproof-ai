@@ -29,7 +29,7 @@ from app.schemas.incident import FaultState, IncidentRecord
 from app.schemas.system import SystemConfig
 from app.agents.monitoring_agent import evaluate
 from app.agents.verification_agent import FAULT_WINDOW
-from app.agents.runtime_evidence import change_evidence, container_evidence, resource_evidence
+from app.agents.runtime_evidence import change_evidence, container_evidence, resource_evidence, with_dependencies
 from app.asyncwork import assess_async, collect_async
 from app.asyncwork.evidence import async_evidence, is_condition_evidence
 from app.slo import collect_window, evaluate_slo
@@ -378,6 +378,18 @@ class DiagnosisAgent:
             "collection_notes": notes,
         }
 
+        about = set(with_dependencies(self.system, incident.affected_services)) | set(analysis["origin_candidates"])
+        if not any(set(e.refers_to) & about for e in evidence if e.kind not in ("memory", "feedback")):
+            # Nothing was measured about the failing services or what they depend on (every source unreachable): there is nothing to rank,
+            # asking the model would only invent an answer, and asking again cannot change that. A person has to look.
+            raise AgentRunError(
+                "error",
+                "no evidence could be collected about the failing services or their dependencies"
+                + (f" ({'; '.join(notes[:6])})" if notes else "")
+                + ": nothing to diagnose, so the model was not asked and no action is proposed. Check whether the system is running at all.",
+                summary,
+                retryable=False,
+            )
         source, fallback_reason = "llm", None
         reused = False
         try:

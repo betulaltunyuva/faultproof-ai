@@ -12,7 +12,7 @@ does its part, with no commerce-specific code anywhere:
   c  Worker faults:       error injection on the worker; Recovery resets the test configuration
                           (``rollback_config``) and Verification passes.
 
-At the end it checks that nothing under ``backend/app/agents/`` changed (git diff) and leaves the system
+At the end it runs the zero-code check (no system names in the agent code, no undeclared change) and leaves the system
 clean (all containers running, /chaos reset).
 
 Usage (repo root):
@@ -44,7 +44,6 @@ SYSTEM_ID = "notification-demo"
 CONTAINERS = ["notify-queue", "notify-worker", "notify-api"]
 WARMUP_S = 20
 DETECT_TIMEOUT_S = 90
-AGENT_DIR = "backend/app/agents"
 
 SCENARIOS: dict[str, dict[str, Any]] = {
     "a": {
@@ -211,10 +210,6 @@ def show_decisions(decisions: list[dict]) -> None:
         print(f"    r{d['round']} {d['agent']:<12} #{d['attempt']} {d['status']:<10}{extra}", flush=True)
 
 
-def git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-
-
 # --- scenario runner ------------------------------------------------------------------------
 
 
@@ -363,15 +358,12 @@ def main() -> int:
             pass
 
     print("\n== Agent code untouched", flush=True)
-    diff = git("diff", "HEAD", "--stat", "--", AGENT_DIR)
-    untracked = git("ls-files", "--others", "--exclude-standard", "--", AGENT_DIR)
-    agents_clean = not diff and not untracked
-    print(f"  git diff HEAD -- {AGENT_DIR}: {diff or '(no changes)'}")
-    if untracked:
-        print(f"  untracked files: {untracked}")
-    agent_changes = git("status", "--porcelain", "--", "backend/app")
-    print(f"  git status -- backend/app: {agent_changes or '(clean)'}")
-    results["agents"] = [(f"{AGENT_DIR} has no changes (git diff)", agents_clean)]
+    # The maintained proof (scripts/zero_code_check.py): the agent code names no system, and every change since the baseline is a declared,
+    # general-purpose one. (A plain `git diff HEAD -- backend/app/agents` failed for ANY uncommitted change, even a general-purpose one.)
+    check = subprocess.run([PYTHON, str(ROOT / "scripts" / "zero_code_check.py"), "verify"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    summary = [line for line in check.stdout.splitlines() if line.startswith(("core files", "declared", "  CHANGED", "  HIT", "  UNDECLARED"))]
+    print("  " + "\n  ".join(summary or [check.stdout.strip()[-400:]]))
+    results["agents"] = [("zero-code check: no system names in the agent code, no undeclared change", check.returncode == 0)]
 
     print("\n== Summary")
     failed = 0

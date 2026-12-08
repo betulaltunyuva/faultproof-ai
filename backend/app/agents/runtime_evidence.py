@@ -2,7 +2,8 @@
 
 * ``change_evidence``    - a release that became active shortly before a service first failed (and one that came AFTER the first failure);
 * ``resource_evidence``  - a resource (pool, memory, ...) of a failing service that is saturated, measured from Prometheus;
-* ``container_evidence`` - the executor's read-only container query: a container the kernel killed for exceeding its memory limit.
+* ``container_evidence`` - the executor's read-only container query: a container the kernel killed for exceeding its memory limit, one that is
+                           not running, or one that does not exist at all (checked for the failing services and everything they depend on).
 
 Nothing here names a service, a metric or a version: release endpoints, resource queries and thresholds come from ``systems/*.yaml``.
 Every function only reads, and returns ``(evidence, notes)``; a source that cannot be read adds a note and no evidence (never a guess).
@@ -106,11 +107,26 @@ async def resource_evidence(system: SystemConfig, prom: PrometheusClient, incide
     return out
 
 
+def with_dependencies(system: SystemConfig, services: list[str]) -> list[str]:
+    """The failing services and everything they (transitively) depend on, in a stable order."""
+    order: list[str] = []
+    todo = list(services)
+    while todo:
+        sid = todo.pop(0)
+        if sid in order:
+            continue
+        order.append(sid)
+        svc = system.service(sid)
+        if svc is not None:
+            todo += [d for d in svc.dependencies if d not in order]
+    return order
+
+
 async def container_evidence(system: SystemConfig, executor: ExecutorClient | None, incident: IncidentRecord, notes: list[str]) -> list[Evidence]:
     if executor is None:
         return []
     out: list[Evidence] = []
-    for service_id in incident.affected_services:
+    for service_id in with_dependencies(system, incident.affected_services):
         service = system.service(service_id)
         if service is None or not service.container:
             continue
@@ -123,5 +139,15 @@ async def container_evidence(system: SystemConfig, executor: ExecutorClient | No
             out.append(Evidence(
                 id=f"container:{service_id}:oom_killed", kind="container", service=service_id, refers_to=[service_id],
                 summary=f"container of '{service_id}' was killed by the kernel for exceeding its memory limit (OOMKilled, exit code {info.exit_code if info.exit_code is not None else 'unknown'})",
+            ))
+        elif not info.exists:
+            out.append(Evidence(
+                id=f"container:{service_id}:missing", kind="container", service=service_id, refers_to=[service_id],
+                summary=f"container '{service.container}' of '{service_id}' does not exist (it was never created or has been removed); a restart cannot bring it back",
+            ))
+        elif info.running is False:
+            out.append(Evidence(
+                id=f"container:{service_id}:not_running", kind="container", service=service_id, refers_to=[service_id],
+                summary=f"container '{service.container}' of '{service_id}' exists but is not running (exit code {info.exit_code if info.exit_code is not None else 'unknown'})",
             ))
     return out

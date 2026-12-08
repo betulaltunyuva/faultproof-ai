@@ -1,5 +1,7 @@
 # FaultProof AI
 
+[![CI](https://github.com/betulaltunyuva/faultproof-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/betulaltunyuva/faultproof-ai/actions/workflows/ci.yml)
+
 **Multi-Agent Autonomous Failure Diagnosis & Verified Recovery Platform**
 
 > **Detect. Diagnose. Recover. Verify.**

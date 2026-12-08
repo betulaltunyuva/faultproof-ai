@@ -81,6 +81,7 @@ class ReleaseWorld(World):
             ],
         }
         self.previous_requests, self.previous_errors = 500.0, 0.0  # what Prometheus says about the period 1.4.0 was active
+        self.previous_windows: list[float] = []  # 5xx share of each monitoring window (with enough requests) while 1.4.0 was active
         self.rollbacks = 0
         self.pool = {"api": (0.0, 0.0), "worker": (0.0, 0.0)}  # (in use, max) exported by the services
         self.pool_exhausted = False
@@ -106,6 +107,9 @@ class ReleaseWorld(World):
             return httpx.Response(503 if (self.pool_exhausted and host == "worker.test") or (host == "api.test" and self.pool_exhausted) else 200)
         if host == "api.test" and path == "/check":
             return httpx.Response(502 if self.broken else 200)
+        if host == "prom.test" and path.endswith("/query_range"):
+            values = [[i * 15, str(v)] for i, v in enumerate(self.previous_windows)]
+            return httpx.Response(200, json={"status": "success", "data": {"resultType": "matrix", "result": [{"metric": {}, "values": values}] if values else []}})
         if host == "prom.test":
             query = request.url.params["query"]
             if "offset" in query:  # the request history of the release we would go back to
@@ -286,6 +290,26 @@ async def test_safety_rejects_a_rollback_to_a_release_that_was_also_failing() ->
     assert "failed 60%" in verdict.reasons[0]
 
 
+async def test_an_outage_of_another_component_does_not_make_the_previous_release_unhealthy() -> None:
+    """Found by the acceptance suite: Redis was down for a minute while 1.4.0 was active, so 1.4.0's whole period had 60% failures,
+    although 1.4.0 itself was fine. It passed the monitoring health test in other windows, so the rollback to it is safe."""
+    world = ReleaseWorld()
+    world.previous_errors = 300.0
+    world.previous_windows = [0.95, 0.9, 0.0, 0.01]
+    verdict = await review(world)
+    assert verdict.approved, verdict.reasons
+    check = next(c for c in verdict.checks if c.rule == "previous_release_healthy")
+    assert "passed the monitoring health test" in check.detail
+
+
+async def test_a_release_that_never_passed_the_health_test_stays_unhealthy() -> None:
+    world = ReleaseWorld()
+    world.previous_errors = 300.0
+    world.previous_windows = [0.95, 0.6, 0.4]  # every window failed: the release itself was bad
+    verdict = await review(world)
+    assert not verdict.approved and failed_rules(verdict) == {"previous_release_healthy"}
+
+
 async def test_safety_rejects_a_rollback_to_a_release_with_no_verified_healthy_period() -> None:
     world = ReleaseWorld()
     world.previous_requests = 1.0  # almost no traffic while it was active: no proof it ever worked
@@ -453,7 +477,7 @@ async def test_a_saturated_pool_blames_the_service_that_holds_it_not_redis() -> 
 async def test_an_oom_killed_container_is_evidence_and_the_fix_is_a_restart() -> None:
     class OomExecutor:
         async def container_info(self, name: str) -> ContainerInfo:
-            return ContainerInfo(name=name, exists=True, managed=True, in_allow_list=True, running=False, oom_killed=name == "fake-worker", exit_code=137 if name == "fake-worker" else 0)
+            return ContainerInfo(name=name, exists=True, managed=True, in_allow_list=True, running=name != "fake-worker", oom_killed=name == "fake-worker", exit_code=137 if name == "fake-worker" else 0)
 
     world = ReleaseWorld()
     world.api["previous"] = None  # no deploy in this story
@@ -463,7 +487,7 @@ async def test_an_oom_killed_container_is_evidence_and_the_fix_is_a_restart() ->
     assert oom.kind == "container" and "OOMKilled" in oom.summary and "137" in oom.summary
     assert run.result.candidates[0].service == "worker" and oom.id in run.result.candidates[0].evidence_ids
     assert any("will leak again" in u for u in run.result.uncertainties)
-    assert not any(e.id.startswith("container:api") for e in run.evidence)  # a container that was not OOM-killed gives no such evidence
+    assert not any(e.id.startswith("container:api") for e in run.evidence)  # a running container gives no container evidence
 
 
 async def test_a_rollback_of_the_configuration_does_not_return_leaked_connections_so_the_retry_restarts(tmp_path) -> None:  # type: ignore[no-untyped-def]

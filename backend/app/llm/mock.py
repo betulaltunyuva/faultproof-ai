@@ -35,7 +35,16 @@ class MockProvider(LLMProvider):
 
         candidates = []
         confidence = 0.8
-        for origin in origins:
+        # The deepest common dependencies come first. When none of them has any evidence (e.g. a whole system is down and only some
+        # services could be measured), the services the evidence itself is about are ranked instead of returning nothing.
+        direct = [s for e in evidence for s in e["refers_to"] if s not in origins and (s in affected or e.get("kind") == "container")]
+        fallback = list(dict.fromkeys(direct))
+        origin_found = False
+        for origin in origins + fallback:
+            if origin == (fallback[0] if fallback else None):
+                origin_found = bool(candidates)
+            if origin_found:
+                break
             related = [e for e in evidence if origin in e["refers_to"]]
             # Mix both kinds: metrics first (few), then the newest logs.
             # facts the platform measured about the origin itself come first: a release that preceded its failure, a saturated resource, an OOM kill

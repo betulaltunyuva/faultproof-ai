@@ -357,7 +357,8 @@ async def test_start_up_noise_from_another_system_is_not_an_async_finding_and_no
 
     with pytest.raises(AgentRunError) as err:
         await DiagnosisAgent(diagnose_system(), plant.http(), Silent()).run(incident("api"))
-    assert err.value.status == "invalid_output"
+    # nothing was measured about the failing service: the model is not even asked, and a retry could not change that
+    assert err.value.status == "error" and err.value.retryable is False and "no evidence" in err.value.message
 
 
 def test_a_healthy_re_analysis_does_not_erase_the_faulty_picture_stored_at_diagnosis() -> None:

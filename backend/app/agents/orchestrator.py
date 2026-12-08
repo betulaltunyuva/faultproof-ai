@@ -69,6 +69,7 @@ class AnalysisState(TypedDict, total=False):
     round: int
     diagnosis_attempts: int
     diagnosis_ok: bool
+    diagnosis_final: bool  # the diagnosis failed in a way another attempt cannot change (e.g. nothing could be measured): no retry, a person must look
     diagnosis_reused: bool  # the diagnosis found the evidence unchanged and did not ask the model again (planning then does not either)
     planning_attempts: int
     planning_ok: bool
@@ -240,7 +241,7 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
     def _after_diagnosis(self, state: AnalysisState) -> str:
         if state.get("diagnosis_ok"):
             return "multi_planning" if state.get("multi") else "planning"
-        if state.get("diagnosis_attempts", 0) < self._max_attempts(state["incident_id"]):
+        if not state.get("diagnosis_final") and state.get("diagnosis_attempts", 0) < self._max_attempts(state["incident_id"]):
             return "diagnosis"
         return END
 
@@ -270,9 +271,9 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
         try:
             run = await agent.run(incident, history, incident.rca_state, reusable, state.get("round", 1))  # type: ignore[arg-type]
         except AgentRunError as exc:
-            self._record(state, "diagnosis", attempt, exc.status, exc.input_summary, {"error": exc.message})
+            self._record(state, "diagnosis", attempt, exc.status, exc.input_summary, {"error": exc.message, **({} if exc.retryable else {"retryable": False})})
             log.warning("%s: diagnosis attempt %d failed (%s): %s", incident_id, attempt, exc.status, exc.message)
-            return {"diagnosis_attempts": attempt, "diagnosis_ok": False}
+            return {"diagnosis_attempts": attempt, "diagnosis_ok": False, "diagnosis_final": not exc.retryable}
         except Exception as exc:  # noqa: BLE001 - never lose an attempt silently
             self._record(state, "diagnosis", attempt, "error", {}, {"error": repr(exc)})
             log.exception("%s: diagnosis attempt %d crashed", incident_id, attempt)
@@ -668,7 +669,9 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
         if final.get("reconcile"):
             final["outcome"] = "reconciliation_required"
 
-        if not final.get("diagnosis_ok"):
+        if not final.get("diagnosis_ok") and final.get("diagnosis_final"):
+            outcome = AnalysisOutcome(incident_id, "needs_attention", "diagnosis")  # nothing to analyse: no action is possible, a person must look
+        elif not final.get("diagnosis_ok"):
             outcome = AnalysisOutcome(incident_id, "failed", "diagnosis")
         elif not final.get("planning_ok"):
             outcome = AnalysisOutcome(incident_id, "failed", "planning")
@@ -741,7 +744,8 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
         finals = [d for d in decisions if d.agent == "orchestrator"]
         if not finals or len(finals) > system.analysis.max_reanalysis:
             return False  # never analysed yet (the normal path handles it) or the bound is used up
-        seen = {s for d in decisions if d.agent == "diagnosis" and d.status == "ok" for s in d.input_summary.get("affected_services", [])}
+        # services already analysed; a diagnosis that ended "nothing measurable" also counts, or the same empty analysis would be repeated
+        seen = {s for d in decisions if d.agent == "diagnosis" and (d.status == "ok" or d.output.get("retryable") is False) for s in d.input_summary.get("affected_services", [])}
         new = set(incident.affected_services) - seen
         persisting = False
         last = finals[-1]

@@ -8,7 +8,7 @@ request metrics of the period it was active, never assumed from the fact that it
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -118,5 +118,38 @@ async def version_health(
         return VersionHealth(version, "unknown", total, None, seconds, f"release {version} served only {total:.0f} request(s) while it was active (needs {min_requests}): no verified healthy period")
     rate = errors / total
     if rate >= threshold:
+        # The whole period counts every 5xx, including those caused by ANOTHER component's outage while this release was active (a
+        # stopped datastore makes every caller fail). So it is also asked: did Monitoring's own health test ever pass for this release,
+        # i.e. a window of `monitoring.window` with at least `min_requests` requests and a 5xx share below the threshold?
+        best = await _best_window(prom, system, info.service, periods[-5:], min_requests, now)
+        if best is not None and best < threshold:
+            return VersionHealth(
+                version, "healthy", total, rate, seconds,
+                f"release {version} failed {rate:.0%} of {total:.0f} requests over its whole period (an outage of another component is counted there too), "
+                f"but it passed the monitoring health test while it was active (best {mon.window if mon else '30s'} window: {best:.1%} errors)",
+            )
         return VersionHealth(version, "unhealthy", total, rate, seconds, f"release {version} failed {rate:.0%} of {total:.0f} requests while it was active")
     return VersionHealth(version, "healthy", total, rate, seconds, f"release {version} served {total:.0f} requests with {rate:.1%} errors while it was active")
+
+
+async def _best_window(prom: PrometheusClient, system: SystemConfig, service: str, periods: list[ReleasePeriod], min_requests: int, now: datetime) -> float | None:
+    """Lowest 5xx share of any monitoring window (with enough requests) inside the given periods; None when there is no such window."""
+    window = system.monitoring.window if system.monitoring else "30s"
+    promql = (
+        f'(sum(increase(http_requests_total{{service="{service}",status=~"5.."}}[{window}])) or vector(0))'
+        f' / (sum(increase(http_requests_total{{service="{service}"}}[{window}])) >= {min_requests})'
+    )
+    best: float | None = None
+    for p in periods:
+        end = p.deactivated_at or now
+        start = max(p.activated_at, end - timedelta(hours=1))  # the last hour before it was replaced is the relevant part (and bounds the query)
+        if (end - start).total_seconds() < 15:
+            continue
+        try:
+            series = await prom.query_range(promql, start.timestamp(), end.timestamp(), 15)
+        except PrometheusError:
+            return None
+        for _, points in series:
+            for _, value in points:
+                best = value if best is None else min(best, value)
+    return best

@@ -378,16 +378,22 @@ async def test_a_live_second_incident_is_kept_out_of_a_service_that_is_locked(tm
 
 
 async def test_two_workers_never_run_the_same_incident_and_one_resumes_it(tmp_path: Path) -> None:
-    rig = Rig(tmp_path, durable(make_system()))
+    # a longer lease than the other tests: with 0.12 s a busy machine (the whole suite running) let the lease of the crashed worker
+    # expire before worker B even asked, so B legitimately took over and the "still busy" step could not be observed
+    lease_s = 1.5
+    rig = Rig(tmp_path, durable(make_system(), lease_s=lease_s))
     first = build(rig, Crashing, crash_at="planning", worker_id="worker-A")
     with pytest.raises(SimulatedCrash):
         await first.analyze(rig.incident.incident_id)
     b, c = build(rig, worker_id="worker-B"), build(rig, worker_id="worker-C")
     outcome = await b.analyze(rig.incident.incident_id)  # the lease of worker A is still alive: B must not start a second run
     assert outcome.status == "busy" and rig.docker.restarted == []
-    await asyncio.sleep(LEASE_S * 2)
+    await asyncio.sleep(lease_s * 2)
     results = await asyncio.gather(b.analyze(rig.incident.incident_id), c.analyze(rig.incident.incident_id))
-    assert sorted(r.status for r in results) == ["busy", "recovered"]  # exactly one took the run over
+    # Exactly one worker takes the run over. The other one either finds it busy or, on a slow machine, arrives after it finished and
+    # only reports the stored result ("recovered") - it does not run anything again: one restart and one resume prove that.
+    statuses = sorted(r.status for r in results)
+    assert statuses in (["busy", "recovered"], ["recovered", "recovered"]), statuses
     assert rig.docker.restarted == ["fake-db"]
     assert run_of(rig).resume_count == 1
 

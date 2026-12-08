@@ -1,0 +1,51 @@
+# End-to-end acceptance suite on real Docker (all three demo systems, the real recovery executor, the mock LLM).
+# Started by hand only (Actions tab -> Acceptance -> Run workflow): it takes long and the free minutes of a private repository are limited.
+name: Acceptance
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "quick (one case per group, ~20 min) or full (every case, ~2 h)"
+        type: choice
+        options: [quick, full]
+        default: quick
+
+permissions:
+  contents: read
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements*.txt
+            recovery-executor/requirements.txt
+      - name: Install
+        run: pip install -r backend/requirements-dev.txt -r recovery-executor/requirements.txt
+      - name: Start the demo systems
+        run: docker compose -f compose.yaml -f compose.chaos.yaml -f compose.fileproc.yaml up -d --build
+      - name: Wait for the demo systems
+        run: |
+          for url in http://127.0.0.1:8100/health http://127.0.0.1:8300/health http://127.0.0.1:8400/health http://127.0.0.1:9090/-/ready; do
+            for i in $(seq 1 60); do curl -fsS "$url" >/dev/null && break; sleep 2; done
+          done
+      - name: Acceptance suite (${{ inputs.mode }})
+        run: python scripts/acceptance.py ${{ inputs.mode == 'quick' && '--quick' || '' }}
+      - name: Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acceptance-report-${{ inputs.mode }}
+          path: |
+            docs/ACCEPTANCE_REPORT.md
+            experiments/reports/acceptance_report.json
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.chaos.yaml -f compose.fileproc.yaml logs --tail 200
