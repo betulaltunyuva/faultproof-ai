@@ -121,6 +121,7 @@ It is described only by [`systems/file_processing.yaml`](../systems/file_process
 | POST | `/api/chaos/experiments`, `/api/chaos/experiments/{id}/stop` | Start / stop an allow-listed experiment. **Needs `FAULTPROOF_CHAOS_LAB=1`, local machine or `X-Lab-Token`, no foreign `Origin`** |
 | GET | `/api/experiments/ablation[/{name}]` | Generated ablation studies |
 | GET | `/api/systems/{id}/anomaly` | Learned anomaly detection: models, training samples, latest verdict per service (read-only) |
+| GET | `/api/incidents/{id}/timeline` | Time per stage of one incident (Monitoring confirmation, Diagnosis, ..., Verification) and the longest stage (read-only) |
 
 The table lists the main endpoints; the advanced features add more (see [FEATURES.md](FEATURES.md)). Every endpoint that changes
 state is guarded: Chaos Lab and Security Lab runs (`FAULTPROOF_CHAOS_LAB=1`, local machine or `X-Lab-Token`), approvals,
@@ -144,6 +145,10 @@ backend\.venv\Scripts\python.exe scripts\chaos_lab_integration_test.py --scenari
 # Learned anomaly detection vs. thresholds: record ~45 min on the real commerce system (backend stopped), or replay the committed dataset
 backend\.venv\Scripts\python.exe scripts\anomaly_benchmark.py run
 backend\.venv\Scripts\python.exe scripts\anomaly_benchmark.py evaluate experiments\datasets\anomaly_<time>.json
+
+# MTTR per stage on the real commerce system (mock LLM, ~30 min; backend stopped), and a before/after comparison -> docs\MTTR_REPORT.md
+backend\.venv\Scripts\python.exe scripts\mttr_profile.py run --label after
+backend\.venv\Scripts\python.exe scripts\mttr_profile.py compare before after --notes experiments\reports\mttr_changes.md
 ```
 
 The unit tests never touch Docker or the network: Docker, Jaeger, Toxiproxy, Gemini and the recovery executor are fakes there.

@@ -109,6 +109,7 @@ class MonitoringAgent:
         )
         self._bad_streak = 0
         self._good_streak = 0
+        self._first_bad_at: str | None = None  # first failing check of the current bad streak (the incident keeps it: confirmation time)
         slo = system.slo
         self._slo_store = (slo_store or SloStore(repo.db_path)) if slo is not None and slo.enabled and system.prometheus_url else None
         self.last_slo = None  # the latest SloReport (also stored: dashboard timeline, breach durations)
@@ -239,6 +240,8 @@ class MonitoringAgent:
 
         self._good_streak = 0
         self._bad_streak += 1
+        if self._bad_streak == 1:
+            self._first_bad_at = now
         symptoms = [s for items in findings.values() for s in items]
         if not health.verification_ok and health.verification_status is not None:
             symptoms.append(f"end-to-end verification failed (HTTP {health.verification_status})")
@@ -257,7 +260,7 @@ class MonitoringAgent:
         if self._bad_streak < self.config.confirm_checks:
             return CheckResult("pending", None, affected, symptoms)
 
-        created = self._repo.create(self.system.system_id, affected, symptoms, now)
+        created = self._repo.create(self.system.system_id, affected, symptoms, now, first_bad_at=self._first_bad_at)
         return CheckResult("opened", created.incident_id, affected, symptoms)
 
     async def run_forever(self) -> None:

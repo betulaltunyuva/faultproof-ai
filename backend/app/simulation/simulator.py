@@ -519,17 +519,21 @@ class Simulator:
                     runnable = []
             deadline = time.monotonic() + config.total_timeout_s
             by_id = {c.plan_id: c for c in candidates}
-            for sim in runnable if real is not None else []:
-                if time.monotonic() >= deadline:
-                    sim.status, sim.summary = "TIMEOUT", f"the total simulation time of {config.total_timeout_s:g} s was used up before this plan"
-                    continue
-                if cancel.is_set():
-                    sim.status, sim.summary = "CANCELLED", "cancelled"
-                    continue
-                await on_update(report)  # shows the plan as RUNNING
+
+            async def one(sim: PlanSimulation) -> None:
+                # Plans are independent (each has its own sandbox): up to ``max_parallel`` run at the same time, the rest wait for a slot.
                 async with self._slots:
+                    if time.monotonic() >= deadline:
+                        sim.status, sim.summary = "TIMEOUT", f"the total simulation time of {config.total_timeout_s:g} s was used up before this plan"
+                        return
+                    if cancel.is_set():
+                        sim.status, sim.summary = "CANCELLED", "cancelled"
+                        return
+                    await on_update(report)  # shows the plan as RUNNING
                     await self.simulate_plan(system, config, by_id[sim.plan_id], faults, real, cancel, sim)
                 await on_update(report)
+
+            await asyncio.gather(*(one(sim) for sim in (runnable if real is not None else [])))
             report.ranking = rank_plans(report.plans)
             decision, selected, why = decide(report.plans, config)
             report.decision, report.selected_plan_id, report.rationale = decision, selected, why

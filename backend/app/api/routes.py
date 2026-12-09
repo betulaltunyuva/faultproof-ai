@@ -105,6 +105,19 @@ async def get_incident_decisions(incident_id: str, request: Request) -> list[Age
     return request.app.state.incidents.list_decisions(incident_id)
 
 
+@router.get("/incidents/{incident_id}/timeline")
+async def get_incident_timeline(incident_id: str, request: Request) -> dict:
+    """Where the incident's time went, stage by stage (monitoring confirmation, diagnosis, planning, simulation, safety, approval, recovery, verification)."""
+    from app.database.simulations import SimulationStore
+    from app.timeline import incident_timeline
+
+    incident = request.app.state.incidents.get(incident_id)
+    if incident is None:
+        raise HTTPException(status_code=404, detail=f"unknown incident '{incident_id}'")
+    store = getattr(request.app.state, "simulations", None) or SimulationStore(request.app.state.incidents.db_path)
+    return incident_timeline(incident, request.app.state.incidents.list_decisions(incident_id), store.for_incident(incident_id))
+
+
 @router.get("/systems/{system_id}/status")
 async def system_status(system_id: str, request: Request) -> SystemStatus:
     system = _system_or_404(request, system_id)

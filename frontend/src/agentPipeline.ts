@@ -111,7 +111,10 @@ export function derivePipeline(
     const from = startOf[stage]
     const to = state === 'running' ? now : endOf[stage]
     const dur = Number.isFinite(from) && Number.isFinite(to) && to >= from ? (to - from) / 1000 : null
-    steps[stage] = { ...steps[stage], state, summary, durationS: stage === 'monitoring' ? (opts.detectionS ?? null) : dur, blocked: steps[stage].blocked }
+    // Monitoring: the Chaos Lab knows when the fault was injected (MTTD); otherwise the confirmation time, first failing check -> incident
+    const confirm = incident.first_bad_at ? (t0 - ms(incident.first_bad_at)) / 1000 : NaN
+    const mon = opts.detectionS ?? (Number.isFinite(confirm) && confirm >= 0 ? confirm : null)
+    steps[stage] = { ...steps[stage], state, summary, durationS: stage === 'monitoring' ? mon : dur, blocked: steps[stage].blocked }
   }
 
   take('monitoring', 'ok', `${incident.affected_services.length} service${incident.affected_services.length === 1 ? '' : 's'} affected`)
@@ -207,6 +210,14 @@ function finish(steps: Record<StageName, PipelineStep>, done: boolean): Pipeline
     }
   })
   return list
+}
+
+/** Time of all steps that ran, and the one that took longest (where to look first to shorten the recovery). */
+export function pipelineTiming(steps: PipelineStep[]): { totalS: number; longest: PipelineStep | null } | null {
+  const timed = steps.filter((s) => s.durationS != null && s.state !== 'skipped' && s.state !== 'pending')
+  if (timed.length < 2) return null
+  const longest = timed.reduce((a, b) => ((b.durationS ?? 0) > (a.durationS ?? 0) ? b : a))
+  return { totalS: timed.reduce((sum, s) => sum + (s.durationS ?? 0), 0), longest }
 }
 
 export const STEP_TONE = (s: PipelineStep): Tone =>

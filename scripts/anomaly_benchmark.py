@@ -220,8 +220,8 @@ def replay(path: Path) -> dict[str, Any]:
     path = path.resolve()
     data = json.loads(path.read_text(encoding="utf-8"))
     system = load_system_file(ROOT / data["system_file"])
-    mon = system.monitoring
-    assert mon is not None
+    assert system.monitoring is not None
+    mon = system.monitoring.model_copy(update={"interval_s": float(data["step_s"])})  # replay at the cadence the data was recorded with
     cfg = mon.anomaly.model_copy(update={"enabled": True})
     w = window_seconds(mon.window)
     times, samples = _samples(data)

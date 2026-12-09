@@ -240,7 +240,7 @@ class SimulationConfig(BaseModel):
     plan_timeout_s: float = Field(180.0, gt=0, le=900, description="Upper bound of one plan's whole simulation (start, reproduce, apply, verify, clean up).")
     total_timeout_s: float = Field(480.0, gt=0, le=3600, description="Upper bound of all simulations of one incident round.")
     max_candidates: int = Field(3, ge=1, le=6, description="Alternative plans simulated per round.")
-    max_parallel: int = Field(1, ge=1, le=2, description="Sandboxes that may exist at the same time on this machine (all incidents together).")
+    max_parallel: int = Field(1, ge=1, le=4, description="Sandboxes that may exist at the same time on this machine (all incidents together): the candidate plans of one round are simulated side by side up to this number.")
     on_unsupported: Literal["proceed", "block"] = Field(
         "proceed",
         description="If nothing could be simulated (fault not reproducible, Docker missing...): 'proceed' = the unchanged pipeline "

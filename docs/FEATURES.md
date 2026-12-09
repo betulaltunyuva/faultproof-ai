@@ -224,3 +224,20 @@ The learned detector found the subtle faults (+250 ms latency, 8 % errors, +150 
 **What the ablation shows (honestly).** On this recording the learned per-service baseline does all the work: alone it finds the same 5 of 5. **The Isolation Forest alone finds 1 of 5.** It cannot extrapolate: beyond the training data, 70 ms and 3 s get the same score. And the 5xx share was always 0 in training, so the forest has nothing to split on. A One-Class SVM alone matched the baseline; no model beat it. A model could only add something where normal depends on context (latency that is fine at high load but not at low load). The demo services do not slow down at 3x load, so that remains untested. Limits: one recording of one regular demo system, and only 18 minutes of healthy observation.
 
 **Live check (shadow mode, 9 Dec 2026).** The backend trained on the last hour of the running commerce system (256–279 samples per service). In healthy traffic it judged all three services normal. Under an injected +250 ms latency on inventory, it judged all three services anomalous (p95 487 ms against a learned limit of 5–50 ms) while the 1 s threshold stayed silent, and no incident was opened.
+
+## 16. Recovery time (MTTR) per stage, and where it was cut
+
+Every incident has a timeline: `GET /api/incidents/{id}/timeline` splits the time into Monitoring (confirmation: first failing check → incident; the first failing check is now kept on the incident as `first_bad_at`), Diagnosis, Planning, Simulation, Safety, Approval, Recovery and Verification. It is built only from what the agents recorded, and it names the longest stage. The dashboard's agent pipeline shows the same times per step, the total, and the longest step highlighted.
+
+`scripts/mttr_profile.py` measured it on the real Docker commerce system (mock LLM, 6 fault scenarios × 2 runs), before and after the changes; full tables in [MTTR_REPORT.md](MTTR_REPORT.md):
+
+| | Before | After |
+|---|---|---|
+| MTTR, median of all 12 runs | 72.7 s | **63.5 s (−13 %)** |
+| Detection (MTTD), median | 21.9 s | 14.4 s |
+| Simulation, rounds with two candidate plans | 49–67 s | 29–52 s |
+| Recovered / same action as before | 12/12 | 12/12 / 12 of 12 |
+
+* **Simulation was the longest stage.** The candidate plans now run side by side, each in its own sandbox (`simulation.max_parallel`), so the stage takes about as long as the slowest plan, not the sum of all plans. Sandbox ports are reserved while a sandbox exists. The scenarios with two plans gained the most: −29 % (latency) and −17 % (bad deploy).
+* **Monitoring checks every 5 s** (was 10 s, in the commerce YAML). The thresholds and the two confirming checks are unchanged.
+* **Tried and rejected: shorter verification waits.** With a 1 s pause the SLO check ran while the services were still reconnecting. It reported a partial recovery, and the agents restarted healthy services. Verification (17.5 s) stays as it is, because it is what prevents a false "recovered".

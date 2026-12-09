@@ -87,3 +87,4 @@ class IncidentRecord(IncidentState):
     detected_at: str
     updated_at: str
     resolved_at: str | None = None
+    first_bad_at: str | None = None  # Monitoring's first failing check of the streak that opened the incident

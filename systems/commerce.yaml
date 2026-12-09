@@ -8,7 +8,7 @@ prometheus_url: http://127.0.0.1:9090
 
 # Thresholds used by the Monitoring Agent.
 monitoring:
-  interval_s: 10          # seconds between checks
+  interval_s: 5           # seconds between checks (Prometheus scrapes every 5 s; was 10: the second, confirming check came 10 s after the first)
   window: 30s             # Prometheus range window (Prometheus scrapes every 5s)
   error_rate_threshold: 0.2   # >20% 5xx responses => faulty
   p95_latency_s: 1.0      # p95 above 1s => faulty
@@ -140,7 +140,8 @@ tracing:
 verification:
   endpoint: http://127.0.0.1:8100/checkout-test
   expected_status: 200
-  settle_s: 3          # pause after a recovery action
+  settle_s: 3          # pause after a recovery action. Measured (MTTR profiling, 9 Dec 2026): 1 s is too short; the SLO check then
+                       # starts while the services still reconnect, reads those errors as a breach and restarts healthy services
   timeout_s: 30        # keep checking this long before declaring failure
   interval_s: 2
   required_passes: 2   # consecutive healthy checks needed
@@ -159,7 +160,7 @@ simulation:
   requests: 20
   max_error_rate: 0.05
   max_candidates: 3
-  max_parallel: 1
+  max_parallel: 3                   # the candidate plans are simulated side by side, one sandbox each (was 1: one after the other)
   plan_timeout_s: 150
   total_timeout_s: 420
   on_unsupported: proceed           # nothing could be simulated -> the unchanged pipeline (Safety, risk, approval) runs, and the report says so

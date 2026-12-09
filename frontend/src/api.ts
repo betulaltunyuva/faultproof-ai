@@ -91,6 +91,8 @@ export interface Incident {
   detected_at: string
   updated_at: string
   resolved_at: string | null
+  /** Monitoring's first failing check of the streak that opened the incident (older records: absent). */
+  first_bad_at?: string | null
 }
 
 export type Json = Record<string, unknown>

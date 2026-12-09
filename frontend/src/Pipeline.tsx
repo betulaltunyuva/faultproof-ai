@@ -1,7 +1,7 @@
 import { Check, Loader2, Minus, ShieldAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { api, type AgentDecision, type Incident } from './api'
-import { derivePipeline, STAGE_LABEL, STEP_TONE, STEP_WORD, type PipelineStep } from './agentPipeline'
+import { derivePipeline, pipelineTiming, STAGE_LABEL, STEP_TONE, STEP_WORD, type PipelineStep } from './agentPipeline'
 import { Skeleton } from './ui'
 import { TONE_TEXT } from './tones'
 import { usePoll } from './usePoll'
@@ -27,25 +27,44 @@ const fmtDur = (s: number | null) => (s == null ? '' : s < 10 ? `${s.toFixed(1)}
 
 /** The agents (and the sandbox simulation) as a strip (a column on narrow screens): state, time taken and a one-line result for each. */
 export function Pipeline({ steps, compact = false }: { steps: PipelineStep[]; compact?: boolean }) {
+  const timing = pipelineTiming(steps)
+  const running = steps.some((s) => s.state === 'running')
+  const isLongest = (s: PipelineStep) => !running && timing?.longest === s
   return (
-    <ol className="grid gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7" aria-label="Agent pipeline">
-      {steps.map((s) => {
-        const tone = STEP_TONE(s)
-        const word = s.blocked ? 'Blocked' : STEP_WORD[s.state]
-        return (
-          <li key={s.stage} className={`relative overflow-hidden rounded-lg border p-2.5 transition-colors ${BOX[tone]} ${s.state === 'skipped' ? 'opacity-60' : ''}`} aria-label={`${STAGE_LABEL[s.stage]}: ${word}`}>
-            <span className={`absolute inset-x-0 top-0 h-0.5 ${BAR[tone]} ${s.state === 'running' ? 'animate-pulse' : ''}`} />
-            <div className="truncate text-sm font-semibold text-slate-100" title={STAGE_LABEL[s.stage]}>{STAGE_LABEL[s.stage]}</div>
-            <div className="mt-1 flex items-center gap-1.5 text-xs">
-              <StateIcon step={s} />
-              <span className={TONE_TEXT[tone]}>{word}</span>
-              {s.durationS != null && s.state !== 'skipped' && <span className="tabular-nums text-slate-500">{fmtDur(s.durationS)}</span>}
-            </div>
-            {!compact && <p className="mt-1.5 min-h-8 break-words text-xs leading-snug text-slate-300">{s.summary || (s.state === 'pending' ? '' : s.state === 'skipped' ? 'Not reached' : '')}</p>}
-          </li>
-        )
-      })}
-    </ol>
+    <div>
+      <ol className="grid gap-2 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-7" aria-label="Agent pipeline">
+        {steps.map((s) => {
+          const tone = STEP_TONE(s)
+          const word = s.blocked ? 'Blocked' : STEP_WORD[s.state]
+          return (
+            <li key={s.stage} className={`relative overflow-hidden rounded-lg border p-2.5 transition-colors ${BOX[tone]} ${s.state === 'skipped' ? 'opacity-60' : ''}`} aria-label={`${STAGE_LABEL[s.stage]}: ${word}`}>
+              <span className={`absolute inset-x-0 top-0 h-0.5 ${BAR[tone]} ${s.state === 'running' ? 'animate-pulse' : ''}`} />
+              <div className="truncate text-sm font-semibold text-slate-100" title={STAGE_LABEL[s.stage]}>{STAGE_LABEL[s.stage]}</div>
+              <div className="mt-1 flex items-center gap-1.5 text-xs">
+                <StateIcon step={s} />
+                <span className={TONE_TEXT[tone]}>{word}</span>
+                {s.durationS != null && s.state !== 'skipped' && (
+                  <span className={`tabular-nums ${isLongest(s) ? 'font-semibold text-amber-300' : 'text-slate-500'}`} title={isLongest(s) ? 'The longest step of this recovery' : undefined}>
+                    {fmtDur(s.durationS)}
+                  </span>
+                )}
+              </div>
+              {!compact && <p className="mt-1.5 min-h-8 break-words text-xs leading-snug text-slate-300">{s.summary || (s.state === 'pending' ? '' : s.state === 'skipped' ? 'Not reached' : '')}</p>}
+            </li>
+          )
+        })}
+      </ol>
+      {timing && (
+        <p className="mt-2 text-xs text-slate-400" aria-label="Pipeline timing">
+          {running ? 'Elapsed so far' : 'Total of the steps'}: <span className="font-semibold tabular-nums text-slate-200">{fmtDur(timing.totalS)}</span>
+          {!running && timing.longest && (
+            <>
+              {' '}· longest: <span className="font-semibold text-amber-300">{STAGE_LABEL[timing.longest.stage]}</span> ({fmtDur(timing.longest.durationS)})
+            </>
+          )}
+        </p>
+      )}
+    </div>
   )
 }
 

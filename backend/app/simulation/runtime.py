@@ -61,10 +61,17 @@ class SandboxRuntime(Protocol):
     async def leftovers(self) -> list[str]: ...
 
 
+_RESERVED: set[int] = set()  # ports handed to a sandbox that still exists: sandboxes created side by side never get the same port
+
+
 def _free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+    while True:
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = int(s.getsockname()[1])
+        if port not in _RESERVED:
+            _RESERVED.add(port)
+            return port
 
 
 class DockerComposeRuntime:
@@ -72,6 +79,7 @@ class DockerComposeRuntime:
         self._root = (repo_root or REPO_ROOT).resolve()
         self._timeout = command_timeout_s
         self._files: dict[str, tuple[Path, SimulationConfig]] = {}
+        self._ports: dict[str, set[int]] = {}  # project -> its reserved ports (released when the sandbox is removed)
 
     # --- guards ----------------------------------------------------------------------------------
 
@@ -122,6 +130,7 @@ class DockerComposeRuntime:
         file = self._compose_file(config)
         self._files[project] = (file, config)
         ports = {sid: _free_port() for sid in http_services}
+        self._ports[project] = set(ports.values())
         env = {port_variable(config.services[sid]): str(port) for sid, port in ports.items()}
         try:
             await self._run(*self._compose(project, file, "up", "-d", "--no-build", "--pull", "never"), env=env, timeout=config.startup_timeout_s)
@@ -151,6 +160,7 @@ class DockerComposeRuntime:
         """Remove containers, network and volumes of one sandbox. True only if nothing of it is left."""
         self._check_project(project)
         known = self._files.pop(project, None)
+        _RESERVED.difference_update(self._ports.pop(project, set()))
         try:
             if known is not None:
                 await self._run(*self._compose(project, known[0], "down", "-v", "--remove-orphans", "-t", "2"), timeout=60)

@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS incidents (
     service_first_seen  TEXT NOT NULL DEFAULT '{}',
     async_state         TEXT,
     rca_state           TEXT,
+    first_bad_at        TEXT,           -- Monitoring's first failing check of the streak that opened the incident (detected_at - first_bad_at = confirmation time)
     detected_at         TEXT NOT NULL,
     updated_at          TEXT NOT NULL,
     resolved_at         TEXT

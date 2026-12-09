@@ -76,6 +76,9 @@ class IncidentRepository:
                     if "async_state" not in incident_columns:  # databases from before async failure intelligence keep every row
                         conn.execute("ALTER TABLE incidents ADD COLUMN async_state TEXT")
                         conn.commit()
+                    if "first_bad_at" not in incident_columns:  # databases from before the per-stage timeline keep every row
+                        conn.execute("ALTER TABLE incidents ADD COLUMN first_bad_at TEXT")
+                        conn.commit()
                     if "diagnosis_source" not in incident_columns:
                         conn.execute("ALTER TABLE incidents ADD COLUMN diagnosis_source TEXT NOT NULL DEFAULT 'llm'")
                         conn.commit()
@@ -84,17 +87,17 @@ class IncidentRepository:
         conn.row_factory = sqlite3.Row
         return conn
 
-    def create(self, system_id: str, affected_services: list[str], symptoms: list[str], now: str) -> IncidentRecord:
+    def create(self, system_id: str, affected_services: list[str], symptoms: list[str], now: str, first_bad_at: str | None = None) -> IncidentRecord:
         with closing(self._connect()) as conn, conn:
             cur = conn.execute(
                 """
-                INSERT INTO incidents (incident_id, system_id, affected_services, symptoms, detected_at, updated_at, service_first_seen)
+                INSERT INTO incidents (incident_id, system_id, affected_services, symptoms, detected_at, updated_at, service_first_seen, first_bad_at)
                 VALUES (
                     (SELECT printf('INC-%03d', COALESCE(MAX(seq), 0) + 1) FROM incidents),
-                    ?, ?, ?, ?, ?, ?
+                    ?, ?, ?, ?, ?, ?, ?
                 )
                 """,
-                (system_id, json.dumps(affected_services), json.dumps(symptoms), now, now, json.dumps({s: now for s in affected_services})),
+                (system_id, json.dumps(affected_services), json.dumps(symptoms), now, now, json.dumps({s: now for s in affected_services}), first_bad_at),
             )
             row = conn.execute("SELECT * FROM incidents WHERE seq = ?", (cur.lastrowid,)).fetchone()
         return _to_record(row)

@@ -239,6 +239,40 @@ async def test_two_alternatives_are_compared_and_the_better_one_is_chosen_with_r
     assert len(rig.runtime.created) == 3 and set(rig.runtime.created) == set(rig.runtime.destroyed)  # one sandbox per plan, all removed
 
 
+async def test_alternatives_are_simulated_side_by_side_up_to_max_parallel_with_the_same_result() -> None:
+    """MTTR: the candidate plans are independent (one sandbox each), so they run in parallel; the ranking and decision do not change."""
+    plans = [plan("P1", ("restart", "demo-gateway")), plan("P2", ("restart", "demo-order")), plan("P3", ("rollback_config", "demo-order"))]
+    for parallel, limit in ((1, 1), (2, 2), (3, 3), (5, 3)):
+        rig = Rig(Plant(chaos={"order": 1.0}), create_delay_s=0.2)
+        rig.sim._slots = asyncio.Semaphore(parallel)
+        live, peak = set(), 0
+        create, destroy = rig.runtime.create, rig.runtime.destroy
+
+        async def counting_create(project: str, *a: Any, _create=create, **k: Any) -> Sandbox:
+            nonlocal peak
+            live.add(project)
+            peak = max(peak, len(live))
+            return await _create(project, *a, **k)
+
+        async def counting_destroy(project: str, _destroy=destroy) -> bool:
+            live.discard(project)
+            return await _destroy(project)
+
+        rig.runtime.create, rig.runtime.destroy = counting_create, counting_destroy  # type: ignore[method-assign]
+        report = await rig.run(plans)
+        assert peak == limit  # sandboxes that existed at the same time: never more than max_parallel, and as many as there are plans
+        assert {p.plan_id: p.status for p in report.plans} == {"P1": "FAILED", "P2": "RECOVERED", "P3": "RECOVERED"}
+        assert report.selected_plan_id == "P3" and set(rig.runtime.created) == set(rig.runtime.destroyed) and len(rig.runtime.created) == 3 and not live
+
+
+def test_sandbox_ports_are_never_handed_out_twice_while_in_use() -> None:
+    from app.simulation import runtime
+
+    ports = [runtime._free_port() for _ in range(50)]
+    assert len(set(ports)) == 50
+    runtime._RESERVED.difference_update(ports)
+
+
 def test_ranking_prefers_success_then_risk_then_side_effects_and_never_invents_missing_numbers() -> None:
     def sim(pid: str, status: str, risk: int | None, effects: int = 0, time_s: float | None = None) -> PlanSimulation:
         return PlanSimulation(plan_id=pid, label=pid, status=status, risk_points=risk, side_effects=["x"] * effects, recovery_time_s=time_s)  # type: ignore[arg-type]

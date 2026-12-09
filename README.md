@@ -173,6 +173,8 @@ security lab · AI failure resilience (quota, timeouts, fallback) · realistic f
 connection-pool exhaustion, memory leak with OOM; a deploy is modelled as an in-image version switch, so a restart does not undo it).
 Learned anomaly detection (scikit-learn: per-service learned baseline + Isolation Forest) runs next to the thresholds in shadow mode; measured
 on the real system it found 5 of 5 injected faults against 2 of 5 for the thresholds, with no false alarm, and the ablation says honestly which part does the work.
+Recovery time is profiled per stage (`GET /api/incidents/{id}/timeline`, shown in the dashboard's agent pipeline): simulating the candidate plans side by side and
+a 5 s monitoring cadence cut the median MTTR from 72.7 s to 63.5 s (−13 %, up to −29 % when two plans are simulated) with the same actions and 12/12 recoveries ([report](docs/MTTR_REPORT.md)).
 Each is described, with what was verified and how, in [docs/FEATURES.md](docs/FEATURES.md).
 
 ---
