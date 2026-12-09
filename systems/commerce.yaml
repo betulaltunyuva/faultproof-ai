@@ -15,6 +15,16 @@ monitoring:
   min_requests: 5         # ignore rates computed from fewer requests in the window
   confirm_checks: 2       # consecutive bad checks before an incident is opened
   resolve_checks: 3       # consecutive clean checks before it is marked resolved
+  # Learned anomaly detection next to the thresholds: per service, a learned normal range + an Isolation Forest, trained on this system's own
+  # healthy Prometheus history (incident periods and threshold breaches left out). Results: docs/ANOMALY_DETECTION_REPORT.md.
+  anomaly:
+    enabled: true
+    detect: false           # shadow mode: every cycle is scored and shown at /api/systems/commerce-demo/anomaly, but no incident is opened from it
+    train_lookback_s: 3600
+    min_train_samples: 60
+    retrain_s: 600
+    min_error_ratio_change: 0.02   # 2 points of 5xx share above the usual level
+    min_latency_change_s: 0.05     # 50 ms of p95 above the usual level
 
 # Limits for the Orchestrator / Diagnosis Agent.
 analysis:

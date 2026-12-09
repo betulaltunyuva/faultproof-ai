@@ -6,3 +6,5 @@ pyyaml==6.0.2
 python-dotenv==1.2.4
 langgraph==1.2.24
 networkx==3.6.1
+scikit-learn==1.9.1  # Isolation Forest anomaly detection (Monitoring, optional per system)
+numpy==2.4.6

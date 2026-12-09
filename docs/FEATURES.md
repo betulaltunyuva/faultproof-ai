@@ -202,3 +202,25 @@ Three failures that a restart or a config reset handles very differently. Chaos 
   In a measured memory-leak run the predictive warning (`memory_usage_ratio`, order at 93% of its limit) was raised **56 s before** the incident. The 7 earlier lab scenarios were re-run after this change and all ended as expected.
 * Limits: the simulator cannot reproduce memory growth (such plans end *not simulated*); a "deploy" is only a version switch, not a real image rollout.
 
+
+## 15. Learned anomaly detection next to the thresholds (scikit-learn)
+
+Systems can turn on `monitoring.anomaly` in their YAML. For every service, the Monitoring Agent then learns what *normal* looks like from the system's own healthy Prometheus history: the 5xx share, the p95 latency and the request rate over the monitoring window. Periods with an incident and samples that breach a threshold are left out. The models are re-fitted every 10 minutes. Nothing in the code knows what the system does. Two learned parts:
+
+* a **learned normal range** per health signal: an upper fence Q3 + 3·IQR of the healthy history, plus a minimum change (2 points of 5xx share, 50 ms of p95). Quartiles are used, not a high percentile, because a fault that went unnoticed is still in the history. This was found on the live system: a few minutes of earlier sub-threshold faults made a 99th-percentile limit call +250 ms "normal".
+* an **Isolation Forest** over the three signals together, for unusual *combinations*.
+
+Only *higher* errors or latency count. A load change alone is never a fault. With `detect: true` an anomaly is a Monitoring finding like a threshold breach. With `detect: false` (**shadow mode**, how the commerce system runs it) every cycle is scored and shown at `GET /api/systems/{id}/anomaly`, but no incident is opened from it.
+
+**Measured** (`scripts/anomaly_benchmark.py`, a recording of the real Docker commerce system replayed through both detectors; full table in [ANOMALY_DETECTION_REPORT.md](ANOMALY_DETECTION_REPORT.md)):
+
+| Detector | Faults found | Subtle faults (below the thresholds) | False alarms in 18 min of healthy traffic (incl. a 3x load change) |
+|---|---|---|---|
+| Static thresholds | 2 / 5 | 0 / 3 | 0 |
+| Learned detector | 5 / 5 | 3 / 3 | 0 |
+
+The learned detector found the subtle faults (+250 ms latency, 8 % errors, +150 ms with 5 % errors) in 19–27 s. On the two faults both detectors found, it took 21 s and 18 s; the thresholds took 21 s and 28 s.
+
+**What the ablation shows (honestly).** On this recording the learned per-service baseline does all the work: alone it finds the same 5 of 5. **The Isolation Forest alone finds 1 of 5.** It cannot extrapolate: beyond the training data, 70 ms and 3 s get the same score. And the 5xx share was always 0 in training, so the forest has nothing to split on. A One-Class SVM alone matched the baseline; no model beat it. A model could only add something where normal depends on context (latency that is fine at high load but not at low load). The demo services do not slow down at 3x load, so that remains untested. Limits: one recording of one regular demo system, and only 18 minutes of healthy observation.
+
+**Live check (shadow mode, 9 Dec 2026).** The backend trained on the last hour of the running commerce system (256–279 samples per service). In healthy traffic it judged all three services normal. Under an injected +250 ms latency on inventory, it judged all three services anomalous (p95 487 ms against a learned limit of 5–50 ms) while the 1 s threshold stayed silent, and no incident was opened.

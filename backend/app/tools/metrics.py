@@ -15,17 +15,21 @@ class MetricsSnapshot:
     dependencies_down: list[tuple[str, str]] = field(default_factory=list)  # (service, dependency)
 
 
-async def collect_metrics(prometheus: PrometheusClient, window: str) -> MetricsSnapshot:
-    """Query request counts, 5xx counts, p95 latency and failed dependencies. Raises PrometheusError."""
-    queries = {
+def request_queries(window: str) -> dict[str, str]:
+    """PromQL of the per-service request signals over ``window`` (instant or range). Shared with the anomaly detector, so training and scoring see the same numbers."""
+    return {
         "requests": f"sum by (service) (increase(http_requests_total[{window}]))",
         "errors": f'sum by (service) (increase(http_requests_total{{status=~"5.."}}[{window}]))',
         "p95": (
             "histogram_quantile(0.95, sum by (service, le) "
             f"(rate(http_request_duration_seconds_bucket[{window}])))"
         ),
-        "deps": "dependency_up == 0",
     }
+
+
+async def collect_metrics(prometheus: PrometheusClient, window: str) -> MetricsSnapshot:
+    """Query request counts, 5xx counts, p95 latency and failed dependencies. Raises PrometheusError."""
+    queries = {**request_queries(window), "deps": "dependency_up == 0"}
     results = {name: await prometheus.query(q) for name, q in queries.items()}
     return MetricsSnapshot(
         requests={m["service"]: v for m, v in results["requests"] if "service" in m},
@@ -37,4 +41,4 @@ async def collect_metrics(prometheus: PrometheusClient, window: str) -> MetricsS
     )
 
 
-__all__ = ["MetricsSnapshot", "PrometheusError", "collect_metrics"]
+__all__ = ["MetricsSnapshot", "PrometheusError", "collect_metrics", "request_queries"]

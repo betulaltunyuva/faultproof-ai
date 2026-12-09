@@ -1,4 +1,4 @@
-"""Monitoring Agent: threshold-based detection of failures; opens and updates incidents.
+"""Monitoring Agent: threshold-based detection of failures (plus an optional learned anomaly detector); opens and updates incidents.
 
 It only observes. It does not look for root causes (that is the Diagnosis Agent's job):
 symptoms are plain observations such as "5xx rate 100%" or "dependency redis unreachable".
@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 
 import httpx
 
+from app.anomaly import AnomalyMonitor, incident_periods
 from app.database.incidents import IncidentRepository
 from app.schemas.system import MonitoringConfig, SystemConfig, SystemStatus
 from app.tools.health import probe_system
@@ -44,8 +45,9 @@ def evaluate(
     metrics: MetricsSnapshot | None,
     slo_findings: dict[str, list[str]] | None = None,
     async_findings: dict[str, list[str]] | None = None,
+    anomaly_findings: dict[str, list[str]] | None = None,
 ) -> dict[str, list[str]]:
-    """Pure detection logic. Returns ``{service_id: [symptoms]}`` for services over a threshold (or in a confirmed SLO breach)."""
+    """Pure detection logic. Returns ``{service_id: [symptoms]}`` for services over a threshold (or in a confirmed SLO breach, or anomalous to a learned model)."""
     findings: dict[str, list[str]] = {}
 
     def add(service_id: str, symptom: str) -> None:
@@ -73,7 +75,7 @@ def evaluate(
             if service_id in known:
                 add(service_id, f"dependency '{dependency}' unreachable (dependency_up=0)")
 
-    for extra in (slo_findings, async_findings):
+    for extra in (slo_findings, async_findings, anomaly_findings):
         for service_id, symptoms in (extra or {}).items():
             if service_id in known:
                 for symptom in symptoms:
@@ -117,6 +119,11 @@ class MonitoringAgent:
         self.predictive: PredictiveMonitor | None = (
             PredictiveMonitor(system, predictive_store or PredictiveStore(repo.db_path), prom=self._prometheus, recheck=self._health_states)
             if pred is not None and pred.enabled and self._prometheus is not None else None
+        )
+        # Learned anomaly detection next to the thresholds (off unless the system turns it on).
+        self.anomaly: AnomalyMonitor | None = (
+            AnomalyMonitor(system, self._prometheus, lambda now: incident_periods(repo, system.system_id, now))
+            if self.config.anomaly.enabled and self._prometheus is not None else None
         )
 
     async def _collect_metrics(self) -> MetricsSnapshot | None:
@@ -162,6 +169,15 @@ class MonitoringAgent:
         confirmed = {k for k, n in self._async_streak.items() if n >= cfg.confirm}
         return confirmed_async_findings(report, confirmed) if cfg.detect else {}
 
+    async def _anomaly_findings(self, metrics: MetricsSnapshot | None) -> dict[str, list[str]]:
+        if self.anomaly is None:
+            return {}
+        try:
+            return await self.anomaly.findings(metrics)
+        except Exception as exc:  # noqa: BLE001 - a broken model must not stop threshold detection
+            log.warning("%s: anomaly detection skipped: %s", self.system.system_id, exc)
+            return {}
+
     async def _health_states(self) -> dict[str, str]:
         """Read-only re-check used when a warning appears."""
         status = await probe_system(self._http, self.system)
@@ -205,7 +221,7 @@ class MonitoringAgent:
     async def _check_once(self) -> CheckResult:
         health = await probe_system(self._http, self.system)
         metrics = await self._collect_metrics()
-        findings = evaluate(self.system, self.config, health, metrics, await self._slo_findings(), await self._async_findings())
+        findings = evaluate(self.system, self.config, health, metrics, await self._slo_findings(), await self._async_findings(), await self._anomaly_findings(metrics))
         now = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
         open_incident = self._repo.get_open(self.system.system_id)
 

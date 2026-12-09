@@ -7,7 +7,7 @@ Back to the [README](../README.md).
 | Agent | Role | How it decides |
 |---|---|---|
 | **Orchestrator** | Runs the incident workflow, passes each agent's output to the next, records every step by incident id, bounds retries. | LangGraph state machine |
-| **Monitoring** | Reads error rate, p95 latency and health from Prometheus and health checks; opens an incident only after consecutive bad checks; resolves it after consecutive clean checks. | Thresholds from YAML |
+| **Monitoring** | Reads error rate, p95 latency and health from Prometheus and health checks; opens an incident only after consecutive bad checks; resolves it after consecutive clean checks. Optionally also a learned detector (Isolation Forest + learned normal range per service, trained on the system's own healthy history; `monitoring.anomaly`). | Thresholds from YAML; learned models (scikit-learn), no LLM |
 | **Diagnosis** | Ranks root-cause candidates from logs, metrics and the dependency graph. Every claim cites **evidence ids** (e.g. `inventory-LOG-11`, `metric:inventory:dependency_up:redis`) and lists its **uncertainties**. Citing evidence that was not collected rejects the output. | LLM (Gemini) + NetworkX |
 | **Planning** | Proposes recovery options (restart, roll back a test/fault configuration, or deliberately do nothing) and records whether each is allowed for the target service. It never executes anything. | LLM |
 | **Safety** | Checks the proposed action against predefined policies; fails closed. | **Rules only — the LLM has no say** |

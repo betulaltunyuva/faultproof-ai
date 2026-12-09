@@ -90,7 +90,7 @@ backend\.venv\Scripts\python.exe scriptsun_ablation.py --provider mock --reps 1
 backend\.venv\Scripts\python.exe scriptsun_ablation.py --provider gemini --reps 3 --label ablation-gemini
 
 # rebuild the reports from the stored results
-backend\.venv\Scripts\python.exe scriptsblation_report.py --labels ablation-gemini
+backend\.venv\Scripts\python.exe scripts\ablation_report.py --labels ablation-gemini
 ```
 
 Measured per system: detection precision/recall, root cause Top-1/Top-3, MTTD (mean and median), time to verified recovery,

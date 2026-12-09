@@ -1,0 +1,178 @@
+{
+ "dataset": "experiments/datasets/anomaly_20261209T163553Z.json",
+ "recorded": "2026-12-09T16:35:53+00:00",
+ "interval_s": 10.0,
+ "window": "30s",
+ "confirm_checks": 2,
+ "thresholds": {
+  "error_rate": 0.2,
+  "p95_latency_s": 1.0
+ },
+ "training": {
+  "minutes": 15.0,
+  "samples": {
+   "gateway": 90,
+   "order": 90,
+   "inventory": 90
+  },
+  "models": [
+   "gateway",
+   "inventory",
+   "order"
+  ],
+  "no_model": {
+   "redis": "insufficient healthy history: 0 samples (needs 60)"
+  },
+  "config": {
+   "enabled": true,
+   "detect": false,
+   "train_lookback_s": 3600.0,
+   "step_s": null,
+   "min_train_samples": 60,
+   "retrain_s": 600.0,
+   "exclude_recent_s": 60.0,
+   "contamination": 0.01,
+   "n_estimators": 200,
+   "min_error_ratio_change": 0.02,
+   "min_latency_change_s": 0.05
+  }
+ },
+ "learned_ranges": {
+  "gateway": {
+   "error_ratio": 0.0,
+   "p95_latency_s": 0.0245
+  },
+  "order": {
+   "error_ratio": 0.0,
+   "p95_latency_s": 0.0277
+  },
+  "inventory": {
+   "error_ratio": 0.0,
+   "p95_latency_s": 0.0049
+  }
+ },
+ "faults": [
+  {
+   "label": "inventory +250 ms latency",
+   "severity": "subtle",
+   "service": "inventory",
+   "threshold": null,
+   "learned": 19.3,
+   "learned_by": {
+    "range": [
+     "gateway",
+     "inventory",
+     "order"
+    ],
+    "forest": []
+   },
+   "forest_only": null,
+   "combined": 19.3,
+   "baseline_only": 19.3,
+   "svm_alone": 19.3,
+   "lof_alone": null,
+   "elliptic_alone": 19.3
+  },
+  {
+   "label": "order 8 % errors",
+   "severity": "subtle",
+   "service": "order",
+   "threshold": null,
+   "learned": 26.7,
+   "learned_by": {
+    "range": [
+     "gateway",
+     "order"
+    ],
+    "forest": []
+   },
+   "forest_only": null,
+   "combined": 26.7,
+   "baseline_only": 26.7,
+   "svm_alone": 26.7,
+   "lof_alone": 26.7,
+   "elliptic_alone": null
+  },
+  {
+   "label": "gateway +150 ms and 5 % errors",
+   "severity": "subtle",
+   "service": "gateway",
+   "threshold": null,
+   "learned": 24.1,
+   "learned_by": {
+    "range": [
+     "gateway"
+    ],
+    "forest": []
+   },
+   "forest_only": null,
+   "combined": 24.1,
+   "baseline_only": 24.1,
+   "svm_alone": 24.1,
+   "lof_alone": null,
+   "elliptic_alone": 24.1
+  },
+  {
+   "label": "inventory +1500 ms latency",
+   "severity": "obvious",
+   "service": "inventory",
+   "threshold": 20.8,
+   "learned": 20.8,
+   "learned_by": {
+    "range": [
+     "gateway",
+     "inventory",
+     "order"
+    ],
+    "forest": []
+   },
+   "forest_only": 30.8,
+   "combined": 20.8,
+   "baseline_only": 20.8,
+   "svm_alone": 20.8,
+   "lof_alone": null,
+   "elliptic_alone": 20.8
+  },
+  {
+   "label": "order 50 % errors",
+   "severity": "obvious",
+   "service": "order",
+   "threshold": 27.5,
+   "learned": 17.5,
+   "learned_by": {
+    "range": [
+     "gateway",
+     "order"
+    ],
+    "forest": []
+   },
+   "forest_only": null,
+   "combined": 17.5,
+   "baseline_only": 17.5,
+   "svm_alone": 17.5,
+   "lof_alone": 17.5,
+   "elliptic_alone": null
+  }
+ ],
+ "clean_minutes": 17.7,
+ "false_alarms": {
+  "threshold": 0,
+  "learned": 0,
+  "forest_only": 0,
+  "combined": 0,
+  "baseline_only": 0,
+  "svm_alone": 0,
+  "lof_alone": 0,
+  "elliptic_alone": 0
+ },
+ "false_alarm_details": {
+  "threshold": [],
+  "learned": [],
+  "forest_only": [],
+  "combined": [],
+  "baseline_only": [],
+  "svm_alone": [],
+  "lof_alone": [],
+  "elliptic_alone": []
+ }
+}

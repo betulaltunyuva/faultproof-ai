@@ -85,6 +85,7 @@ def create_app(
             app.state.chaos = lab
             await lab.recover_stale()
         tasks: list[asyncio.Task[None]] = []
+        app.state.monitors = {}  # system id -> MonitoringAgent (read by the anomaly endpoint)
         orchestrator: Orchestrator | None = None
         provider: LLMProvider | None = None
         if start_monitoring:
@@ -126,6 +127,7 @@ def create_app(
                         system, app.state.http, app.state.incidents, on_incident_opened=orchestrator.schedule, on_incident_updated=orchestrator.reanalyze_if_new,
                         predictive_store=app.state.predictive_store,
                     )
+                    app.state.monitors[system.system_id] = agent
                     tasks.append(asyncio.create_task(agent.run_forever(), name=f"monitoring-{system.system_id}"))
         yield
         if lab is not None:

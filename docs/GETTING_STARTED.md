@@ -120,6 +120,7 @@ It is described only by [`systems/file_processing.yaml`](../systems/file_process
 | GET | `/api/chaos/status`, `/api/chaos/scenarios`, `/api/chaos/experiments[/{id}]`, `.../export?format=json\|csv` | Chaos Lab (read) |
 | POST | `/api/chaos/experiments`, `/api/chaos/experiments/{id}/stop` | Start / stop an allow-listed experiment. **Needs `FAULTPROOF_CHAOS_LAB=1`, local machine or `X-Lab-Token`, no foreign `Origin`** |
 | GET | `/api/experiments/ablation[/{name}]` | Generated ablation studies |
+| GET | `/api/systems/{id}/anomaly` | Learned anomaly detection: models, training samples, latest verdict per service (read-only) |
 
 The table lists the main endpoints; the advanced features add more (see [FEATURES.md](FEATURES.md)). Every endpoint that changes
 state is guarded: Chaos Lab and Security Lab runs (`FAULTPROOF_CHAOS_LAB=1`, local machine or `X-Lab-Token`), approvals,
@@ -139,6 +140,10 @@ backend\.venv\Scripts\python.exe scripts\phase4_completion_test.py --provider mo
 # REAL integration of the advanced features: really stops Redis / injects faults through the Chaos Lab API (mock LLM, no quota)
 backend\.venv\Scripts\python.exe scripts\chaos_lab_integration_test.py --scenarios redis_down,inventory_error_injection
 # (network scenarios: docker compose -f compose.yaml -f compose.chaos.yaml up -d first)
+
+# Learned anomaly detection vs. thresholds: record ~45 min on the real commerce system (backend stopped), or replay the committed dataset
+backend\.venv\Scripts\python.exe scripts\anomaly_benchmark.py run
+backend\.venv\Scripts\python.exe scripts\anomaly_benchmark.py evaluate experiments\datasets\anomaly_<time>.json
 ```
 
 The unit tests never touch Docker or the network: Docker, Jaeger, Toxiproxy, Gemini and the recovery executor are fakes there.
@@ -151,10 +156,10 @@ Exit code 1 when any case did not behave as expected.
 
 ```powershell
 docker compose -f compose.yaml -f compose.chaos.yaml -f compose.fileproc.yaml up -d --build
-backend\.venv\Scripts\python.exe scriptscceptance.py --list     # what would run
-backend\.venv\Scripts\python.exe scriptscceptance.py --quick    # one case per group, about 15-20 minutes
-backend\.venv\Scripts\python.exe scriptscceptance.py            # everything, about 2 hours
-backend\.venv\Scripts\python.exe scriptscceptance.py --suite resilience
+backend\.venv\Scripts\python.exe scripts\acceptance.py --list     # what would run
+backend\.venv\Scripts\python.exe scripts\acceptance.py --quick    # one case per group, about 15-20 minutes
+backend\.venv\Scripts\python.exe scripts\acceptance.py            # everything, about 2 hours
+backend\.venv\Scripts\python.exe scripts\acceptance.py --suite resilience
 ```
 
 Groups: **commerce** (every Chaos Lab scenario, including the realistic faults), **fileproc** (6 scenarios; a scripted operator

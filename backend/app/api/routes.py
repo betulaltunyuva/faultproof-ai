@@ -20,6 +20,7 @@ from app.api.rca import router as rca_router
 from app.api.predictive import router as predictive_router
 from app.api.slo import router as slo_router
 from app.api.adaptive import router as adaptive_router
+from app.api.anomaly import router as anomaly_router
 from app.api.crosssystem import router as crosssystem_router
 from app.api.reliability import router as reliability_router
 from app.api.strategy import router as strategy_router
@@ -43,6 +44,7 @@ router.include_router(simulation_router)
 router.include_router(security_router)
 router.include_router(strategy_router)
 router.include_router(adaptive_router)
+router.include_router(anomaly_router)
 router.include_router(crosssystem_router)
 router.include_router(reliability_router)
 router.include_router(orchestration_router)

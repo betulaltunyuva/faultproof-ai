@@ -40,6 +40,26 @@ class VerificationConfig(BaseModel):
     )
 
 
+class AnomalyConfig(BaseModel):
+    """Learned anomaly detection (Isolation Forest) next to the thresholds. Off unless a system turns it on.
+
+    One model per service learns what NORMAL looks like from the system's own healthy history (5xx share, p95 latency and request rate
+    together); open incidents and threshold breaches are left out of the training data. Nothing here knows what the system does.
+    """
+
+    enabled: bool = False
+    detect: bool = Field(True, description="An anomaly is a Monitoring finding (counted like a threshold breach). False: scored and reported only (shadow mode).")
+    train_lookback_s: float = Field(3600.0, ge=300, description="History the models learn from (read from Prometheus).")
+    step_s: float | None = Field(None, gt=0, description="Spacing of the training samples (default: the monitoring interval).")
+    min_train_samples: int = Field(60, ge=20, description="Fewer healthy samples for a service: no model, no verdict for it.")
+    retrain_s: float = Field(600.0, ge=30, description="The models are re-fitted this often from the newest history.")
+    exclude_recent_s: float = Field(60.0, ge=0, description="The newest history is not trained on (a fault that is just starting must not become 'normal').")
+    contamination: float = Field(0.01, gt=0, lt=0.5, description="Share of the training samples the model may call unusual (sets the score cut-off).")
+    n_estimators: int = Field(200, ge=10, le=1000)
+    min_error_ratio_change: float = Field(0.02, ge=0, description="The 5xx share must exceed its usual level by at least this much to count.")
+    min_latency_change_s: float = Field(0.05, ge=0, description="The p95 latency must exceed its usual level by at least this much to count.")
+
+
 class MonitoringConfig(BaseModel):
     """Thresholds and cadence for the Monitoring Agent (per system, from YAML)."""
 
@@ -50,6 +70,7 @@ class MonitoringConfig(BaseModel):
     min_requests: int = Field(5, ge=1, description="Minimum requests in the window before rates are trusted.")
     confirm_checks: int = Field(2, ge=1, description="Consecutive bad checks required to open an incident.")
     resolve_checks: int = Field(3, ge=1, description="Consecutive clean checks required to resolve an incident.")
+    anomaly: AnomalyConfig = Field(default_factory=AnomalyConfig, description="Learned anomaly detection next to the thresholds (off by default).")
 
 
 class ResourceSignal(BaseModel):
