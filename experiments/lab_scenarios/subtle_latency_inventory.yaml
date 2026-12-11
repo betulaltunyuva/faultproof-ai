@@ -1,0 +1,12 @@
+id: subtle_latency_inventory
+title: Subtle slowdown - inventory +250 ms, below every threshold
+description: >
+  /chaos latency_ms=250 on the inventory service: the p95 latency rises to about 0.5 s, half of the 1 s threshold, and no request
+  fails. The health checks stay green, the checkout succeeds and no threshold is breached: with the static thresholds alone nothing
+  happens (docs/ANOMALY_E2E_REPORT.md). The learned anomaly detection (monitoring.anomaly.detect) sees each service outside its learned
+  normal and opens the incident; Verification confirms the repair only when the detector judges the services normal again. Needs about
+  an hour of healthy traffic in Prometheus before the first run (the detector learns from it).
+category: latency
+faults:
+  - {type: chaos, service_url: "http://127.0.0.1:8102", latency_ms: 250}
+root_causes: [inventory]

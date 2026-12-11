@@ -80,6 +80,8 @@ class PlanSimulation(BaseModel):
     status: PlanStatus = "INCONCLUSIVE"
     summary: str = ""
     safety: SafetyReview | None = None
+    baseline: Metrics | None = Field(None, description="Only for a degradation (the real transaction works, a fault state was read): the sandbox's "
+                                     "own healthy measurement, the yardstick for 'reproduced' and 'repaired'.")
     before: Metrics | None = None
     after: Metrics | None = None
     step_results: list[StepResult] = Field(default_factory=list)
@@ -97,7 +99,7 @@ class PlanSimulation(BaseModel):
     finished_at: str | None = None
     duration_s: float | None = None
     phases: dict[str, float] = Field(default_factory=dict, description="Seconds per phase of this plan's simulation (start, healthy, reproduce, "
-                                     "measure_before, apply, verify, measure_after, fault_checks, cleanup), in order: where the time goes.")
+                                     "measure_baseline for a degradation, measure_before, apply, verify, measure_after, fault_checks, cleanup), in order: where the time goes.")
 
 
 class RankedPlan(BaseModel):

@@ -153,6 +153,16 @@ and removed again. Plans are ranked with reasons; only a plan that recovered the
 for real. If nothing could be simulated, the report says so and the unchanged pipeline continues (`simulation.on_unsupported`). Configure per system in `systems/*.yaml` (`simulation:`);
 details and test results: `docs/COUNTERFACTUAL_RECOVERY_REPORT.md`; real-Docker check: `backend\.venv\Scripts\python.exe scripts\simulation_docker_test.py`.
 
+**Degradations, not only failures.** A fault the learned anomaly detection finds below the thresholds leaves the transaction working, so the simulator used to
+stop at "the real system answers correctly: nothing to reproduce" and the repair went ahead without simulation evidence. Now, when the transaction works but a
+fault state can still be read from the real system, the sandbox first measures its own healthy baseline, then re-creates the fault and must be measurably
+worse than that baseline (by more than the system's own `monitoring.anomaly.min_latency_change_s` / `min_error_ratio_change`); a plan counts as recovered
+only if it brings the sandbox back within that margin of its baseline (a failed check is measured once more, so one noisy sample cannot fail a repair). If
+the sandbox does not get measurably worse, the plan stays INCONCLUSIVE and the pipeline continues as before. Live, +250 ms on inventory, 2 runs: sandbox
+p95 0.043–0.057 s normal -> 0.284–0.302 s with the fault -> 0.028–0.051 s after the plan. Both plans (`rollback_config`, restart) recovered the sandbox
+each time; the lower-risk rollback was chosen, executed on the real system and verified there; the simulation took 18–19 s. The dashboard shows the three
+measurements side by side.
+
 
 ## 10. Adversarial Agent Security Lab
 
@@ -224,6 +234,10 @@ Both rules came from a **long healthy recording** (`scripts/anomaly_soak.py`): h
 With `detect: false` (shadow mode) every cycle is scored and shown, but no incident is opened from it. The commerce system runs with `detect: true`.
 
 **End to end on the real system** (`scripts/anomaly_e2e.py`, mock LLM; [ANOMALY_E2E_REPORT.md](ANOMALY_E2E_REPORT.md)): +250 ms on inventory (p95 about 490 ms, threshold 1 s). With the thresholds only, the fault stayed on for 3 minutes and **no incident was opened**. With the learned detector deciding, **3 of 3** injections were detected in 42–43 s, diagnosed as inventory, repaired with `rollback_config` and verified in 77–83 s after the injection, and the fault was really gone (the test never removed it itself). Building this test found a real gap: Diagnosis' evidence-conflict check called a service "healthy" whenever it was below the static thresholds, so the diagnosis became inconclusive and Safety refused the repair. A service with learned-anomaly evidence is no longer called healthy there.
+
+The same fault is a Chaos Lab scenario (`subtle_latency_inventory`, one click in the dashboard). Demo rehearsal with
+`scripts/chaos_lab_integration_test.py`, 10 runs in a row: **10 of 10** detected (40.6–47.2 s), diagnosed as inventory, repaired, verified, and the
+system left clean.
 
 **Measured** (`scripts/anomaly_benchmark.py`, a recording of the real Docker commerce system with injected faults, replayed through both detectors; full table in [ANOMALY_DETECTION_REPORT.md](ANOMALY_DETECTION_REPORT.md)):
 

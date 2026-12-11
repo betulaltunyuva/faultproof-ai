@@ -67,6 +67,29 @@ class Plant:
         return httpx.Response(404)
 
 
+class SlowPlant(Plant):
+    """A degradation instead of a failure: /chaos latency_ms slows a service down, every answer is still correct (below the thresholds)."""
+
+    def __init__(self, slow: dict[str, int] | None = None) -> None:
+        super().__init__()
+        self.slow = dict(slow or {})  # service -> added latency in ms
+
+    def delay_s(self, svc: str, request: httpx.Request) -> float:
+        if request.url.path != "/checkout-test":
+            return 0.0
+        return sum(self.slow.get(s, 0) for s in CHAIN[CHAIN.index(svc):]) / 1000
+
+    def handle(self, svc: str, request: httpx.Request) -> httpx.Response:
+        if request.url.path != "/chaos":
+            return super().handle(svc, request)
+        self.requests.append((request.method, svc, request.url.path))
+        if request.method == "POST":
+            self.slow[svc] = int(json.loads(request.content).get("latency_ms") or 0)
+        elif request.method == "DELETE":
+            self.slow.pop(svc, None)
+        return httpx.Response(200, json={"error_rate": 0.0, "latency_ms": self.slow.get(svc, 0)})
+
+
 class FakeRuntime:
     def __init__(self, real: Plant, *, fail_create: bool = False, create_delay_s: float = 0.0, docker_available: bool = True, leave_junk: bool = False) -> None:
         self.plants: dict[str, Plant] = {}
@@ -82,7 +105,7 @@ class FakeRuntime:
     async def create(self, project: str, config: SimulationConfig, http_services: list[str]) -> Sandbox:
         assert PROJECT_RE.fullmatch(project)
         self.created.append(project)
-        self.plants[project] = Plant()
+        self.plants[project] = SlowPlant() if isinstance(self.real, SlowPlant) else Plant()  # a fresh, healthy copy
         if self.create_delay_s:
             await asyncio.sleep(self.create_delay_s)
         if self.fail_create:
@@ -96,6 +119,7 @@ class FakeRuntime:
         plant = self.plants[sandbox.project]
         plant.stopped.discard(service_id)
         plant.chaos.pop(service_id, None)
+        getattr(plant, "slow", {}).pop(service_id, None)
 
     async def destroy(self, project: str) -> bool:
         self.destroyed.append(project)
@@ -105,9 +129,13 @@ class FakeRuntime:
         return list(self.junk)
 
     def sandbox_transport(self) -> httpx.MockTransport:
-        def handler(request: httpx.Request) -> httpx.Response:
+        async def handler(request: httpx.Request) -> httpx.Response:
             sid, project = request.url.host.split(".")[:2]
-            return self.plants[project].handle(sid, request)
+            plant = self.plants[project]
+            delay = plant.delay_s(sid, request) if isinstance(plant, SlowPlant) else 0.0
+            if delay:
+                await asyncio.sleep(delay)
+            return plant.handle(sid, request)
 
         return httpx.MockTransport(handler)
 
@@ -404,6 +432,48 @@ async def test_a_fault_that_cannot_be_reproduced_is_inconclusive_not_a_success()
     p = by_id(report, "P1")
     assert p.status == "INCONCLUSIVE" and "could not be reproduced" in p.summary and report.reproduction is not None and report.reproduction.supported is False
     assert p.step_results == [] and report.decision == "proceed_unsimulated"  # nothing was "recovered" in a sandbox that never had the fault
+
+
+def inventory_fault() -> tuple[list[FaultState], IncidentRecord]:
+    return [FaultState(fault_id="F1", root_cause="inventory", affected_services=["inventory"])], incident(["inventory"], "inventory")
+
+
+async def test_a_degradation_below_the_thresholds_is_measured_against_the_sandbox_baseline_and_recovered() -> None:
+    # every answer is correct and fast enough for the thresholds: only a measurement against the sandbox's own normal shows the fault
+    real = SlowPlant(slow={"inventory": 150})
+    rig = Rig(real)
+    faults, inc = inventory_fault()
+    report = await rig.run([plan("P1", ("rollback_config", "demo-inventory")), plan("P2", ("restart", "demo-gateway"))], faults, inc)
+    good, useless = by_id(report, "P1"), by_id(report, "P2")
+    assert good.baseline is not None and good.before is not None and good.after is not None
+    assert good.before.success is True  # the transaction works with the fault: it is a degradation, not a failure
+    assert good.before.p95_s - good.baseline.p95_s >= 0.1  # type: ignore[operator] - reproduced: measurably slower than its own baseline
+    assert good.status == "RECOVERED" and "degradation is gone" in good.summary and [c.repaired for c in good.fault_checks] == [True]
+    assert good.after.p95_s <= good.baseline.p95_s + rig.system.monitoring.anomaly.min_latency_change_s  # type: ignore[operator]
+    assert useless.status == "FAILED" and "stayed degraded" in useless.summary and [c.repaired for c in useless.fault_checks] == [False]
+    assert report.decision == "apply_selected" and report.selected_plan_id == "P1"
+    assert list(good.phases)[:4] == ["start", "healthy", "measure_baseline", "reproduce"]
+    assert {m for m, _, _ in real.requests} == {"GET"} and real.slow == {"inventory": 150}  # the real system was only read
+
+
+async def test_a_degradation_the_sandbox_does_not_show_is_inconclusive_never_a_success() -> None:
+    # 10 ms more is below the system's own 'meaningful change' (50 ms): nothing to compare a repair against
+    faults, inc = inventory_fault()
+    report = await Rig(SlowPlant(slow={"inventory": 10})).run([plan("P1", ("rollback_config", "demo-inventory"))], faults, inc)
+    p = by_id(report, "P1")
+    assert p.status == "INCONCLUSIVE" and "not measurably slower" in p.summary and p.step_results == []
+    assert report.decision == "proceed_unsimulated"  # exactly what happened before degradations were simulated at all
+
+
+def test_worse_than_uses_the_margins_and_treats_a_missing_measurement_as_worse() -> None:
+    from app.simulation.models import Metrics
+    from app.simulation.simulator import worse_than
+
+    base = Metrics(requests=5, error_rate=0.0, p95_s=0.10, success=True)
+    assert not worse_than(Metrics(requests=5, error_rate=0.0, p95_s=0.14, success=True), base, 0.05, 0.02)
+    assert worse_than(Metrics(requests=5, error_rate=0.0, p95_s=0.16, success=True), base, 0.05, 0.02)
+    assert worse_than(Metrics(requests=5, error_rate=0.04, p95_s=0.10, success=True), base, 0.05, 0.02)
+    assert worse_than(Metrics(requests=5, error_rate=0.0, p95_s=None, success=False), base, 0.05, 0.02) and worse_than(None, base, 0.05, 0.02)
 
 
 async def test_without_docker_the_plans_are_unsupported_and_no_sandbox_is_attempted() -> None:

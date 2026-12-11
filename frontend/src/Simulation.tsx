@@ -28,11 +28,16 @@ const DECISION: Record<string, { label: string; tone: Tone }> = {
 const pct = (v: number | null) => (v == null ? 'not measured' : `${(v * 100).toFixed(0)} %`)
 const sec = (v: number | null) => (v == null ? 'not measured' : `${v.toFixed(2)} s`)
 
-function Measure({ label, before, after, fmt }: { label: string; before: number | null | undefined; after: number | null | undefined; fmt: (v: number | null) => string }) {
+function Measure({ label, base, before, after, fmt }: { label: string; base?: number | null; before: number | null | undefined; after: number | null | undefined; fmt: (v: number | null) => string }) {
   return (
     <div>
       <div className="text-[11px] uppercase tracking-wide text-slate-500">{label}</div>
       <div className="text-slate-200">
+        {base !== undefined && (
+          <>
+            {fmt(base)} <span className="text-slate-500">→</span>{' '}
+          </>
+        )}
         {fmt(before ?? null)} <span className="text-slate-500">→</span> {fmt(after ?? null)}
       </div>
     </div>
@@ -60,10 +65,15 @@ function PlanCard({ plan, rank, selected, applied, why }: { plan: SimPlan; rank:
           {plan.safety.reasons.length > 0 && <> · {plan.safety.reasons.join('; ')}</>}
         </div>
       )}
+      {plan.baseline && (
+        <div className="text-slate-500">
+          A degradation, not a failure: measured as sandbox normal → with the fault → after the plan; the plan must bring it back to normal.
+        </div>
+      )}
       {(plan.before || plan.after) && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Measure label="error rate" before={m(plan.before)?.error_rate} after={m(plan.after)?.error_rate} fmt={pct} />
-          <Measure label="p95 latency" before={m(plan.before)?.p95_s} after={m(plan.after)?.p95_s} fmt={sec} />
+          <Measure label="error rate" base={plan.baseline ? plan.baseline.error_rate : undefined} before={m(plan.before)?.error_rate} after={m(plan.after)?.error_rate} fmt={pct} />
+          <Measure label="p95 latency" base={plan.baseline ? plan.baseline.p95_s : undefined} before={m(plan.before)?.p95_s} after={m(plan.after)?.p95_s} fmt={sec} />
           <div>
             <div className="text-[11px] uppercase tracking-wide text-slate-500">recovery time</div>
             <div className="text-slate-200">{plan.recovery_time_s == null ? 'not measured' : `${plan.recovery_time_s.toFixed(1)} s`}</div>

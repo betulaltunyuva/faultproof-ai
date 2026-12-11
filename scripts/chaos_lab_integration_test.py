@@ -33,6 +33,7 @@ EXPECTED = {
     "redis_down": {"recovered"},
     "inventory_error_injection": {"recovered"},
     "inventory_latency_injection": {"recovered"},
+    "subtle_latency_inventory": {"recovered"},  # below every threshold: needs the learned anomaly detection (monitoring.anomaly.detect)
     "order_error_injection": {"recovered", "recovery_failed"},  # a mid-chain fault: the honest outcome is reported either way
     "double_fault_redis_and_order": {"recovered", "partially_recovered", "needs_attention"},
     "multi_two_service_crashes": {"recovered", "partially_recovered", "needs_attention"},

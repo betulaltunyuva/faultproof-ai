@@ -292,6 +292,7 @@ export interface SimPlan {
   status: SimPlanStatus
   summary: string
   safety: { approved: boolean; reasons: string[]; checks: { rule: string; passed: boolean; detail: string; scope?: string }[] } | null
+  baseline?: SimMetrics | null // only for a degradation: the sandbox's own healthy measurement
   before: SimMetrics | null
   after: SimMetrics | null
   step_results: { step_id: string; action: ProposedAction; status: string; detail: string; disturbed: string[] }[]

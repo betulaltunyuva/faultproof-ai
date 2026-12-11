@@ -6,7 +6,8 @@ plus test transactions measured on the client side. What is NOT here: any estima
 
 What the simulator can and cannot reproduce is stated in the report: it re-creates what it can READ from the real system (a stopped container,
 a service's own fault-configuration endpoint) and nothing else. A fault it cannot observe (e.g. latency added on a network link) is never
-claimed as reproduced.
+claimed as reproduced. A DEGRADATION (the transaction still works, but a fault state can be read) is judged by measurement: the sandbox's own
+healthy baseline first, then the fault must make it measurably worse, and a plan must bring it back within the system's own margin.
 """
 
 from __future__ import annotations
@@ -62,6 +63,36 @@ class RealState:
     e2e_latency_ms: float | None
     unhealthy: list[str]
     reproduction: Reproduction
+
+
+def worse_than(m: Metrics | None, baseline: Metrics | None, margin_s: float, margin_err: float) -> bool:
+    """True if ``m`` is measurably worse than ``baseline``: p95 above it by more than ``margin_s``, or the error share by more than ``margin_err``
+    (the margins are the system's own 'meaningful change' from its YAML). A latency that could not be measured counts as worse."""
+    if m is None or baseline is None:
+        return True
+    if m.p95_s is None:
+        return True
+    slower = baseline.p95_s is not None and m.p95_s > baseline.p95_s + margin_s
+    return slower or (m.error_rate or 0.0) > (baseline.error_rate or 0.0) + margin_err
+
+
+def describe_change(baseline: Metrics | None, m: Metrics | None) -> str:
+    def one(x: Metrics | None) -> str:
+        if x is None:
+            return "not measured"
+        return ("p95 not measured" if x.p95_s is None else f"p95 {x.p95_s:.3f} s") + ("" if x.error_rate is None else f", errors {x.error_rate:.0%}")
+    return f"{one(baseline)} -> {one(m)}"
+
+
+def describe_degradation(baseline: Metrics | None, before: Metrics | None, after: Metrics | None) -> str:
+    """'sandbox normal -> with the fault -> after the plan', for p95 and for the error share."""
+    def p95(x: Metrics | None) -> str:
+        return "not measured" if x is None or x.p95_s is None else f"{x.p95_s:.3f} s"
+
+    def err(x: Metrics | None) -> str:
+        return "not measured" if x is None or x.error_rate is None else f"{x.error_rate:.0%}"
+    return (f"sandbox normal -> with the fault -> after the plan: p95 {p95(baseline)} -> {p95(before)} -> {p95(after)}, "
+            f"errors {err(baseline)} -> {err(before)} -> {err(after)}")
 
 
 def http_services(system: SystemConfig, config: SimulationConfig) -> list[str]:
@@ -347,7 +378,10 @@ class Simulator:
                     sim.status = "UNSUPPORTED"
                     sim.summary = f"the release state of '{svc.id if svc else act.target}' cannot be copied into the sandbox (no release endpoint / no sandbox copy): this plan is NOT simulated"
                     return sim
-            if real.e2e_ok:  # nothing to reproduce: no sandbox is even started
+            # The transaction works but a fault state could be read from the real system: a DEGRADATION (slower, a few more errors), e.g. one the
+            # learned anomaly detection found below the thresholds. It is judged by measurement against the sandbox's own healthy baseline.
+            degraded = real.e2e_ok and real.reproduction.supported
+            if real.e2e_ok and not degraded:  # nothing to reproduce: no sandbox is even started
                 sim.status, sim.summary = "INCONCLUSIVE", "the real system answers correctly right now: there is nothing to reproduce or recover"
                 return sim
             if not real.reproduction.supported:
@@ -364,13 +398,25 @@ class Simulator:
                     sim.status, sim.summary = "ERROR", "the sandbox did not become healthy before the fault was applied"
                     return sim
                 phase("healthy")
+                margin_s, margin_err = system.monitoring.anomaly.min_latency_change_s, system.monitoring.anomaly.min_error_ratio_change
+                if degraded:
+                    sim.baseline = await self._measure(ssys, config)
+                    phase("measure_baseline")
                 self._check(cancel)
                 problems = await self._reproduce(sandbox, config, real.reproduction.entries, ssys)
                 await asyncio.sleep(self._settle_s)
                 phase("reproduce")
                 sim.before = await self._measure(ssys, config)
                 phase("measure_before")
-                if sim.before.success:
+                if degraded:
+                    if not worse_than(sim.before, sim.baseline, margin_s, margin_err):
+                        sim.status = "INCONCLUSIVE"
+                        sim.summary = (
+                            "the fault could not be reproduced: with the fault state read from the real system the sandbox was not measurably slower or "
+                            f"more error-prone than its own healthy baseline ({describe_change(sim.baseline, sim.before)})" + (f" ({'; '.join(problems)})" if problems else "")
+                        )
+                        return sim
+                elif sim.before.success:
                     sim.status = "INCONCLUSIVE"
                     sim.summary = "the fault could not be reproduced: the real system fails, the sandbox with everything that could be read from it does not" + (f" ({'; '.join(problems)})" if problems else "")
                     return sim
@@ -408,6 +454,12 @@ class Simulator:
                 sim.verification = {"verified": run.verified, "summary": run.summary, "checks": run.checks[-3:]}
                 phase("verify")
                 sim.after = await self._measure(ssys, config)
+                back_to_normal = True
+                if degraded:  # the transaction worked before the plan too: only the measurement against the baseline says whether it helped
+                    back_to_normal = not worse_than(sim.after, sim.baseline, margin_s, margin_err)
+                    if not back_to_normal:  # one noisy measurement must not turn a repair into a failure: measured once more
+                        sim.after = await self._measure(ssys, config)
+                        back_to_normal = not worse_than(sim.after, sim.baseline, margin_s, margin_err)
                 phase("measure_after")
                 if run.verified:
                     streak = []
@@ -421,10 +473,23 @@ class Simulator:
                 final = await self._health(ssys)
                 sim.fault_checks = await self._fault_checks(ssys, config, faults, final, sandbox_unhealthy, real)
                 phase("fault_checks")
+                if degraded and not back_to_normal:
+                    for c in sim.fault_checks:
+                        if c.reproduced:
+                            c.repaired, c.detail = False, f"still degraded against the sandbox's own healthy baseline ({describe_change(sim.baseline, sim.after)})"
                 repaired = [c for c in sim.fault_checks if c.repaired]
                 all_repaired = bool(sim.fault_checks) and len(repaired) == len(sim.fault_checks)
                 any_executed = any(r.status == "executed" for r in sim.step_results)
-                if all_repaired and run.verified and bool(sim.after.success) and not unreproduced:
+                if degraded:
+                    change = describe_degradation(sim.baseline, sim.before, sim.after)
+                    if all_repaired and back_to_normal and run.verified:
+                        sim.status, sim.summary = "RECOVERED", f"the reproduced degradation is gone, back within the system's own margin of the sandbox's normal ({change})"
+                    elif repaired:
+                        sim.status, sim.summary = "PARTIALLY_RECOVERED", f"{len(repaired)} of {len(sim.fault_checks)} fault(s) repaired ({change})"
+                    else:
+                        sim.status = "FAILED"
+                        sim.summary = ("the plan was carried out" if any_executed else "no step could be carried out") + f" and the sandbox stayed degraded ({change})"
+                elif all_repaired and run.verified and bool(sim.after.success) and not unreproduced:
                     sim.status, sim.summary = "RECOVERED", "every reproduced fault was repaired and the sandbox transaction passed verification"
                 elif repaired or (any_executed and run.verified and bool(sim.after.success)):
                     sim.status = "PARTIALLY_RECOVERED"

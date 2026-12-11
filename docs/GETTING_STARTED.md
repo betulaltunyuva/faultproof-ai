@@ -95,7 +95,7 @@ verified with a real notification, in 60-82 s from the fault (run on 2026-12-02,
 
 ```powershell
 docker compose -f compose.yaml -f compose.fileproc.yaml up -d --build
-backend\.venv\Scripts\python.exe scriptsileproc_real_test.py   # real Docker run, mock LLM
+backend\.venv\Scripts\python.exe scripts\fileproc_real_test.py   # real Docker run, mock LLM
 ```
 
 It is described only by [`systems/file_processing.yaml`](../systems/file_processing.yaml); `scripts\zero_code_check.py verify` lists every core change since it was added (all declared, general-purpose).

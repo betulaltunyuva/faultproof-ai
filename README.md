@@ -184,9 +184,10 @@ Each is described, with what was verified and how, in [docs/FEATURES.md](docs/FE
 ## Quick start (Windows / PowerShell)
 
 Needs Python 3.11, Node.js LTS and Docker Desktop. `LLM_PROVIDER=mock` runs everything without an API key.
+No `py` launcher (or it does not find 3.11)? Use the full path of Python 3.11's `python.exe` instead of `py -3.11`.
 
 ```powershell
-docker compose up -d --build
+docker compose -f compose.yaml -f compose.chaos.yaml -f compose.fileproc.yaml up -d --build   # all three demo systems
 py -3.11 -m venv backend\.venv
 backend\.venv\Scripts\python.exe -m pip install -r backend\requirements-dev.txt -r recovery-executor\requirements.txt
 copy .env.example .env
