@@ -244,6 +244,20 @@ def test_the_required_duration_follows_the_window_or_the_configuration() -> None
 
 
 @pytest.mark.anyio
+async def test_the_monitor_says_why_it_cannot_find_a_fault_yet() -> None:
+    """A fresh clone has no history: a scenario below the thresholds would silently never be found. The reason is given instead."""
+    mon = AnomalyMonitor(system({"enabled": True}), FakeProm(), lambda now: [], clock=lambda: 10_000.0)
+    reason = mon.not_ready_reason(["api"])
+    assert reason is not None and "no model for api" in reason and "0 so far" in reason and "traffic" in reason
+    await mon.findings(snapshot())  # trains from the history
+    assert mon.not_ready_reason(["api"]) is None
+    assert "no model for other" in (mon.not_ready_reason(["api", "other"]) or "")
+    shadow = AnomalyMonitor(system({"enabled": True, "detect": False}), FakeProm(), lambda now: [], clock=lambda: 10_000.0)
+    await shadow.findings(snapshot())
+    assert "shadow mode" in (shadow.not_ready_reason(["api"]) or "")
+
+
+@pytest.mark.anyio
 async def test_shadow_mode_scores_but_reports_no_findings() -> None:
     mon = AnomalyMonitor(system({"enabled": True, "detect": False}), FakeProm(), lambda now: [], clock=lambda: 10_000.0)
     assert await mon.findings(snapshot(p95=0.5)) == {}

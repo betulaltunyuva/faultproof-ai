@@ -51,15 +51,8 @@ class VariantRun(rx.Run):
         return variant_env(self.variant, self.memory_db)
 
     def collect_extra(self, client: httpx.Client) -> None:
-        if not self.variant.uses_llm:
-            return
-        try:
-            status = client.get(f"{rx.API}/api/llm/status").json()
-            keys = ("state", "provider", "is_live_model", "requests", "successes", "failures", "cache_hits", "latency_avg_s",
-                    "tokens_in_estimate", "tokens_out_estimate", "cost_estimate_usd")
-            self.extra["llm"] = {k: status.get(k) for k in keys}
-        except (httpx.HTTPError, ValueError):
-            self.extra["llm"] = None  # unknown, and reported as such
+        if self.variant.uses_llm:
+            super().collect_extra(client)  # the model's call statistics of this run
 
 
 def main() -> int:

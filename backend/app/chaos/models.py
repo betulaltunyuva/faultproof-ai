@@ -85,6 +85,8 @@ class LabScenario(BaseModel):
     faults: list[LabFault] = Field(min_length=1, max_length=3)
     root_causes: list[str] = Field(min_length=1, description="Ground truth: services that are really broken.")
     requires_toxiproxy: bool = False
+    requires_learned_detection: bool = Field(False, description="The fault stays below every threshold: only the learned anomaly detection can "
+                                             "find it, so the scenario is offered only while that detection decides for the system (trained models).")
     source: str = "lab"  # "lab" (the lab scenario folder) or "phase5" (the phase 5 scenario folder)
 
     @model_validator(mode="after")

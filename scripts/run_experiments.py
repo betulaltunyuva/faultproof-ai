@@ -90,7 +90,16 @@ class Run:
         return {}
 
     def collect_extra(self, client: httpx.Client) -> None:
-        """Called while the backend is still running (e.g. to read the model's call statistics)."""
+        """Called while the backend is still running: the model's call statistics of this run (quota accounting)."""
+        if self.provider == "none":
+            return
+        try:
+            status = client.get(f"{API}/api/llm/status").json()
+            keys = ("state", "provider", "is_live_model", "requests", "successes", "failures", "cache_hits", "latency_avg_s",
+                    "tokens_in_estimate", "tokens_out_estimate", "cost_estimate_usd")
+            self.extra["llm"] = {k: status.get(k) for k in keys}
+        except (httpx.HTTPError, ValueError):
+            self.extra["llm"] = None  # unknown, and reported as such
 
     def execute(self) -> Observations:
         scenario, system = self.scenario, self.system
@@ -286,8 +295,11 @@ def main() -> int:
             for attempt in range(1, args.retry_incomplete + 2):
                 log(f"run {number}/{len(todo)}: {scenario.id} / {system} / rep {rep}" + (f" (try {attempt})" if attempt > 1 else ""))
                 try:
-                    observations = Run(scenario, system, provider, args).execute()
+                    runner = Run(scenario, system, provider, args)
+                    observations = runner.execute()
                     result = evaluate_run(scenario, system, provider, model if system == "multi_agent" else None, rep, observations, attempt)
+                    if "llm" in runner.extra:
+                        result.details["llm"] = runner.extra["llm"]
                 except Exception as exc:  # noqa: BLE001 - infrastructure problem: keep the experiment going
                     log(f"  run failed: {exc!r}")
                     time.sleep(20)

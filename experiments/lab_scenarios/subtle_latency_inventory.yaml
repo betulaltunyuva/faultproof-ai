@@ -5,8 +5,9 @@ description: >
   fails. The health checks stay green, the checkout succeeds and no threshold is breached: with the static thresholds alone nothing
   happens (docs/ANOMALY_E2E_REPORT.md). The learned anomaly detection (monitoring.anomaly.detect) sees each service outside its learned
   normal and opens the incident; Verification confirms the repair only when the detector judges the services normal again. Needs about
-  an hour of healthy traffic in Prometheus before the first run (the detector learns from it).
+  an hour of healthy traffic in Prometheus before the first run (the detector learns from it); until then the Chaos Lab says so.
 category: latency
+requires_learned_detection: true
 faults:
   - {type: chaos, service_url: "http://127.0.0.1:8102", latency_ms: 250}
 root_causes: [inventory]

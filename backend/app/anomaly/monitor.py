@@ -129,6 +129,21 @@ class AnomalyMonitor:
         """The learned detector's verdict counts (``detect`` on and trained models): only then may Diagnosis and Verification rely on it."""
         return self.cfg.detect and bool(self.models.models)
 
+    def not_ready_reason(self, services: list[str]) -> str | None:
+        """Why the learned detector cannot find a fault on ``services`` right now (None: it can). For the Chaos Lab and the dashboard."""
+        if not self.cfg.detect:
+            return "the learned anomaly detection runs in shadow mode for this system (monitoring.anomaly.detect: false): it opens no incident"
+        missing = [s for s in services if s not in self.models.models]
+        if not missing:
+            return None
+        lookback_min = self.cfg.train_lookback_s / 60
+        have = max((self.trained_samples.get(s, 0) for s in missing), default=0)
+        return (
+            f"the learned anomaly detection has no model for {', '.join(missing)} yet: it learns from the system's own healthy history "
+            f"(at least {self.cfg.min_train_samples} healthy samples per service in the last {lookback_min:.0f} min; {have} so far). "
+            "Keep normal traffic running (scripts/traffic.py) and try again"
+        )
+
     def status(self) -> dict[str, Any]:
         return {
             "enabled": True,

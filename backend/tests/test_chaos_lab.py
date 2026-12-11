@@ -234,6 +234,25 @@ async def test_network_scenarios_need_toxiproxy(tmp_path: Path) -> None:
         await lab.start("network_latency_inventory")
 
 
+async def test_a_scenario_below_the_thresholds_is_offered_only_while_the_learned_detection_can_find_it(tmp_path: Path) -> None:
+    asked: list[tuple[str, list[str]]] = []
+
+    def not_ready(system_id: str, services: list[str]) -> str | None:
+        asked.append((system_id, services))
+        return "the learned anomaly detection has no model for inventory yet"
+
+    lab, _, _ = make_lab(tmp_path, FakeDriver(), learned_detection=not_ready)
+    listed = {s["id"]: s for s in lab.scenarios()}
+    assert listed["subtle_latency_inventory"]["available"] is False and "no model for inventory" in listed["subtle_latency_inventory"]["unavailable_reason"]
+    assert ("commerce-demo", ["inventory"]) in asked and listed["redis_down"]["available"] is True  # other scenarios do not depend on it
+    with pytest.raises(LabError, match="no model for inventory"):
+        await lab.start("subtle_latency_inventory")
+    ready, _, _ = make_lab(tmp_path, FakeDriver(), learned_detection=lambda system_id, services: None)
+    assert {s["id"]: s for s in ready.scenarios()}["subtle_latency_inventory"]["available"] is True
+    without, _, _ = make_lab(tmp_path, FakeDriver())
+    assert "not running" in {s["id"]: s for s in without.scenarios()}["subtle_latency_inventory"]["unavailable_reason"]
+
+
 async def test_crashed_experiment_is_closed_and_cleaned(tmp_path: Path) -> None:
     driver = FakeDriver()
     lab, _, store = make_lab(tmp_path, driver)

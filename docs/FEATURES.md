@@ -238,6 +238,9 @@ With `detect: false` (shadow mode) every cycle is scored and shown, but no incid
 The same fault is a Chaos Lab scenario (`subtle_latency_inventory`, one click in the dashboard). Demo rehearsal with
 `scripts/chaos_lab_integration_test.py`, 10 runs in a row: **10 of 10** detected (40.6–47.2 s), diagnosed as inventory, repaired, verified, and the
 system left clean.
+The detector learns from about an hour of the system's own healthy traffic, so on a fresh clone it cannot find this fault yet. Until it has a
+trained model for the services the scenario breaks, the Chaos Lab lists the scenario as unavailable and says why (samples so far, what is needed),
+instead of letting it run and silently find nothing (`requires_learned_detection: true` in the scenario file).
 
 **Measured** (`scripts/anomaly_benchmark.py`, a recording of the real Docker commerce system with injected faults, replayed through both detectors; full table in [ANOMALY_DETECTION_REPORT.md](ANOMALY_DETECTION_REPORT.md)):
 

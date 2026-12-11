@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.adapters.system_registry import SystemRegistry
 from app.agents.monitoring_agent import MonitoringAgent
 from app.agents.orchestrator import Orchestrator
+from app.api.anomaly import learned_detection_not_ready
 from app.api.chaos import LabAccess
 from app.api.routes import router
 from app.chaos.catalog import load_catalog
@@ -81,6 +82,7 @@ def create_app(
                 driver,
                 load_catalog(settings.scenarios_dir, settings.lab_scenarios_dir),
                 toxiproxy_available=settings.toxiproxy_url is not None,
+                learned_detection=lambda system_id, services: learned_detection_not_ready(app, system_id, services),
             )
             app.state.chaos = lab
             await lab.recover_stale()

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Any
 
@@ -145,12 +146,14 @@ class ChaosLab:
         analysis_timeout_s: float = 300.0,
         grace_s: float = 30.0,
         resolve_wait_s: float = 120.0,
+        learned_detection: Callable[[str, list[str]], str | None] | None = None,
     ) -> None:
         self._registry, self._incidents, self._store, self._driver = registry, incidents, store, driver
         self._catalog = catalog
         self._toxiproxy = toxiproxy_available
         self._poll_s, self._detect_s, self._analysis_s, self._grace_s = poll_s, detect_timeout_s, analysis_timeout_s, grace_s
         self._resolve_wait_s = resolve_wait_s
+        self._learned = learned_detection  # (system id, services) -> why the learned detector cannot find a fault there now (None: it can)
         self._task: asyncio.Task[None] | None = None
         self._active_id: str | None = None
         self._stop = asyncio.Event()
@@ -169,6 +172,10 @@ class ChaosLab:
             return False, f"system '{scenario.system_id}' is not loaded"
         if scenario.requires_toxiproxy and not self._toxiproxy:
             return False, "needs Toxiproxy (docker compose -f compose.yaml -f compose.chaos.yaml up -d, FAULTPROOF_TOXIPROXY_URL)"
+        if scenario.requires_learned_detection:
+            reason = self._learned(scenario.system_id, scenario.root_causes) if self._learned else "the learned anomaly detection is not running in this backend"
+            if reason:
+                return False, reason
         try:
             self._validate_faults(scenario, system)
         except LabError as exc:
