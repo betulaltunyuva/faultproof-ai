@@ -72,6 +72,8 @@ class Verdict:
     usual: dict[str, float]
     reasons: list[str] = field(default_factory=list)
     by: list[str] = field(default_factory=list)  # "range" and/or "forest": which learned part found it
+    normal_up_to: dict[str, float] = field(default_factory=dict)  # per health feature: above this it is outside the learned normal range
+    basis: str = ""  # which history the range comes from ("at this load", "at its lowest learned load", "over all loads")
 
     def symptom(self) -> str:
         return f"{SYMPTOM_PREFIX} ({' + '.join(BY_LABEL[b] for b in self.by)}; Isolation Forest score {self.score:.3f}, cut-off {self.cutoff:.3f}): {'; '.join(self.reasons)}"
@@ -79,7 +81,7 @@ class Verdict:
     def as_dict(self) -> dict[str, Any]:
         return {"service": self.service, "score": round(self.score, 4), "cutoff": round(self.cutoff, 4), "unusual": self.unusual, "anomalous": self.anomalous,
                 "by": self.by, "values": {k: round(v, 4) for k, v in self.values.items()}, "usual": {k: round(v, 4) for k, v in self.usual.items()},
-                "reasons": self.reasons}
+                "reasons": self.reasons, "normal_up_to": {k: round(v, 4) for k, v in self.normal_up_to.items()}, "basis": self.basis}
 
 
 BY_LABEL = {"range": "outside the learned normal range", "forest": "unusual combination"}
@@ -202,6 +204,7 @@ class AnomalyModels:
                 reasons.append(f"{LABELS[f]} {_fmt(f, v)} (usual {_fmt(f, median[i])}, normal up to {_fmt(f, upper[i])} {which})")
             if reasons:
                 reasons.append(f"at {_fmt('request_rate', vec[_RATE_IDX])}")
+            limits = {f: float(upper[FEATURES.index(f)]) + self._floor(f) for f in HEALTH}
             out[service] = Verdict(service, score, m.cutoff, unusual, bool(by), dict(zip(FEATURES, vec)),
-                                   dict(zip(FEATURES, (float(v) for v in median))), reasons, sorted(by))
+                                   dict(zip(FEATURES, (float(v) for v in median))), reasons, sorted(by), limits, which)
         return out

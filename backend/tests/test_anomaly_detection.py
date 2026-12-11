@@ -51,6 +51,17 @@ def test_subtle_latency_far_below_the_threshold_is_an_anomaly(models: AnomalyMod
     assert "outside the learned normal range" in v.symptom() and "Isolation Forest score" in v.symptom()
 
 
+def test_every_verdict_says_up_to_where_it_is_normal_and_learned_from_what(models: AnomalyModels) -> None:
+    """The dashboard shows 'now' next to 'normal up to': the limit must be exactly the one the finding uses."""
+    v = models.score({"api": (0.0, 0.04, 5.0)})["api"]
+    limit = v.normal_up_to["p95_latency_s"]
+    assert not v.anomalous and v.basis == "at this load" and set(v.normal_up_to) == {"error_ratio", "p95_latency_s"}
+    assert 0.06 < limit < 0.4  # above the healthy values (20-60 ms) plus the 50 ms margin, far below the 1 s threshold
+    assert models.score({"api": (0.0, limit + 0.01, 5.0)})["api"].by == ["range"]
+    assert "range" not in models.score({"api": (0.0, limit - 0.01, 5.0)})["api"].by
+    assert v.as_dict()["normal_up_to"]["p95_latency_s"] == round(limit, 4) and v.as_dict()["basis"] == "at this load"
+
+
 def test_the_forest_does_not_extrapolate(models: AnomalyModels) -> None:
     """Documents why the learned range exists: beyond the training data, 70 ms and 3 s look the same to the forest."""
     a, b = models.score({"api": (0.0, 0.07, 5.0)})["api"], models.score({"api": (0.0, 3.0, 5.0)})["api"]

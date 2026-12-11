@@ -242,6 +242,10 @@ The detector learns from about an hour of the system's own healthy traffic, so o
 trained model for the services the scenario breaks, the Chaos Lab lists the scenario as unavailable and says why (samples so far, what is needed),
 instead of letting it run and silently find nothing (`requires_learned_detection: true` in the scenario file).
 
+**On the dashboard** (*Live system → Overview*, panel *Learned anomaly detection*): every service now against the normal it learned at this load
+(for example inventory **469 ms / normal up to 55 ms** during the +250 ms fault, while the topology above still shows every service healthy by the
+thresholds), whether the detector is deciding, in shadow mode or still learning, and how many of the required checks an anomaly has lasted.
+
 **Measured** (`scripts/anomaly_benchmark.py`, a recording of the real Docker commerce system with injected faults, replayed through both detectors; full table in [ANOMALY_DETECTION_REPORT.md](ANOMALY_DETECTION_REPORT.md)):
 
 | Detector | Faults found | Subtle faults (below the thresholds) | Mean detection time | False alarms in 18 min of healthy traffic (incl. a 3x load change) |

@@ -662,6 +662,36 @@ export interface AblationStudy {
   notes: string[]
 }
 
+export interface AnomalyVerdict {
+  service: string
+  anomalous: boolean
+  by: string[]
+  values: Record<string, number> // error_ratio, p95_latency_s, request_rate (now)
+  usual: Record<string, number> // the learned median
+  normal_up_to?: Record<string, number> // above this: outside the learned normal range
+  basis?: string // "at this load", "at its lowest learned load", "over all loads"
+  reasons: string[]
+}
+
+export interface AnomalyStatus {
+  system_id: string
+  configured: boolean
+  running?: boolean
+  reason?: string
+  detect?: boolean
+  trained_at?: number | null
+  training_samples?: Record<string, number>
+  services_with_model?: string[]
+  no_model?: Record<string, string>
+  no_verdict?: Record<string, string>
+  anomalous_for_checks?: Record<string, number>
+  checks_needed?: number
+  last_error?: string | null
+  scored_at?: number | null
+  verdicts?: AnomalyVerdict[]
+  config?: { train_lookback_s: number; min_train_samples: number; retrain_s: number }
+}
+
 async function getJson<T>(path: string): Promise<T> {
   const resp = await fetch(path)
   if (!resp.ok) throw new Error(`${path} → HTTP ${resp.status}`)
@@ -1151,6 +1181,7 @@ export const api = {
   incidentCrossSystem: (id: string) => getJson<CrossSystemView>(`/api/incidents/${id}/cross-system`),
   reliabilityHealth: () => getJson<ReliabilityHealth>('/api/reliability/health'),
   systemAsync: (systemId: string) => getJson<AsyncStatus>(`/api/systems/${systemId}/async`),
+  systemAnomaly: (systemId: string) => getJson<AnomalyStatus>(`/api/systems/${systemId}/anomaly`),
   incidentRca: (incidentId: string) => getJson<IncidentRca>(`/api/incidents/${incidentId}/rca`),
   incidentAsync: (incidentId: string) => getJson<IncidentAsync>(`/api/incidents/${incidentId}/async`),
   systemSlo: (systemId: string) => getJson<SloStatus>(`/api/systems/${systemId}/slo`),

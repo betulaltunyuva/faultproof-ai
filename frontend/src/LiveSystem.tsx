@@ -7,6 +7,7 @@ import { fmtTime } from './format'
 import { activeFaults } from './faultState'
 import { HEALTH } from './health'
 import Incidents from './Incidents'
+import LearnedDetector from './LearnedDetector'
 import { OrchestrationStrip } from './Orchestration'
 import { LivePipeline } from './Pipeline'
 import { buildHash, replaceHash, useRoute } from './route'
@@ -152,6 +153,7 @@ export default function LiveSystem() {
               <LivePipeline incidentId={openIncident.incident_id} />
             </Card>
           )}
+          <LearnedDetector key={`anomaly-${system.system_id}`} systemId={system.system_id} />
           <AsyncPanel key={`async-${system.system_id}`} systemId={system.system_id} />
         </div>
       ) : sub === 'performance' ? (
