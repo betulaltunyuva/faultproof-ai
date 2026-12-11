@@ -62,7 +62,7 @@ def run(label: str, reps: int, scenarios: list[str]) -> Path:
                             "stages": tl["totals"], "confirmation_s": tl["totals"].get("monitoring"),
                             "actions": recovery_actions(client, svc.api, iid),
                             "simulated_plans": [
-                                {"plan": p.get("label"), "status": p.get("status"), "duration_s": p.get("duration_s")}
+                                {"plan": p.get("label"), "status": p.get("status"), "duration_s": p.get("duration_s"), "phases": p.get("phases") or {}}
                                 for rep_ in client.get(f"{svc.api}/api/incidents/{iid}/simulations").json() for p in rep_.get("plans", [])
                             ],
                         })

@@ -46,6 +46,9 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
+POLL_S = 0.25  # how often a starting sandbox / restarted sandbox service is probed (was 1 s: up to a second lost per wait)
+
+
 class Cancelled(Exception):
     """The simulation was cancelled by a person (or by shutdown)."""
 
@@ -246,7 +249,7 @@ class Simulator:
                 return True
             if time.monotonic() >= deadline:
                 return False
-            await asyncio.sleep(1.0)
+            await asyncio.sleep(POLL_S)
 
     async def _reproduce(self, sandbox: Sandbox, config: SimulationConfig, entries: list[dict[str, Any]], sandbox_sys: SystemConfig | None = None) -> list[str]:
         """Re-create what was read from the real system. Returns problems (a fault that could not be re-created)."""
@@ -291,7 +294,7 @@ class Simulator:
             if service.health_url is not None:
                 deadline = time.monotonic() + 30
                 while time.monotonic() < deadline and (await probe_service(self._sandbox_http, service)).state == "unreachable":
-                    await asyncio.sleep(1.0)
+                    await asyncio.sleep(POLL_S)
             return True, f"restarted sandbox service '{service.id}'"
         if action.type == "rollback_deployment":
             if service.release_url is None:

@@ -1,0 +1,165 @@
+{
+ "label": "phases_after",
+ "recorded": "2026-12-11T12:12:06+00:00",
+ "provider": "mock",
+ "reps": 1,
+ "scenarios": [
+  "inventory_error_injection",
+  "inventory_latency_injection",
+  "bad_deploy_order"
+ ],
+ "runs": [
+  {
+   "scenario": "inventory_error_injection",
+   "rep": 1,
+   "outcome": "recovered",
+   "incident_id": "INC-001",
+   "mttd_s": 16.6,
+   "timed_out": false,
+   "mttr_s": 77.5,
+   "stages": {
+    "monitoring": 5.16,
+    "diagnosis": 0.64,
+    "planning": 0.11,
+    "simulation": 20.34,
+    "safety": 0.15,
+    "recovery": 1.16,
+    "verification": 38.41
+   },
+   "confirmation_s": 5.16,
+   "actions": [
+    "restart demo-inventory (executed)"
+   ],
+   "simulated_plans": [
+    {
+     "plan": "restart demo-inventory",
+     "status": "RECOVERED",
+     "duration_s": 19.6,
+     "phases": {
+      "start": 2.31,
+      "healthy": 3.33,
+      "reproduce": 1.01,
+      "measure_before": 0.92,
+      "apply": 6.48,
+      "verify": 2.11,
+      "measure_after": 0.83,
+      "fault_checks": 0.03,
+      "cleanup": 2.61
+     }
+    }
+   ]
+  },
+  {
+   "scenario": "inventory_latency_injection",
+   "rep": 1,
+   "outcome": "recovered",
+   "incident_id": "INC-002",
+   "mttd_s": 17.1,
+   "timed_out": false,
+   "mttr_s": 64.0,
+   "stages": {
+    "monitoring": 6.69,
+    "diagnosis": 1.9,
+    "planning": 0.07,
+    "simulation": 27.32,
+    "safety": 0.12,
+    "recovery": 0.13,
+    "verification": 17.32
+   },
+   "confirmation_s": 6.69,
+   "actions": [
+    "rollback_config demo-inventory (executed)"
+   ],
+   "simulated_plans": [
+    {
+     "plan": "rollback_config demo-inventory",
+     "status": "RECOVERED",
+     "duration_s": 20.1,
+     "phases": {
+      "start": 2.7,
+      "healthy": 3.01,
+      "reproduce": 1.02,
+      "measure_before": 6.81,
+      "apply": 1.05,
+      "verify": 2.08,
+      "measure_after": 0.78,
+      "fault_checks": 0.01,
+      "cleanup": 2.64
+     }
+    },
+    {
+     "plan": "restart demo-inventory",
+     "status": "RECOVERED",
+     "duration_s": 25.1,
+     "phases": {
+      "start": 2.64,
+      "healthy": 2.98,
+      "reproduce": 1.0,
+      "measure_before": 6.88,
+      "apply": 6.11,
+      "verify": 2.08,
+      "measure_after": 0.83,
+      "fault_checks": 0.03,
+      "cleanup": 2.58
+     }
+    }
+   ]
+  },
+  {
+   "scenario": "bad_deploy_order",
+   "rep": 1,
+   "outcome": "recovered",
+   "incident_id": "INC-003",
+   "mttd_s": 12.8,
+   "timed_out": false,
+   "mttr_s": 101.3,
+   "stages": {
+    "monitoring": 5.19,
+    "diagnosis": 1.02,
+    "planning": 0.14,
+    "simulation": 49.36,
+    "safety": 0.16,
+    "recovery": 0.12,
+    "verification": 37.6
+   },
+   "confirmation_s": 5.19,
+   "actions": [
+    "rollback_deployment demo-order (executed)"
+   ],
+   "simulated_plans": [
+    {
+     "plan": "rollback_deployment demo-order",
+     "status": "RECOVERED",
+     "duration_s": 14.7,
+     "phases": {
+      "start": 2.55,
+      "healthy": 3.53,
+      "reproduce": 1.03,
+      "measure_before": 0.76,
+      "apply": 1.03,
+      "verify": 2.09,
+      "measure_after": 0.8,
+      "fault_checks": 0.03,
+      "cleanup": 2.83
+     }
+    },
+    {
+     "plan": "restart demo-order",
+     "status": "PARTIALLY_RECOVERED",
+     "duration_s": 48.7,
+     "phases": {
+      "start": 2.61,
+      "healthy": 2.81,
+      "reproduce": 1.01,
+      "measure_before": 0.78,
+      "apply": 6.33,
+      "verify": 31.5,
+      "measure_after": 0.81,
+      "fault_checks": 0.02,
+      "cleanup": 2.81
+     }
+    }
+   ]
+  }
+ ]
+}

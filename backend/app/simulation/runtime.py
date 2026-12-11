@@ -162,15 +162,16 @@ class DockerComposeRuntime:
         known = self._files.pop(project, None)
         _RESERVED.difference_update(self._ports.pop(project, set()))
         try:
-            if known is not None:
-                await self._run(*self._compose(project, known[0], "down", "-v", "--remove-orphans", "-t", "2"), timeout=60)
+            if known is not None:  # -t 0: the sandbox is thrown away, nothing in it needs a graceful stop (measured: 2.4 s instead of 3.5 s)
+                await self._run(*self._compose(project, known[0], "down", "-v", "--remove-orphans", "-t", "0"), timeout=60)
             left = await self._run("ps", "-a", "-q", "--filter", f"label=com.docker.compose.project={project}", timeout=30)
             if left:  # compose file unknown (backend restarted): remove by project label, still only this project's containers
                 await self._run("rm", "-f", "-v", *left.split(), timeout=60)
             nets = await self._run("network", "ls", "-q", "--filter", f"label=com.docker.compose.project={project}", timeout=30)
             if nets:
                 await self._run("network", "rm", *nets.split(), timeout=30)
-            left = await self._run("ps", "-a", "-q", "--filter", f"label=com.docker.compose.project={project}", timeout=30)
+            if left:  # only containers that had to be removed by hand can still be there
+                left = await self._run("ps", "-a", "-q", "--filter", f"label=com.docker.compose.project={project}", timeout=30)
             return not left
         except SandboxError as exc:
             log.warning("could not fully remove sandbox %s: %s", project, exc)
