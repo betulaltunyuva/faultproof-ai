@@ -25,7 +25,7 @@
   },
   "config": {
    "enabled": true,
-   "detect": false,
+   "detect": true,
    "train_lookback_s": 3600.0,
    "step_s": null,
    "min_train_samples": 60,
@@ -34,7 +34,8 @@
    "contamination": 0.01,
    "n_estimators": 200,
    "min_error_ratio_change": 0.02,
-   "min_latency_change_s": 0.05
+   "min_latency_change_s": 0.05,
+   "min_duration_s": null
   }
  },
  "learned_ranges": {
@@ -57,7 +58,7 @@
    "severity": "subtle",
    "service": "inventory",
    "threshold": null,
-   "learned": 19.3,
+   "learned": 49.3,
    "learned_by": {
     "range": [
      "gateway",
@@ -67,18 +68,18 @@
     "forest": []
    },
    "forest_only": null,
-   "combined": 19.3,
-   "baseline_only": 19.3,
-   "svm_alone": 19.3,
+   "combined": 49.3,
+   "baseline_only": 49.3,
+   "svm_alone": 49.3,
    "lof_alone": null,
-   "elliptic_alone": 19.3
+   "elliptic_alone": 49.3
   },
   {
    "label": "order 8 % errors",
    "severity": "subtle",
    "service": "order",
    "threshold": null,
-   "learned": 26.7,
+   "learned": 56.7,
    "learned_by": {
     "range": [
      "gateway",
@@ -87,10 +88,10 @@
     "forest": []
    },
    "forest_only": null,
-   "combined": 26.7,
-   "baseline_only": 26.7,
-   "svm_alone": 26.7,
-   "lof_alone": 26.7,
+   "combined": 56.7,
+   "baseline_only": 56.7,
+   "svm_alone": 56.7,
+   "lof_alone": 56.7,
    "elliptic_alone": null
   },
   {
@@ -98,7 +99,7 @@
    "severity": "subtle",
    "service": "gateway",
    "threshold": null,
-   "learned": 24.1,
+   "learned": 54.1,
    "learned_by": {
     "range": [
      "gateway"
@@ -106,18 +107,18 @@
     "forest": []
    },
    "forest_only": null,
-   "combined": 24.1,
-   "baseline_only": 24.1,
-   "svm_alone": 24.1,
+   "combined": 54.1,
+   "baseline_only": 54.1,
+   "svm_alone": 54.1,
    "lof_alone": null,
-   "elliptic_alone": 24.1
+   "elliptic_alone": 54.1
   },
   {
    "label": "inventory +1500 ms latency",
    "severity": "obvious",
    "service": "inventory",
    "threshold": 20.8,
-   "learned": 20.8,
+   "learned": 50.8,
    "learned_by": {
     "range": [
      "gateway",
@@ -126,19 +127,19 @@
     ],
     "forest": []
    },
-   "forest_only": 30.8,
+   "forest_only": 60.8,
    "combined": 20.8,
-   "baseline_only": 20.8,
-   "svm_alone": 20.8,
+   "baseline_only": 50.8,
+   "svm_alone": 50.8,
    "lof_alone": null,
-   "elliptic_alone": 20.8
+   "elliptic_alone": 50.8
   },
   {
    "label": "order 50 % errors",
    "severity": "obvious",
    "service": "order",
    "threshold": 27.5,
-   "learned": 17.5,
+   "learned": 47.5,
    "learned_by": {
     "range": [
      "gateway",
@@ -147,13 +148,14 @@
     "forest": []
    },
    "forest_only": null,
-   "combined": 17.5,
-   "baseline_only": 17.5,
-   "svm_alone": 17.5,
-   "lof_alone": 17.5,
+   "combined": 27.5,
+   "baseline_only": 47.5,
+   "svm_alone": 47.5,
+   "lof_alone": 47.5,
    "elliptic_alone": null
   }
  ],
+ "learned_checks_needed": 4,
  "clean_minutes": 17.7,
  "false_alarms": {
   "threshold": 0,

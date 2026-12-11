@@ -46,6 +46,18 @@ async def settle(orch: Orchestrator, timeout: float = 20.0) -> None:
     assert not orch._tasks, "analyses are still running"
 
 
+async def first_hit(wd: Watchdog, timeout: float = 15.0) -> list[dict]:
+    """Scan until the watchdog finds the stuck stage. Was a fixed sleep of 0.7-0.8 s, which failed when a loaded machine had not yet
+    reached the stage (and exceeded its 0.3 s limit) by then. A scan that finds nothing changes nothing."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        hits = wd.scan()
+        if hits:
+            return hits
+        await asyncio.sleep(0.05)
+    raise AssertionError(f"the watchdog found no stuck stage in {timeout:.0f} s")
+
+
 # --- 12. circuit breaker ------------------------------------------------------------------------------------------------------------------
 
 
@@ -336,10 +348,9 @@ async def test_a_diagnosis_that_hangs_is_cancelled_by_the_watchdog_and_the_run_r
     orch = make_orch(rig, ReliabilityConfig(stage_timeout_s={"diagnosis": 0.3}))
     wd = Watchdog(orch._rel, orch._dur, orch._worker_id, orch.cancel_analysis, now=time.time)
     orch.schedule(rig.incident.incident_id)
-    await asyncio.sleep(0.7)
-    (hit,) = wd.scan()
+    (hit,) = await first_hit(wd)
     assert hit["action"] == "cancelled_for_resume"
-    await settle(orch, 5)
+    await settle(orch)
     run = orch._dur.latest_run(rig.incident.incident_id)
     assert run.status == "interrupted"
     orch.resume_interrupted()
@@ -370,9 +381,8 @@ async def test_a_recovery_that_hangs_is_never_executed_twice_the_ledger_and_the_
     orch = make_orch(rig, ReliabilityConfig(stage_timeout_s={"recovery": 0.3}), executor=HangingExecutor(rig.executor))
     wd = Watchdog(orch._rel, orch._dur, orch._worker_id, orch.cancel_analysis, now=time.time)
     orch.schedule(rig.incident.incident_id)
-    await asyncio.sleep(0.8)
-    assert wd.scan()[0]["stage"] == "recovery"
-    await settle(orch, 5)
+    assert (await first_hit(wd))[0]["stage"] == "recovery"
+    await settle(orch)
     first = orch._dur.list_actions(rig.incident.incident_id)
     assert [a.status for a in first] == ["executing"] and rig.docker.restarted == []  # on record BEFORE the call; the executor never received it
     orch.resume_interrupted()

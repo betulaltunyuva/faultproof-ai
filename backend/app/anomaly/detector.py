@@ -12,6 +12,14 @@ Two learned parts, because each misses what the other sees:
 A health signal (5xx share or p95 latency) counts as anomalous when it is
   1. above its learned normal range by at least the minimum change (``min_*_change``), or
   2. at least the minimum change above its usual level (median) while the forest calls the whole sample unusual (score below the cut-off).
+"Usual" and "normal range" are LOAD-AWARE: they are taken from the training samples at about the current load (request rate within a
+factor of ``LOAD_BAND``), because latency legitimately rises with load. This was found in a long healthy recording: at 3x traffic the
+gateway's p95 went from 24 ms to 80-180 ms, and a single range over all loads called that a fault. When the history holds fewer than
+``MIN_SAME_LOAD`` samples at about the current load:
+  * at a LOWER load than ever learned, the samples at the lowest learned load are the reference: less load is no reason to be slower or to
+    fail more, and a fault that slows a service also lowers its throughput (clients wait), so "no verdict" here would hide exactly those;
+  * at a HIGHER load than ever learned, the detector gives NO verdict for the service (the reason is kept in ``AnomalyModels.unjudged``):
+    more load can legitimately mean more latency, and the thresholds still apply.
 Only HIGHER health values count: better-than-usual values are clipped to the median before scoring, and a change of the request rate alone
 (more or less load) is never a fault - it only gives the forest context. Training data with open incidents or threshold breaches is left
 out by the caller (``AnomalyMonitor``).
@@ -29,6 +37,9 @@ from app.anomaly.features import FEATURES, HEALTH, LABELS, Vector
 from app.schemas.system import AnomalyConfig
 
 _HEALTH_IDX = [FEATURES.index(f) for f in HEALTH]
+_RATE_IDX = FEATURES.index("request_rate")
+LOAD_BAND = 1.5  # a training sample is "at about the same load" when its request rate is within this factor of the current one
+MIN_SAME_LOAD = 30  # fewer samples at about the current load (2.5 min at a 5 s interval): no verdict
 
 
 def _transform(raw: np.ndarray) -> np.ndarray:
@@ -47,6 +58,7 @@ class ServiceModel:
     upper: np.ndarray  # raw upper fences Q3 + 3 IQR (robust: a few unnoticed faults in the history do not move it)
     clip: np.ndarray  # transformed medians (the floor of the health features)
     samples: int
+    raw: np.ndarray  # the training samples (for the load-aware usual level and range)
 
 
 @dataclass
@@ -62,7 +74,7 @@ class Verdict:
     by: list[str] = field(default_factory=list)  # "range" and/or "forest": which learned part found it
 
     def symptom(self) -> str:
-        return f"learned anomaly ({' + '.join(BY_LABEL[b] for b in self.by)}; Isolation Forest score {self.score:.3f}, cut-off {self.cutoff:.3f}): {'; '.join(self.reasons)}"
+        return f"{SYMPTOM_PREFIX} ({' + '.join(BY_LABEL[b] for b in self.by)}; Isolation Forest score {self.score:.3f}, cut-off {self.cutoff:.3f}): {'; '.join(self.reasons)}"
 
     def as_dict(self) -> dict[str, Any]:
         return {"service": self.service, "score": round(self.score, 4), "cutoff": round(self.cutoff, 4), "unusual": self.unusual, "anomalous": self.anomalous,
@@ -71,11 +83,35 @@ class Verdict:
 
 
 BY_LABEL = {"range": "outside the learned normal range", "forest": "unusual combination"}
+SYMPTOM_PREFIX = "learned anomaly"  # every incident symptom from the learned detector starts with this
+
+
+def is_anomaly_symptom(symptom: str) -> bool:
+    """Was this incident symptom ("<service>: learned anomaly (...): ...") raised by the learned detector (not by a threshold)?"""
+    return symptom.split(": ", 1)[-1].startswith(SYMPTOM_PREFIX + " (")
 
 
 def _upper_fence(raw: np.ndarray) -> np.ndarray:
     q1, q3 = np.percentile(raw, [25, 75], axis=0)
     return q3 + 3.0 * (q3 - q1)
+
+
+class Persistence:
+    """Which services have been anomalous for ``need`` judged cycles in a row (a finding must outlast a burst, see ``min_duration_s``)."""
+
+    def __init__(self, need: int) -> None:
+        self.need = max(1, need)
+        self.streak: dict[str, int] = {}
+
+    def update(self, anomalous: set[str]) -> set[str]:
+        self.streak = {s: self.streak.get(s, 0) + 1 for s in anomalous}  # a service not anomalous in this cycle starts again from zero
+        return {s for s, n in self.streak.items() if n >= self.need}
+
+
+def persist_checks(min_duration_s: float | None, window_s: float, interval_s: float) -> int:
+    """Cycles in a row that cover more than ``min_duration_s`` (default: the metric window, which a burst leaves after one window length)."""
+    duration = window_s if min_duration_s is None else min_duration_s
+    return int(duration // interval_s) + 1
 
 
 def _fmt(feature: str, v: float) -> str:
@@ -94,6 +130,8 @@ class AnomalyModels:
         self.seed = seed
         self.models: dict[str, ServiceModel] = {}
         self.notes: dict[str, str] = {}  # service -> why it has no model
+        self.unjudged: dict[str, str] = {}  # service -> why the latest score() gave it no verdict (a load not seen in training)
+        self.load_aware = True  # False only for the measurement scripts' comparison: one range over all loads, as the first version
 
     def fit(self, samples: dict[str, list[Vector]]) -> None:
         models: dict[str, ServiceModel] = {}
@@ -110,18 +148,41 @@ class AnomalyModels:
             forest.fit(x)
             scores = forest.score_samples(x)
             models[service] = ServiceModel(forest, float(np.quantile(scores, self.cfg.contamination)), np.median(raw, axis=0),
-                                           _upper_fence(raw), clip, len(x))
+                                           _upper_fence(raw), clip, len(x), raw)
         self.models, self.notes = models, notes
 
     def _floor(self, feature: str) -> float:
         return self.cfg.min_error_ratio_change if feature == "error_ratio" else self.cfg.min_latency_change_s
 
+    @staticmethod
+    def same_load(m: ServiceModel, rate: float) -> tuple[np.ndarray, np.ndarray, str] | None:
+        """(usual level, upper fence, which load they are from) of the training samples at about this request rate. Below every learned
+        load: the samples at the lowest learned load. None at a load above what was learned (too few samples near it)."""
+        rates = m.raw[:, _RATE_IDX]
+        near = m.raw[(rates >= rate / LOAD_BAND) & (rates <= rate * LOAD_BAND)]
+        if len(near) >= MIN_SAME_LOAD:
+            return np.median(near, axis=0), _upper_fence(near), "at this load"
+        low = np.sort(rates)[MIN_SAME_LOAD - 1] if len(rates) >= MIN_SAME_LOAD else None
+        if low is None or rate > low:
+            return None
+        lowest = m.raw[rates <= low * LOAD_BAND]
+        return np.median(lowest, axis=0), _upper_fence(lowest), "at its lowest learned load"
+
     def score(self, vectors: dict[str, Vector]) -> dict[str, Verdict]:
         out: dict[str, Verdict] = {}
+        self.unjudged = {}
         for service, vec in vectors.items():
             m = self.models.get(service)
             if m is None:
                 continue
+            local = self.same_load(m, vec[_RATE_IDX]) if self.load_aware else (m.median, m.upper, "over all loads")
+            if local is None:
+                seen = m.raw[:, _RATE_IDX]
+                self.unjudged[service] = (f"{_fmt('request_rate', vec[_RATE_IDX])} is above every load seen often enough in the healthy history "
+                                          f"(learned {_fmt('request_rate', float(seen.min()))} to {_fmt('request_rate', float(seen.max()))}): "
+                                          "no verdict, the thresholds still apply")
+                continue
+            median, upper, which = local
             raw = np.asarray([vec], dtype=float)
             x = _transform(raw)
             x[:, _HEALTH_IDX] = np.maximum(x[:, _HEALTH_IDX], m.clip[_HEALTH_IDX])
@@ -132,16 +193,15 @@ class AnomalyModels:
             for f in HEALTH:
                 i = FEATURES.index(f)
                 v, floor = vec[i], self._floor(f)
-                if v > m.upper[i] + floor:
+                if v > upper[i] + floor:
                     by.add("range")
-                elif unusual and v > m.median[i] + floor:
+                elif unusual and v > median[i] + floor:
                     by.add("forest")
                 else:
                     continue
-                reasons.append(f"{LABELS[f]} {_fmt(f, v)} (usual {_fmt(f, m.median[i])}, normal up to {_fmt(f, m.upper[i])})")
+                reasons.append(f"{LABELS[f]} {_fmt(f, v)} (usual {_fmt(f, median[i])}, normal up to {_fmt(f, upper[i])} {which})")
             if reasons:
-                i = FEATURES.index("request_rate")
-                reasons.append(f"at {_fmt('request_rate', vec[i])} (usual {_fmt('request_rate', m.median[i])})")
+                reasons.append(f"at {_fmt('request_rate', vec[_RATE_IDX])}")
             out[service] = Verdict(service, score, m.cutoff, unusual, bool(by), dict(zip(FEATURES, vec)),
-                                   dict(zip(FEATURES, (float(v) for v in m.median))), reasons, sorted(by))
+                                   dict(zip(FEATURES, (float(v) for v in median))), reasons, sorted(by))
         return out

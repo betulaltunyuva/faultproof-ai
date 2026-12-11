@@ -1,0 +1,383 @@
+{
+ "dataset": "experiments/datasets/anomaly_soak_20261210T202541Z.json, experiments/datasets/anomaly_soak_20261211T084630Z.json",
+ "recorded": "2026-12-10T20:25:41+00:00, 2026-12-11T08:46:30+00:00",
+ "sessions": [
+  {
+   "dataset": "experiments/datasets/anomaly_soak_20261210T202541Z.json",
+   "recorded": "2026-12-10T20:25:41+00:00",
+   "hours": 0.67,
+   "load_cycle": [
+    {
+     "minutes": 20,
+     "rate": 5.0
+    },
+    {
+     "minutes": 10,
+     "rate": 15.0
+    },
+    {
+     "minutes": 10,
+     "rate": 2.0
+    },
+    {
+     "minutes": 10,
+     "rate": 1.0
+    },
+    {
+     "minutes": 10,
+     "rate": 10.0
+    }
+   ],
+   "false_alarms": {
+    "threshold": 0,
+    "learned": 0,
+    "first_version": 8
+   },
+   "false_alarms_after_first_hour": {
+    "threshold": 0,
+    "learned": 0,
+    "first_version": 0
+   },
+   "minutes_without_models": 6.0
+  },
+  {
+   "dataset": "experiments/datasets/anomaly_soak_20261211T084630Z.json",
+   "recorded": "2026-12-11T08:46:30+00:00",
+   "hours": 2.0,
+   "load_cycle": [
+    {
+     "minutes": 10,
+     "rate": 5.0
+    },
+    {
+     "minutes": 5,
+     "rate": 15.0
+    },
+    {
+     "minutes": 5,
+     "rate": 2.0
+    },
+    {
+     "minutes": 5,
+     "rate": 1.0
+    },
+    {
+     "minutes": 5,
+     "rate": 10.0
+    }
+   ],
+   "false_alarms": {
+    "threshold": 0,
+    "learned": 0,
+    "first_version": 0
+   },
+   "false_alarms_after_first_hour": {
+    "threshold": 0,
+    "learned": 0,
+    "first_version": 0
+   },
+   "minutes_without_models": 6.0
+  }
+ ],
+ "hours": 2.67,
+ "interval_s": 5.0,
+ "window": "30s",
+ "confirm_checks": 2,
+ "config": {
+  "enabled": true,
+  "detect": false,
+  "train_lookback_s": 3600.0,
+  "step_s": null,
+  "min_train_samples": 60,
+  "retrain_s": 600.0,
+  "exclude_recent_s": 60.0,
+  "contamination": 0.01,
+  "n_estimators": 200,
+  "min_error_ratio_change": 0.02,
+  "min_latency_change_s": 0.05,
+  "min_duration_s": null
+ },
+ "load_cycle": [
+  {
+   "minutes": 20,
+   "rate": 5.0
+  },
+  {
+   "minutes": 10,
+   "rate": 15.0
+  },
+  {
+   "minutes": 10,
+   "rate": 2.0
+  },
+  {
+   "minutes": 10,
+   "rate": 1.0
+  },
+  {
+   "minutes": 10,
+   "rate": 10.0
+  }
+ ],
+ "learned_checks_needed": 7,
+ "model_fits": 40,
+ "minutes_without_models": 12.0,
+ "false_alarms": {
+  "threshold": 0,
+  "learned": 0,
+  "first_version": 8
+ },
+ "false_alarms_after_first_hour": {
+  "threshold": 0,
+  "learned": 0,
+  "first_version": 0
+ },
+ "flagged_samples": {
+  "threshold": 0,
+  "learned": 18,
+  "first_version": 66
+ },
+ "by_load": {
+  "between segments": {
+   "minutes": 0.1,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 0
+  },
+  "5 req/s": {
+   "minutes": 60.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 1
+  },
+  "15 req/s": {
+   "minutes": 30.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 6
+  },
+  "2 req/s": {
+   "minutes": 30.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 1
+  },
+  "1 req/s": {
+   "minutes": 20.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 0
+  },
+  "10 req/s": {
+   "minutes": 20.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 0
+  }
+ },
+ "false_alarm_details": {
+  "threshold": [],
+  "learned": [],
+  "first_version": [
+   {
+    "t": 1796935451.972,
+    "at": "2026-12-10T20:44:11+00:00",
+    "first_hour": true,
+    "load": "5 req/s",
+    "services": {
+     "gateway": {
+      "by": [
+       "range"
+      ],
+      "values": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.1875,
+       "request_rate": 5.0004
+      },
+      "usual": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.0238,
+       "request_rate": 5.0004
+      }
+     },
+     "order": {
+      "by": [
+       "range"
+      ],
+      "values": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.1281,
+       "request_rate": 5.0002
+      },
+      "usual": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.0119,
+       "request_rate": 5.0004
+      }
+     }
+    }
+   },
+   {
+    "t": 1796935696.972,
+    "at": "2026-12-10T20:48:16+00:00",
+    "first_hour": true,
+    "load": "15 req/s",
+    "services": {
+     "gateway": {
+      "by": [
+       "range"
+      ],
+      "values": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.0893,
+       "request_rate": 14.9218
+      },
+      "usual": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.0238,
+       "request_rate": 5.0004
+      }
+     }
+    }
+   },
+   {
+    "t": 1796935811.972,
+    "at": "2026-12-10T20:50:11+00:00",
+    "first_hour": true,
+    "load": "15 req/s",
+    "services": {
+     "gateway": {
+      "by": [
+       "range"
+      ],
+      "values": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.0827,
+       "request_rate": 15.0412
+      },
+      "usual": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.0238,
+       "request_rate": 5.0004
+      }
+     }
+    }
+   },
+   {
+    "t": 1796935876.972,
+    "at": "2026-12-10T20:51:16+00:00",
+    "first_hour": true,
+    "load": "15 req/s",
+    "services": {
+     "gateway": {
+      "by": [
+       "range"
+      ],
+      "values": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.0809,
+       "request_rate": 14.9606
+      },
+      "usual": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.0238,
+       "request_rate": 5.0004
+      }
+     }
+    }
+   },
+   {
+    "t": 1796935946.972,
+    "at": "2026-12-10T20:52:26+00:00",
+    "first_hour": true,
+    "load": "15 req/s",
+    "services": {
+     "gateway": {
+      "by": [
+       "range"
+      ],
+      "values": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.08,
+       "request_rate": 15.0394
+      },
+      "usual": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.024,
+       "request_rate": 5.0006
+      }
+     }
+    }
+   },
+   {
+    "t": 1796935991.972,
+    "at": "2026-12-10T20:53:11+00:00",
+    "first_hour": true,
+    "load": "15 req/s",
+    "services": {
+     "gateway": {
+      "by": [
+       "range"
+      ],
+      "values": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.1323,
+       "request_rate": 14.8418
+      },
+      "usual": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.024,
+       "request_rate": 5.0006
+      }
+     }
+    }
+   },
+   {
+    "t": 1796936136.972,
+    "at": "2026-12-10T20:55:36+00:00",
+    "first_hour": true,
+    "load": "15 req/s",
+    "services": {
+     "gateway": {
+      "by": [
+       "range"
+      ],
+      "values": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.1771,
+       "request_rate": 14.8812
+      },
+      "usual": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.024,
+       "request_rate": 5.0006
+      }
+     }
+    }
+   },
+   {
+    "t": 1796936326.972,
+    "at": "2026-12-10T20:58:46+00:00",
+    "first_hour": true,
+    "load": "2 req/s",
+    "services": {
+     "gateway": {
+      "by": [
+       "range"
+      ],
+      "values": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.0917,
+       "request_rate": 2.0002
+      },
+      "usual": {
+       "error_ratio": 0.0,
+       "p95_latency_s": 0.024,
+       "request_rate": 5.0006
+      }
+     }
+    }
+   }
+  ]
+ }
+}

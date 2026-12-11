@@ -145,6 +145,13 @@ backend\.venv\Scripts\python.exe scripts\chaos_lab_integration_test.py --scenari
 # Learned anomaly detection vs. thresholds: record ~45 min on the real commerce system (backend stopped), or replay the committed dataset
 backend\.venv\Scripts\python.exe scripts\anomaly_benchmark.py run
 backend\.venv\Scripts\python.exe scripts\anomaly_benchmark.py evaluate experiments\datasets\anomaly_<time>.json
+# Long false-alarm check: record healthy traffic with a changing load (default 2 h, backend stopped), then replay it as the live monitor
+# runs; several recordings can be combined. A cut-off recording can be finished from its progress file -> docs\ANOMALY_SOAK_REPORT.md
+backend\.venv\Scripts\python.exe scripts\anomaly_soak.py record --hours 2
+backend\.venv\Scripts\python.exe scripts\anomaly_soak.py finish experiments\datasets\anomaly_soak_<time>.partial.json
+backend\.venv\Scripts\python.exe scripts\anomaly_soak.py evaluate experiments\datasets\anomaly_soak_<time>.json [more recordings ...]
+# Self-healing of a fault below the thresholds, end to end (thresholds only vs. learned detector deciding; ~20 min, backend stopped)
+backend\.venv\Scripts\python.exe scripts\anomaly_e2e.py run
 
 # MTTR per stage on the real commerce system (mock LLM, ~30 min; backend stopped), and a before/after comparison -> docs\MTTR_REPORT.md
 backend\.venv\Scripts\python.exe scripts\mttr_profile.py run --label after

@@ -194,6 +194,9 @@ async def test_a_successful_simulation_is_measured_verified_and_cleaned_up() -> 
     assert p.after is not None and p.after.success is True and p.after.error_rate == 0.0 and p.after.p95_s is not None  # ... and after
     assert p.verification and p.verification["verified"] and p.recovery_time_s is not None
     assert [c.repaired for c in p.fault_checks] == [True]
+    # where the time went, phase by phase, in order; together they make up the plan's duration
+    assert list(p.phases) == ["start", "healthy", "reproduce", "measure_before", "apply", "verify", "measure_after", "fault_checks", "cleanup"]
+    assert all(v >= 0 for v in p.phases.values()) and sum(p.phases.values()) <= (p.duration_s or 0) + 0.2
     assert rig.runtime.created == rig.runtime.destroyed and len(rig.runtime.created) == 1 and p.cleaned_up is True
 
 

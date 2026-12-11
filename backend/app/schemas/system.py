@@ -58,6 +58,8 @@ class AnomalyConfig(BaseModel):
     n_estimators: int = Field(200, ge=10, le=1000)
     min_error_ratio_change: float = Field(0.02, ge=0, description="The 5xx share must exceed its usual level by at least this much to count.")
     min_latency_change_s: float = Field(0.05, ge=0, description="The p95 latency must exceed its usual level by at least this much to count.")
+    min_duration_s: float | None = Field(None, ge=0, description="A service must stay anomalous this long before it is a finding (default: the monitoring window). "
+                                         "A short burst of slow requests keeps the window's p95 high for exactly one window; a fault lasts longer.")
 
 
 class MonitoringConfig(BaseModel):

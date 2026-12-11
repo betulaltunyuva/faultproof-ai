@@ -28,6 +28,7 @@ import httpx
 from langgraph.graph import END, START, StateGraph
 
 from app.adapters.system_registry import SystemRegistry
+from app.anomaly import is_anomaly_symptom
 from app.asyncwork.evidence import should_store_async_state
 from app.agents.base import AgentRunError
 from app.agents.diagnosis_agent import DiagnosisAgent
@@ -129,7 +130,9 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
         worker_id: str | None = None,
         reliability: Reliability | None = None,
         cross: CrossSystemEngine | None = None,
+        anomaly: Any = None,
     ) -> None:
+        self._anomaly_lookup = anomaly  # system id -> its learned anomaly detector (AnomalyMonitor) or None
         self._rel = reliability or Reliability(repo.db_path)  # backpressure, recovery slots, the platform's own event log
         self._dur = durability or DurabilityStore(repo.db_path)  # durable runs, checkpoints, action ledger and service locks
         self._worker_id = worker_id or f"worker-{uuid.uuid4().hex[:8]}"  # who owns a run's lease; every backend process has its own
@@ -215,6 +218,15 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
         incident = self._repo.get(incident_id)
         return incident, self._registry.get(incident.system_id) if incident else None
 
+    def _anomaly_for(self, incident: Any) -> Any:
+        """The system's learned anomaly detector, but only for an incident it (partly) raised and only while its verdict counts
+        (``detect`` on, models trained). Diagnosis then gets its verdicts as evidence, and Verification must see them normal again:
+        a fault below the thresholds passes every threshold and SLO check before AND after a repair, so those alone prove nothing."""
+        if self._anomaly_lookup is None or incident is None or not any(is_anomaly_symptom(s) for s in incident.symptoms):
+            return None
+        monitor = self._anomaly_lookup(incident.system_id)
+        return monitor if monitor is not None and monitor.deciding else None
+
     def _max_attempts(self, incident_id: str) -> int:
         _, system = self._system(incident_id)
         return system.analysis.max_analysis_attempts if system else 1
@@ -265,7 +277,7 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
         incident_id = state["incident_id"]
         attempt = state.get("diagnosis_attempts", 0) + 1
         incident, system = self._system(incident_id)
-        agent = DiagnosisAgent(system, self._http, self._llm, self._memory, self._security, self._executor)  # type: ignore[arg-type]
+        agent = DiagnosisAgent(system, self._http, self._llm, self._memory, self._security, self._executor, anomaly=self._anomaly_for(incident))  # type: ignore[arg-type]
         history = self._repo.list_decisions(incident_id)
         reusable = self._reusable_diagnoses(history)
         try:
@@ -534,9 +546,9 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
 
     async def _verification_node(self, state: AnalysisState) -> AnalysisState:
         incident_id = state["incident_id"]
-        _, system = self._system(incident_id)
+        incident, system = self._system(incident_id)
         try:
-            run = await VerificationAgent(system, self._http).run()  # type: ignore[arg-type]
+            run = await VerificationAgent(system, self._http, anomaly=self._anomaly_for(incident)).run()  # type: ignore[arg-type]
         except Exception as exc:  # noqa: BLE001 - a crashed verification is a failed verification
             self._record(state, "verification", 1, "error", {}, {"verified": False, "error": repr(exc)})
             self._repo.set_stage_status(incident_id, _now(), verification_status="failed")
@@ -550,7 +562,7 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
             "ok",
             {"endpoint": str(system.verification.endpoint), "required_passes": system.verification.required_passes},  # type: ignore[union-attr]
             {"verified": run.verified, "state": run.state, "summary": run.summary, "checks": run.checks, **({"slo": run.slo} if run.slo else {}), **({"async_check": run.async_check} if run.async_check else {}),
-             **({"failure_analysis": failure} if failure else {})},
+             **({"anomaly_check": run.anomaly_check} if run.anomaly_check else {}), **({"failure_analysis": failure} if failure else {})},
         )
         self._repo.set_stage_status(incident_id, _now(), verification_status="passed" if run.verified else "failed")
         log.info("%s: verification %s (%s)", incident_id, "passed" if run.verified else "FAILED", run.summary)

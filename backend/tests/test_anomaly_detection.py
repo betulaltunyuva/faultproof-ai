@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from app.adapters.system_registry import SystemRegistry
 from app.agents.monitoring_agent import MonitoringAgent, evaluate
-from app.anomaly import AnomalyModels, AnomalyMonitor, healthy_training_set, incident_periods, snapshot_vectors, to_vector
+from app.anomaly import AnomalyModels, AnomalyMonitor, Persistence, healthy_training_set, incident_periods, persist_checks, snapshot_vectors, to_vector
 from app.database.incidents import IncidentRepository
 from app.main import create_app
 from app.schemas.system import AnomalyConfig, SystemConfig, SystemStatus
@@ -57,9 +57,32 @@ def test_the_forest_does_not_extrapolate(models: AnomalyModels) -> None:
     assert a.score == b.score
 
 
-def test_an_unusual_combination_is_found_by_the_forest(models: AnomalyModels) -> None:
-    v = models.score({"api": (0.0, 0.10, 15.0)})["api"]  # 100 ms is inside the learned range + minimum change, but never at triple load
+def loaded(n: int, seed: int = 3) -> list[tuple[float, float, float]]:
+    """Healthy at triple load: latency is legitimately higher (80-120 ms), as the gateway's was in the long healthy recording."""
+    r = random.Random(seed)
+    return [(0.0, r.uniform(0.08, 0.12), r.gauss(15.0, 1.0)) for _ in range(n)]
+
+
+@pytest.fixture(scope="module")
+def load_models() -> AnomalyModels:
+    m = AnomalyModels(AnomalyConfig(enabled=True))
+    m.fit({"api": healthy(300) + loaded(100)})
+    return m
+
+
+def test_an_unusual_combination_is_found_by_the_forest(load_models: AnomalyModels) -> None:
+    # latency that is normal at triple load, at normal load and with 2 % errors: neither is past its range + minimum change, together they never occurred
+    v = load_models.score({"api": (0.02, 0.115, 5.0)})["api"]
     assert v.unusual and v.anomalous and v.by == ["forest"]
+    assert not load_models.score({"api": (0.0, 0.115, 5.0)})["api"].unusual  # documented limit: latency alone between the two clusters is not
+
+
+def test_latency_that_rises_with_load_is_learned_per_load_and_a_fault_at_that_load_is_still_found(load_models: AnomalyModels) -> None:
+    """Found in the long healthy recording: one range over all loads called the gateway's normal latency at 3x traffic a fault."""
+    assert not load_models.score({"api": (0.0, 0.11, 15.0)})["api"].anomalous
+    v = load_models.score({"api": (0.0, 0.40, 15.0)})["api"]
+    assert v.anomalous and v.by == ["range"] and any("at this load" in r for r in v.reasons)
+    assert load_models.score({"api": (0.0, 0.04, 5.0)})["api"].usual["p95_latency_s"] < 0.06  # the usual level is the one at THIS load
 
 
 def test_a_small_error_share_below_the_threshold_is_an_anomaly(models: AnomalyModels) -> None:
@@ -73,10 +96,24 @@ def test_better_than_usual_is_never_an_anomaly(models: AnomalyModels) -> None:
     assert not v.anomalous and not v.reasons
 
 
-def test_a_load_change_alone_is_not_a_fault(models: AnomalyModels) -> None:
-    for rate in (0.5, 15.0, 40.0):
-        v = models.score({"api": (0.0, 0.04, rate)})["api"]
-        assert not v.anomalous, (rate, v)
+def test_a_higher_load_never_seen_gets_no_verdict_and_says_why(models: AnomalyModels) -> None:
+    for rate in (15.0, 40.0):  # trained at about 5 req/s only: more load may legitimately mean more latency
+        assert models.score({"api": (0.0, 0.30, rate)}) == {}, rate  # not "normal" and not "anomalous": not judged
+        assert "is above every load seen often enough" in models.unjudged["api"]
+    assert "api" in models.score({"api": (0.0, 0.04, 5.0)}) and models.unjudged == {}
+    models.load_aware = False  # the measurement scripts' comparison: the first version judged every load against one range
+    try:
+        assert models.score({"api": (0.0, 0.30, 15.0)})["api"].anomalous
+    finally:
+        models.load_aware = True
+
+
+def test_a_fault_that_lowers_the_throughput_is_judged_against_the_lowest_learned_load(models: AnomalyModels) -> None:
+    """Found when the load-aware range was replayed on the fault recording: +1500 ms on inventory halved the request rate (the clients wait),
+    and 'no verdict at an unseen load' would have hidden it. Less load is no reason to be slower."""
+    v = models.score({"api": (0.0, 1.5, 2.5)})["api"]
+    assert v.anomalous and any("at its lowest learned load" in r for r in v.reasons)
+    assert not models.score({"api": (0.0, 0.04, 0.5)})["api"].anomalous  # quiet and as fast as usual: normal
 
 
 def test_healthy_samples_rarely_alarm(models: AnomalyModels) -> None:
@@ -179,9 +216,31 @@ async def test_the_monitor_trains_then_reports_anomalies_as_findings() -> None:
     mon = AnomalyMonitor(system({"enabled": True}), FakeProm(), lambda now: [], clock=lambda: clock[0])
     assert await mon.findings(snapshot()) == {}
     assert mon.models.models and mon.trained_samples["api"] >= 300
+    # interval 10 s, window 30 s: a finding needs 4 anomalous cycles in a row (longer than the window, which a burst leaves after 30 s)
+    assert mon.persistence.need == 4
+    for _ in range(3):
+        assert await mon.findings(snapshot(p95=0.5)) == {}
+    assert mon.status()["verdicts"][0]["anomalous"] is True and mon.status()["anomalous_for_checks"] == {"api": 3}
     found = await mon.findings(snapshot(p95=0.5))
     assert list(found) == ["api"] and "learned anomaly" in found["api"][0]
-    assert mon.status()["verdicts"][0]["anomalous"] is True
+
+
+@pytest.mark.anyio
+async def test_a_burst_shorter_than_the_metric_window_is_never_a_finding() -> None:
+    """Found in the long healthy recording: a few slow requests kept the gateway's p95 at 190 ms for 25 s (one window), then it fell back."""
+    mon = AnomalyMonitor(system({"enabled": True}), FakeProm(), lambda now: [], clock=lambda: 10_000.0)
+    await mon.findings(snapshot())
+    for _ in range(5):
+        for _ in range(3):
+            assert await mon.findings(snapshot(p95=0.19)) == {}
+        assert await mon.findings(snapshot()) == {}  # back to normal: the streak starts again
+    assert await mon.findings(None) == {} and mon.persistence.streak == {}
+
+
+def test_the_required_duration_follows_the_window_or_the_configuration() -> None:
+    assert persist_checks(None, 30, 5) == 7 and persist_checks(None, 30, 10) == 4 and persist_checks(0, 30, 5) == 1 and persist_checks(60, 30, 5) == 13
+    p = Persistence(2)
+    assert p.update({"a", "b"}) == set() and p.update({"a"}) == {"a"} and p.update({"a", "b"}) == {"a"} and p.update({"b"}) == {"b"}
 
 
 @pytest.mark.anyio

@@ -210,20 +210,32 @@ Systems can turn on `monitoring.anomaly` in their YAML. For every service, the M
 * a **learned normal range** per health signal: an upper fence Q3 + 3·IQR of the healthy history, plus a minimum change (2 points of 5xx share, 50 ms of p95). Quartiles are used, not a high percentile, because a fault that went unnoticed is still in the history. This was found on the live system: a few minutes of earlier sub-threshold faults made a 99th-percentile limit call +250 ms "normal".
 * an **Isolation Forest** over the three signals together, for unusual *combinations*.
 
-Only *higher* errors or latency count. A load change alone is never a fault. With `detect: true` an anomaly is a Monitoring finding like a threshold breach. With `detect: false` (**shadow mode**, how the commerce system runs it) every cycle is scored and shown at `GET /api/systems/{id}/anomaly`, but no incident is opened from it.
+**Normal depends on the load.** The usual level and the range come from the training samples whose request rate is within 1.5x of the current one. Below every learned load, the lowest learned load is the reference (a fault that slows a service also lowers its throughput, because the clients wait). Above every learned load the detector gives *no verdict* for that service and says so at `GET /api/systems/{id}/anomaly` (`no_verdict`); the thresholds still apply. Only *higher* errors or latency count: a load change alone is never a fault.
 
-**Measured** (`scripts/anomaly_benchmark.py`, a recording of the real Docker commerce system replayed through both detectors; full table in [ANOMALY_DETECTION_REPORT.md](ANOMALY_DETECTION_REPORT.md)):
+**A finding must outlast the metric window.** A service counts only when it has been anomalous for longer than the monitoring window (commerce: 7 checks in a row, 35 s at a 5 s cadence; `min_duration_s` to change it). A short burst of slow requests keeps the window's p95 high for exactly one window; a fault stays.
 
-| Detector | Faults found | Subtle faults (below the thresholds) | False alarms in 18 min of healthy traffic (incl. a 3x load change) |
-|---|---|---|---|
-| Static thresholds | 2 / 5 | 0 / 3 | 0 |
-| Learned detector | 5 / 5 | 3 / 3 | 0 |
+Both rules came from a **long healthy recording** (`scripts/anomaly_soak.py`): healthy traffic whose load cycles between 1 and 15 req/s, replayed walk-forward exactly as the live monitor runs (re-fitted every 10 minutes from the last hour, starting with no history). On the first 40 minutes the first version raised **8 false alarms** (thresholds: 0): at 15 req/s the gateway's normal p95 is 80–180 ms instead of 24 ms, and twice a 25-second burst of slow requests (p95 190 ms) crossed the range. With the two rules: 0. The rules were developed on that recording only and then frozen; a separate 2-hour recording, which they had never seen, is the test (results in [ANOMALY_SOAK_REPORT.md](ANOMALY_SOAK_REPORT.md)).
 
-The learned detector found the subtle faults (+250 ms latency, 8 % errors, +150 ms with 5 % errors) in 19–27 s. On the two faults both detectors found, it took 21 s and 18 s; the thresholds took 21 s and 28 s.
+**It decides.** With `detect: true` a lasting anomaly is a Monitoring finding like a threshold breach. Then:
 
-**What the ablation shows (honestly).** On this recording the learned per-service baseline does all the work: alone it finds the same 5 of 5. **The Isolation Forest alone finds 1 of 5.** It cannot extrapolate: beyond the training data, 70 ms and 3 s get the same score. And the 5xx share was always 0 in training, so the forest has nothing to split on. A One-Class SVM alone matched the baseline; no model beat it. A model could only add something where normal depends on context (latency that is fine at high load but not at low load). The demo services do not slow down at 3x load, so that remains untested. Limits: one recording of one regular demo system, and only 18 minutes of healthy observation.
+* **Diagnosis** gets the detector's current verdicts as evidence (`metric:<service>:learned_anomaly`: value, usual level and limit at this load), and an anomalous service counts as currently failing.
+* **Verification** asks the detector too. For a fault below the thresholds every older check passes *while the fault is still on*: the services are up, the transaction succeeds, no threshold is breached. A verification of those checks alone would confirm any repair, even one that changed nothing. So when the incident came from the learned detector, Verification confirms the repair only when the detector judges every service normal again in consecutive checks (`anomaly_check.state: normal`); still anomalous at the deadline is *partially recovered*, no verdict or no Prometheus is *inconclusive*.
 
-**Live check (shadow mode, 9 Dec 2026).** The backend trained on the last hour of the running commerce system (256–279 samples per service). In healthy traffic it judged all three services normal. Under an injected +250 ms latency on inventory, it judged all three services anomalous (p95 487 ms against a learned limit of 5–50 ms) while the 1 s threshold stayed silent, and no incident was opened.
+With `detect: false` (shadow mode) every cycle is scored and shown, but no incident is opened from it. The commerce system runs with `detect: true`.
+
+**End to end on the real system** (`scripts/anomaly_e2e.py`, mock LLM; [ANOMALY_E2E_REPORT.md](ANOMALY_E2E_REPORT.md)): +250 ms on inventory (p95 about 490 ms, threshold 1 s). With the thresholds only, the fault stayed on for 3 minutes and **no incident was opened**. With the learned detector deciding, **3 of 3** injections were detected in 42–43 s, diagnosed as inventory, repaired with `rollback_config` and verified in 77–83 s after the injection, and the fault was really gone (the test never removed it itself). Building this test found a real gap: Diagnosis' evidence-conflict check called a service "healthy" whenever it was below the static thresholds, so the diagnosis became inconclusive and Safety refused the repair. A service with learned-anomaly evidence is no longer called healthy there.
+
+**Measured** (`scripts/anomaly_benchmark.py`, a recording of the real Docker commerce system with injected faults, replayed through both detectors; full table in [ANOMALY_DETECTION_REPORT.md](ANOMALY_DETECTION_REPORT.md)):
+
+| Detector | Faults found | Subtle faults (below the thresholds) | Mean detection time | False alarms in 18 min of healthy traffic (incl. a 3x load change) |
+|---|---|---|---|---|
+| Static thresholds | 2 / 5 | 0 / 3 | 24 s | 0 |
+| Learned detector | 5 / 5 | 3 / 3 | 52 s | 0 |
+| Both together (what Monitoring runs) | 5 / 5 | 3 / 3 | 42 s | 0 |
+
+The learned detector found the subtle faults (+250 ms latency, 8 % errors, +150 ms with 5 % errors) in 49–57 s. The duration rule costs about 30 s of detection time; on the obvious faults the thresholds stay faster, and both run side by side.
+
+**What the ablation shows (honestly).** The learned per-service baseline does most of the work: alone it finds the same 5 of 5, as does a One-Class SVM alone. **The Isolation Forest alone finds 1 of 5.** It cannot extrapolate: beyond the training data, 70 ms and 3 s get the same score, and the 5xx share was always 0 in training, so the forest has nothing to split on. Where normal depends on the load, the baseline itself is now load-aware; the forest remains for unusual combinations. Limits: one regular demo system with synthetic traffic.
 
 ## 16. Recovery time (MTTR) per stage, and where it was cut
 

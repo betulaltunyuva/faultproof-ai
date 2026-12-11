@@ -16,7 +16,7 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
-from app.anomaly.detector import AnomalyModels, Verdict
+from app.anomaly.detector import AnomalyModels, Persistence, Verdict, persist_checks
 from app.anomaly.features import Vector, collect_history, snapshot_vectors, window_seconds
 from app.schemas.system import SystemConfig
 from app.tools.metrics import MetricsSnapshot
@@ -73,6 +73,7 @@ class AnomalyMonitor:
         self.last_error: str | None = None
         self.last_verdicts: dict[str, Verdict] = {}
         self.last_scored_at: float | None = None
+        self.persistence = Persistence(persist_checks(self.cfg.min_duration_s, window_seconds(self.mon.window), self.mon.interval_s))
 
     def _due(self, now: float) -> bool:
         if self.last_attempt is None:
@@ -107,12 +108,26 @@ class AnomalyMonitor:
         if self._due(now):
             await self.train(now)
         if metrics is None:
+            self.persistence.update(set())  # not judged is not anomalous: the streak starts again
             return {}
         self.last_verdicts = self.models.score(snapshot_vectors(self.system, self.mon, metrics))
         self.last_scored_at = now
+        lasting = self.persistence.update({s for s, v in self.last_verdicts.items() if v.anomalous})
         if not self.cfg.detect:
             return {}
-        return {s: [v.symptom()] for s, v in self.last_verdicts.items() if v.anomalous}
+        return {s: [self.last_verdicts[s].symptom()] for s in sorted(lasting)}
+
+    async def judge_now(self) -> dict[str, Verdict]:
+        """Fresh verdicts from the current models, without training (for Diagnosis and Verification). Raises PrometheusError."""
+        from app.tools.metrics import collect_metrics
+
+        metrics = await collect_metrics(self._prom, self.mon.window)
+        return self.models.score(snapshot_vectors(self.system, self.mon, metrics))
+
+    @property
+    def deciding(self) -> bool:
+        """The learned detector's verdict counts (``detect`` on and trained models): only then may Diagnosis and Verification rely on it."""
+        return self.cfg.detect and bool(self.models.models)
 
     def status(self) -> dict[str, Any]:
         return {
@@ -122,6 +137,9 @@ class AnomalyMonitor:
             "training_samples": self.trained_samples,
             "services_with_model": sorted(self.models.models),
             "no_model": self.models.notes,
+            "no_verdict": self.models.unjudged,  # services the latest cycle did not judge (a load above the healthy history)
+            "anomalous_for_checks": self.persistence.streak,  # a finding needs `checks_needed` in a row
+            "checks_needed": self.persistence.need,
             "last_error": self.last_error,
             "scored_at": self.last_scored_at,
             "verdicts": [v.as_dict() for v in self.last_verdicts.values()],

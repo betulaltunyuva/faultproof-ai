@@ -114,6 +114,7 @@ def create_app(
                 memory=app.state.memory if settings.memory_enabled else None, simulator=simulator, simulations=getattr(app.state, "simulations", None),
                 security=SecurityMonitor(app.state.security_store), strategies=app.state.strategies, outcomes=app.state.outcomes, durability=app.state.durability,
                 reliability=app.state.reliability,
+                anomaly=lambda system_id: getattr(app.state.monitors.get(system_id), "anomaly", None),  # the learned detector of the system's Monitoring Agent
             )
             app.state.orchestrator = orchestrator
             watchdog = Watchdog(app.state.reliability, app.state.durability, orchestrator._worker_id, orchestrator.cancel_analysis, app.state.approvals)

@@ -328,6 +328,12 @@ class Simulator:
         project = new_project()
         sim.sandbox_project, sim.started_at, sim.status = project, _now(), "RUNNING"
         began = time.monotonic()
+        lap = [began]
+
+        def phase(name: str) -> None:  # the time since the previous phase ended
+            now = time.monotonic()
+            sim.phases[name] = round(now - lap[0], 2)
+            lap[0] = now
         self._projects.add(project)
         sandbox: Sandbox | None = None
         try:
@@ -347,15 +353,20 @@ class Simulator:
                 return sim
             async with asyncio.timeout(config.plan_timeout_s):
                 self._check(cancel)
+                lap[0] = time.monotonic()
                 sandbox = await self._runtime.create(project, config, http_services(system, config))
+                phase("start")
                 ssys = sandbox_system(system, config, sandbox)
                 if not await self._wait_healthy(ssys, config.startup_timeout_s):
                     sim.status, sim.summary = "ERROR", "the sandbox did not become healthy before the fault was applied"
                     return sim
+                phase("healthy")
                 self._check(cancel)
                 problems = await self._reproduce(sandbox, config, real.reproduction.entries, ssys)
                 await asyncio.sleep(self._settle_s)
+                phase("reproduce")
                 sim.before = await self._measure(ssys, config)
+                phase("measure_before")
                 if sim.before.success:
                     sim.status = "INCONCLUSIVE"
                     sim.summary = "the fault could not be reproduced: the real system fails, the sandbox with everything that could be read from it does not" + (f" ({'; '.join(problems)})" if problems else "")
@@ -387,11 +398,14 @@ class Simulator:
                         if was is not None and now is not None and was != now:
                             sim.side_effects.append(f"{step['step_id']} changed {other.fault_id} ('{other.root_cause}'): {was} -> {now}")
                     health = after
+                phase("apply")
 
                 # verdict: the Verification Agent's code on the sandbox, then a fresh measurement
                 run = await VerificationAgent(ssys, self._sandbox_http, check_slo=False, check_async=False).run()
                 sim.verification = {"verified": run.verified, "summary": run.summary, "checks": run.checks[-3:]}
+                phase("verify")
                 sim.after = await self._measure(ssys, config)
+                phase("measure_after")
                 if run.verified:
                     streak = []
                     for c in reversed(run.checks):
@@ -403,6 +417,7 @@ class Simulator:
                         sim.recovery_time_s = max(0.0, round((datetime.fromisoformat(first) - t0_wall).total_seconds(), 1))
                 final = await self._health(ssys)
                 sim.fault_checks = await self._fault_checks(ssys, config, faults, final, sandbox_unhealthy, real)
+                phase("fault_checks")
                 repaired = [c for c in sim.fault_checks if c.repaired]
                 all_repaired = bool(sim.fault_checks) and len(repaired) == len(sim.fault_checks)
                 any_executed = any(r.status == "executed" for r in sim.step_results)
@@ -431,7 +446,9 @@ class Simulator:
             log.exception("simulation of %s failed", plan.plan_id)
             sim.status, sim.summary = "ERROR", f"the simulation itself failed: {type(exc).__name__}: {str(exc)[:160]}"
         finally:
+            lap[0] = time.monotonic()
             sim.cleaned_up = await asyncio.shield(self._destroy(project))
+            phase("cleanup")
             self._projects.discard(project)
             sim.duration_s, sim.finished_at = round(time.monotonic() - began, 1), _now()
             if sim.after is None:

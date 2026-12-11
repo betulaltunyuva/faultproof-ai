@@ -1,0 +1,344 @@
+{
+ "recorded": "2026-12-11T11:39:28+00:00",
+ "provider": "mock",
+ "fault": {
+  "service": "inventory",
+  "chaos": {
+   "latency_ms": 250
+  },
+  "label": "inventory +250 ms latency (p95 threshold: 1 s)"
+ },
+ "learned": {
+  "models": {
+   "services_with_model": [
+    "gateway",
+    "inventory",
+    "order"
+   ],
+   "training_samples": {
+    "gateway": 565,
+    "inventory": 564,
+    "order": 566
+   },
+   "checks_needed": 7
+  },
+  "incidents_before_any_fault": 0,
+  "runs": [
+   {
+    "rep": 1,
+    "timed_out": false,
+    "incident_id": "INC-001",
+    "outcome": "passed",
+    "verification_status": "passed",
+    "status": "resolved",
+    "symptoms": [
+     "gateway: learned anomaly (outside the learned normal range; Isolation Forest score -0.704, cut-off -0.731): p95 latency 408 ms (usual 24 ms, normal up to 38 ms at this load); at 6.2/s",
+     "order: learned anomaly (outside the learned normal range; Isolation Forest score -0.707, cut-off -0.728): p95 latency 429 ms (usual 21 ms, normal up to 35 ms at this load); at 6.2/s",
+     "inventory: learned anomaly (outside the learned normal range; Isolation Forest score -0.738, cut-off -0.718): p95 latency 373 ms (usual 5 ms, normal up to 5 ms at this load); at 6.1/s"
+    ],
+    "detected_after_s": 41.5,
+    "root_cause": "inventory",
+    "actions": [
+     "rollback_config demo-inventory (executed)"
+    ],
+    "anomaly_checks": [
+     {
+      "state": "normal",
+      "checks": [
+       {
+        "checked_at": "2026-12-11T11:42:05.159+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {
+         "order": [
+          "p95 latency 465 ms (usual 21 ms, normal up to 35 ms at this load)",
+          "at 6.0/s"
+         ],
+         "gateway": [
+          "p95 latency 460 ms (usual 24 ms, normal up to 38 ms at this load)",
+          "at 6.0/s"
+         ],
+         "inventory": [
+          "p95 latency 474 ms (usual 5 ms, normal up to 5 ms at this load)",
+          "at 5.8/s"
+         ]
+        }
+       },
+       {
+        "checked_at": "2026-12-11T11:42:10.251+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {
+         "order": [
+          "p95 latency 429 ms (usual 21 ms, normal up to 35 ms at this load)",
+          "at 6.2/s"
+         ],
+         "gateway": [
+          "p95 latency 408 ms (usual 24 ms, normal up to 38 ms at this load)",
+          "at 6.2/s"
+         ],
+         "inventory": [
+          "p95 latency 373 ms (usual 5 ms, normal up to 5 ms at this load)",
+          "at 6.1/s"
+         ]
+        }
+       },
+       {
+        "checked_at": "2026-12-11T11:42:15.363+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {}
+       },
+       {
+        "checked_at": "2026-12-11T11:42:20.442+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {}
+       }
+      ]
+     }
+    ],
+    "verified_after_s": 77.3,
+    "stages": {
+     "monitoring": 5.45,
+     "diagnosis": 1.03,
+     "planning": 0.12,
+     "simulation": 1.6,
+     "safety": 0.11,
+     "recovery": 0.13,
+     "verification": 32.73
+    },
+    "fault_removed_by_the_repair": true
+   },
+   {
+    "rep": 2,
+    "timed_out": false,
+    "incident_id": "INC-002",
+    "outcome": "passed",
+    "verification_status": "passed",
+    "status": "resolved",
+    "symptoms": [
+     "gateway: learned anomaly (outside the learned normal range; Isolation Forest score -0.696, cut-off -0.731): p95 latency 431 ms (usual 24 ms, normal up to 38 ms at this load); at 6.2/s",
+     "order: learned anomaly (outside the learned normal range; Isolation Forest score -0.698, cut-off -0.728): p95 latency 443 ms (usual 21 ms, normal up to 35 ms at this load); at 6.2/s",
+     "inventory: learned anomaly (outside the learned normal range; Isolation Forest score -0.726, cut-off -0.718): p95 latency 420 ms (usual 5 ms, normal up to 5 ms at this load); at 6.2/s"
+    ],
+    "detected_after_s": 42.3,
+    "root_cause": "inventory",
+    "actions": [
+     "rollback_config demo-inventory (executed)"
+    ],
+    "anomaly_checks": [
+     {
+      "state": "normal",
+      "checks": [
+       {
+        "checked_at": "2026-12-11T11:44:31.689+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {
+         "order": [
+          "p95 latency 470 ms (usual 21 ms, normal up to 35 ms at this load)",
+          "at 5.8/s"
+         ],
+         "gateway": [
+          "p95 latency 466 ms (usual 24 ms, normal up to 38 ms at this load)",
+          "at 5.9/s"
+         ],
+         "inventory": [
+          "p95 latency 462 ms (usual 5 ms, normal up to 5 ms at this load)",
+          "at 6.0/s"
+         ]
+        }
+       },
+       {
+        "checked_at": "2026-12-11T11:44:36.761+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {
+         "order": [
+          "p95 latency 443 ms (usual 21 ms, normal up to 35 ms at this load)",
+          "at 6.2/s"
+         ],
+         "gateway": [
+          "p95 latency 431 ms (usual 24 ms, normal up to 38 ms at this load)",
+          "at 6.2/s"
+         ],
+         "inventory": [
+          "p95 latency 420 ms (usual 5 ms, normal up to 5 ms at this load)",
+          "at 6.2/s"
+         ]
+        }
+       },
+       {
+        "checked_at": "2026-12-11T11:44:41.828+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {}
+       },
+       {
+        "checked_at": "2026-12-11T11:44:46.929+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {}
+       }
+      ]
+     }
+    ],
+    "verified_after_s": 77.5,
+    "stages": {
+     "monitoring": 5.47,
+     "diagnosis": 0.73,
+     "planning": 0.07,
+     "simulation": 1.47,
+     "safety": 0.1,
+     "recovery": 0.15,
+     "verification": 32.67
+    },
+    "fault_removed_by_the_repair": true
+   },
+   {
+    "rep": 3,
+    "timed_out": false,
+    "incident_id": "INC-003",
+    "outcome": "passed",
+    "verification_status": "passed",
+    "status": "resolved",
+    "symptoms": [
+     "inventory: learned anomaly (outside the learned normal range; Isolation Forest score -0.739, cut-off -0.718): p95 latency 261 ms (usual 5 ms, normal up to 5 ms at this load); at 6.1/s"
+    ],
+    "detected_after_s": 43.0,
+    "root_cause": "inventory",
+    "actions": [
+     "rollback_config demo-inventory (executed)"
+    ],
+    "anomaly_checks": [
+     {
+      "state": "normal",
+      "checks": [
+       {
+        "checked_at": "2026-12-11T11:46:58.682+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {
+         "order": [
+          "p95 latency 458 ms (usual 21 ms, normal up to 35 ms at this load)",
+          "at 6.0/s"
+         ],
+         "gateway": [
+          "p95 latency 472 ms (usual 24 ms, normal up to 38 ms at this load)",
+          "at 5.8/s"
+         ],
+         "inventory": [
+          "p95 latency 470 ms (usual 5 ms, normal up to 5 ms at this load)",
+          "at 5.9/s"
+         ]
+        }
+       },
+       {
+        "checked_at": "2026-12-11T11:47:03.775+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {
+         "order": [
+          "p95 latency 404 ms (usual 21 ms, normal up to 35 ms at this load)",
+          "at 6.2/s"
+         ],
+         "gateway": [
+          "p95 latency 451 ms (usual 24 ms, normal up to 38 ms at this load)",
+          "at 6.2/s"
+         ],
+         "inventory": [
+          "p95 latency 445 ms (usual 5 ms, normal up to 5 ms at this load)",
+          "at 6.2/s"
+         ]
+        }
+       },
+       {
+        "checked_at": "2026-12-11T11:47:08.890+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {
+         "gateway": [
+          "p95 latency 342 ms (usual 24 ms, normal up to 38 ms at this load)",
+          "at 6.1/s"
+         ],
+         "inventory": [
+          "p95 latency 261 ms (usual 5 ms, normal up to 5 ms at this load)",
+          "at 6.1/s"
+         ]
+        }
+       },
+       {
+        "checked_at": "2026-12-11T11:47:13.977+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {}
+       },
+       {
+        "checked_at": "2026-12-11T11:47:19.098+00:00",
+        "judged": [
+         "gateway",
+         "inventory",
+         "order"
+        ],
+        "anomalous": {}
+       }
+      ]
+     }
+    ],
+    "verified_after_s": 83.4,
+    "stages": {
+     "monitoring": 5.46,
+     "diagnosis": 0.78,
+     "planning": 0.06,
+     "simulation": 1.5,
+     "safety": 0.12,
+     "recovery": 0.13,
+     "verification": 37.8
+    },
+    "fault_removed_by_the_repair": true
+   }
+  ]
+ },
+ "control": {
+  "fault_s": 181,
+  "incidents_opened": 0,
+  "symptoms": []
+ }
+}

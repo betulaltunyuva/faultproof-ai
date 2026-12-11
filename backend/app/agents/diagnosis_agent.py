@@ -88,7 +88,8 @@ class DiagnosisAgent:
     name = "diagnosis"
 
     def __init__(self, system: SystemConfig, http: httpx.AsyncClient, llm: LLMProvider, memory: MemoryStore | None = None, security: SecurityMonitor | None = None,
-                 executor: ExecutorClient | None = None) -> None:
+                 executor: ExecutorClient | None = None, anomaly: Any = None) -> None:
+        self._anomaly = anomaly  # the learned detector, given only for an incident it raised (its verdicts become evidence)
         self._executor = executor  # read-only container state (OOMKilled): without it that evidence simply does not exist
         self._security = security or SecurityMonitor()
         self.system = system
@@ -140,6 +141,7 @@ class DiagnosisAgent:
                         self.current_anomalies = set(evaluate(self.system, self.system.monitoring, health, recent))
                     except Exception as exc:  # noqa: BLE001 - without it the incident's affected list is used
                         notes.append(f"current service state could not be read ({type(exc).__name__})")
+                evidence += await self._anomaly_evidence(notes)
             evidence += await self._slo_evidence(notes)
             evidence += await self._async_evidence(notes)
             if self.system.analysis.resources:
@@ -262,6 +264,27 @@ class DiagnosisAgent:
         if not traces:
             return [], [f"no traces of '{entry}' in the last {tracing.lookback_s}s; analysis relies on logs and metrics"]  # type: ignore[union-attr]
         return trace_evidence(traces, {s.id for s in self.system.services}), []
+
+    async def _anomaly_evidence(self, notes: list[str]) -> list[Evidence]:
+        """What the learned detector says now, with the usual level next to the measured one: below the thresholds a raw p95 or error
+        rate alone does not tell that anything is wrong. Its anomalous services also count as failing right now."""
+        if self._anomaly is None:
+            return []
+        try:
+            verdicts = await self._anomaly.judge_now()
+        except Exception as exc:  # noqa: BLE001 - without it the diagnosis uses the other evidence
+            notes.append(f"the learned anomaly detector could not judge the current metrics ({type(exc).__name__})")
+            return []
+        known = {s.id for s in self.system.services}
+        out = []
+        for service, v in verdicts.items():
+            if not v.anomalous or service not in known:
+                continue
+            if self.current_anomalies is not None:
+                self.current_anomalies.add(service)
+            out.append(Evidence(id=f"metric:{service}:learned_anomaly", kind="metric", service=service, refers_to=[service],
+                                summary=f"outside its learned normal (learned from this system's own healthy history): {'; '.join(v.reasons)}"))
+        return out
 
     @staticmethod
     def _metric_evidence(incident: IncidentRecord, metrics: Any, window: str) -> list[Evidence]:

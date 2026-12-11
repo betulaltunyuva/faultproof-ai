@@ -355,9 +355,9 @@ class MultiFaultMixin:
         recheck = not state.get("multi_executed") and bool(faults) and all(f.status == "recovered" for f in faults.values())
         if state.get("multi_executed") or recheck:
             try:
-                run = await VerificationAgent(system, self._http).run()  # type: ignore[arg-type, attr-defined]
+                run = await VerificationAgent(system, self._http, anomaly=self._anomaly_for(incident)).run()  # type: ignore[arg-type, attr-defined]
                 end_to_end, end_state = run.verified, run.state
-                self._record(state, "verification", 1, "ok", {"scope": "end_to_end", "endpoint": str(system.verification.endpoint), "required_passes": system.verification.required_passes, **({"reason": "no action in this round; every fault was already recovered, so the system is checked as it is now"} if recheck else {})}, {"verified": run.verified, "state": run.state, "summary": run.summary, "checks": run.checks, **({"slo": run.slo} if run.slo else {})})  # type: ignore[attr-defined, union-attr]
+                self._record(state, "verification", 1, "ok", {"scope": "end_to_end", "endpoint": str(system.verification.endpoint), "required_passes": system.verification.required_passes, **({"reason": "no action in this round; every fault was already recovered, so the system is checked as it is now"} if recheck else {})}, {"verified": run.verified, "state": run.state, "summary": run.summary, "checks": run.checks, **({"slo": run.slo} if run.slo else {}), **({"anomaly_check": run.anomaly_check} if run.anomaly_check else {})})  # type: ignore[attr-defined, union-attr]
             except Exception as exc:  # noqa: BLE001 - a crashed verification is a failed verification
                 end_to_end = False
                 self._record(state, "verification", 1, "error", {"scope": "end_to_end"}, {"verified": False, "error": repr(exc)})  # type: ignore[attr-defined]

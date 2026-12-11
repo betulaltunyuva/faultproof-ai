@@ -237,7 +237,7 @@ class DurabilityMixin:
         verified, summary = None, "not checked"
         if system.durability.reconcile_unknown == "verify" and self._executor is not None:
             try:
-                check = await VerificationAgent(system, self._http).run()  # type: ignore[attr-defined]
+                check = await VerificationAgent(system, self._http, anomaly=self._anomaly_for(self._repo.get(incident_id))).run()  # type: ignore[attr-defined]
                 verified, summary = check.verified, check.summary
             except Exception as exc:  # noqa: BLE001
                 summary = f"verification crashed: {exc!r}"[:200]

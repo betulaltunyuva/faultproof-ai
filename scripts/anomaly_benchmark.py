@@ -36,7 +36,7 @@ from harness import PYTHON, ROOT, log  # noqa: E402
 
 from app.adapters.system_registry import load_system_file  # noqa: E402
 from app.agents.monitoring_agent import evaluate  # noqa: E402
-from app.anomaly import AnomalyModels, healthy_training_set, to_vector  # noqa: E402
+from app.anomaly import AnomalyModels, Persistence, healthy_training_set, persist_checks, to_vector  # noqa: E402
 from app.anomaly.detector import _transform  # noqa: E402
 from app.anomaly.features import HEALTH, FEATURES, window_seconds  # noqa: E402
 from app.experiments import stack  # noqa: E402
@@ -243,6 +243,9 @@ def replay(path: Path) -> dict[str, Any]:
     raw: dict[str, list[bool]] = {n: [] for n in names}
     who: list[dict[str, list[str]]] = []
     scored = [t for t in times if t > train["end"]]
+    # every learned variant gets the live monitor's duration rule: a service counts once it has been flagged longer than the metric window
+    need = persist_checks(cfg.min_duration_s, w, mon.interval_s)
+    lasting = {n: Persistence(need) for n in ("learned", "forest_only", *ABLATION)}
     for t in scored:
         cur = samples[t]
         snap = MetricsSnapshot(requests={s: v[0] for s, v in cur.items()}, errors_5xx={s: v[1] for s, v in cur.items()},
@@ -250,8 +253,8 @@ def replay(path: Path) -> dict[str, Any]:
         thr = evaluate(system, mon, health, snap)
         vecs = {s: v for s in cur if (v := to_vector(cur[s][0], cur[s][1], cur[s][2], w, mon.min_requests)) is not None}
         verdicts = models.score(vecs)
-        learned = {s for s, v in verdicts.items() if v.anomalous}
-        forest = {s for s, v in verdicts.items() if v.unusual and any(v.values[f] > v.usual[f] + models._floor(f) for f in HEALTH)}
+        learned = lasting["learned"].update({s for s, v in verdicts.items() if v.anomalous})
+        forest = lasting["forest_only"].update({s for s, v in verdicts.items() if v.unusual and any(v.values[f] > v.usual[f] + models._floor(f) for f in HEALTH)})
         raw["threshold"].append(bool(thr))
         raw["learned"].append(bool(learned))
         raw["forest_only"].append(bool(forest))
@@ -259,7 +262,7 @@ def replay(path: Path) -> dict[str, Any]:
         row = {"threshold": sorted(thr), "learned": sorted(learned), "forest_only": sorted(forest), "combined": sorted(set(thr) | learned),
                "range": sorted(s for s in learned if "range" in verdicts[s].by), "forest": sorted(s for s in learned if "forest" in verdicts[s].by)}
         for n, alt in alternatives.items():
-            hit = alt.flags(vecs)
+            hit = lasting[n].update(alt.flags(vecs))
             raw[n].append(bool(hit))
             row[n] = sorted(hit)
         who.append(row)
@@ -308,6 +311,7 @@ def replay(path: Path) -> dict[str, Any]:
                      "models": sorted(models.models), "no_model": models.notes, "config": cfg.model_dump()},
         "learned_ranges": {s: {f: round(float(m.upper[FEATURES.index(f)]), 4) for f in HEALTH} for s, m in models.models.items()},
         "faults": faults,
+        "learned_checks_needed": need,
         "clean_minutes": round(clean_s / 60, 1),
         "false_alarms": {n: len(v) for n, v in alarms.items()},
         "false_alarm_details": alarms,
@@ -318,8 +322,8 @@ def replay(path: Path) -> dict[str, Any]:
 
 LABEL = {
     "threshold": "Static thresholds (5xx > 20 %, p95 > 1 s)",
-    "learned": "Learned detector (what Monitoring runs)",
-    "combined": "Thresholds + learned detector",
+    "learned": "Learned detector",
+    "combined": "Thresholds + learned detector (what Monitoring runs)",
     "baseline_only": "Learned per-service baseline only, no model",
     "forest_only": "Isolation Forest alone",
     "svm_alone": "One-Class SVM alone",
@@ -364,7 +368,10 @@ def write_report(r: dict[str, Any]) -> None:
         if not any(r["false_alarms"][k] for k in MAIN) else "- **False alarms**: see below.",
         "",
         f"Detection time = from the moment the fault was injected until it was confirmed ({r['confirm_checks']} bad samples in a row, one sample every "
-        f"{r['interval_s']:.0f} s, metrics over a {r['window']} window), so it includes the time the fault needs to show in the window.",
+        f"{r['interval_s']:.0f} s, metrics over a {r['window']} window), so it includes the time the fault needs to show in the window. "
+        f"A learned finding must first last longer than the metric window ({r.get('learned_checks_needed', 1)} flagged samples in a row): a short burst of "
+        "slow requests keeps the window's p95 high for exactly one window, a fault stays. That costs the learned detector about half a minute of "
+        "detection time and removed every false alarm of the long healthy recording ([ANOMALY_SOAK_REPORT.md](ANOMALY_SOAK_REPORT.md)).",
         "",
         "## Per fault",
         "",
@@ -391,10 +398,13 @@ def write_report(r: dict[str, Any]) -> None:
         "5xx share, 50 ms of p95), not from a model.",
         "- **The Isolation Forest alone finds %d of %d.** It cannot extrapolate: a value beyond everything it was trained on is isolated like the most "
         "extreme training point (70 ms and 3 s of latency get the same score), and the 5xx share was 0 throughout training, so the forest has nothing "
-        "to split on there. It is kept for unusual *combinations*; in this recording it added no detection." % (sum(f["forest_only"] is not None for f in r["faults"]), len(r["faults"])),
+        "to split on there. It is kept for unusual *combinations*%s." % (
+            sum(f["forest_only"] is not None for f in r["faults"]), len(r["faults"]),
+            "; in this recording it found no fault the learned range did not" if not any(f.get("learned_by", {}).get("forest") and not f.get("learned_by", {}).get("range") for f in r["faults"]) else ""),
         "- A One-Class SVM alone matches the baseline here; no model did better than the baseline.",
-        "- A model can only beat the baseline when *normal* depends on context, e.g. latency that is normal at high load but not at low load. The demo "
-        "services do not slow down at 3x load, so this recording cannot show that; it is untested.",
+        "- *Normal* does depend on context: the long healthy recording showed the gateway's p95 rising from 24 ms to 80-180 ms at 3x traffic. That is "
+        "now handled by the baseline itself, not by a model: the usual level and range are taken from the training samples at about the current load "
+        "(see below).",
         "",
         "## False alarms",
         "",
@@ -416,16 +426,22 @@ def write_report(r: dict[str, Any]) -> None:
         f"{tr['config']['retrain_s']:.0f} s.",
         "- A health signal counts when it is above its learned normal range (upper fence Q3 + 3 IQR of the healthy history, robust to a few unnoticed faults in it) by the minimum change, or when the "
         "forest calls the whole sample unusual and the signal is at least the minimum change above its usual level.",
-        "- Only *higher* errors or latency count. A load change alone is never a fault (the request rate is only context for the forest).",
-        "- Learned normal range (upper fence) per service: " + "; ".join(f"{s}: 5xx {v['error_ratio']:.1%}, p95 {v['p95_latency_s']:.3f} s" for s, v in r["learned_ranges"].items())
+        "- The usual level and the range are **load-aware**: they come from the training samples whose request rate is within 1.5x of the current one. "
+        "Below every learned load the lowest learned load is the reference (a fault that slows a service also lowers its throughput); above every "
+        "learned load there is no verdict (more load may legitimately mean more latency) and the thresholds alone apply.",
+        "- Only *higher* errors or latency count. A load change alone is never a fault.",
+        "- Learned normal range over all loads (upper fence) per service: " + "; ".join(f"{s}: 5xx {v['error_ratio']:.1%}, p95 {v['p95_latency_s']:.3f} s" for s, v in r["learned_ranges"].items())
         + ". The demo is very regular, so the effective limit is the usual level plus the minimum change.",
         "",
         "## Limits", "",
         "- One recording of one system with steady synthetic traffic. Real traffic has daily cycles and noisier latency: the learned ranges would be "
         "wider and false alarms likelier.",
         "- Only the metric part of detection is compared. Health checks and dependency signals work the same in both cases.",
-        "- The commerce system runs the detector in **shadow mode** (`monitoring.anomaly.detect: false`): it scores every cycle and reports verdicts at "
-        "`GET /api/systems/{id}/anomaly`, but it does not open incidents until a team has compared it on their own traffic.",
+        *(["- The commerce system runs the detector in **shadow mode** (`monitoring.anomaly.detect: false`): it scores every cycle and reports verdicts at "
+           "`GET /api/systems/{id}/anomaly`, but it does not open incidents until a team has compared it on their own traffic."]
+          if not (load_system_file(SYSTEM_FILE).monitoring.anomaly.detect) else  # type: ignore[union-attr]
+          ["- The commerce system lets the detector decide (`monitoring.anomaly.detect: true`): a lasting anomaly opens an incident like a threshold "
+           "breach, Diagnosis gets its verdicts as evidence, and Verification confirms a repair only when it judges the services normal again."]),
         "",
     ]
     REPORT_MD.write_text("\n".join(lines), encoding="utf-8", newline="\n")

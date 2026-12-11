@@ -124,8 +124,13 @@ def find_conflicts(system: SystemConfig, evidence: list[Evidence], candidates: l
     p95_limit = (monitoring.p95_latency_s if monitoring else None) or 1.0
     metrics: dict[tuple[str, str], float] = {(e.service, e.id.rsplit(":", 1)[-1]): e.value for e in evidence if e.kind == "metric" and e.value is not None}
     health = {e.service: ("healthy" in e.summary and "unreachable" not in e.summary) for e in evidence if e.kind == "probe" and e.id.endswith(":health")}
+    # A service the learned detector judges outside its learned normal is not healthy, although it is below the static thresholds. Found on
+    # the live system: a +250 ms fault was called "contradicted by measurements", the diagnosis became inconclusive and Safety stopped the repair.
+    learned_anomalous = {e.service for e in evidence if e.kind == "metric" and e.id.endswith(":learned_anomaly")}
 
     def metrics_healthy(service: str) -> bool | None:
+        if service in learned_anomalous:
+            return False
         rate, p95 = metrics.get((service, "error_rate")), metrics.get((service, "p95_latency_s"))
         if rate is None and p95 is None:
             return None

@@ -19,7 +19,8 @@ monitoring:
   # healthy Prometheus history (incident periods and threshold breaches left out). Results: docs/ANOMALY_DETECTION_REPORT.md.
   anomaly:
     enabled: true
-    detect: false           # shadow mode: every cycle is scored and shown at /api/systems/commerce-demo/anomaly, but no incident is opened from it
+    detect: true            # a lasting anomaly opens an incident like a threshold breach (false: shadow mode, only shown at /api/systems/commerce-demo/anomaly).
+                            # Switched on after 2.7 h of healthy traffic with a changing load raised no false alarm: docs/ANOMALY_SOAK_REPORT.md
     train_lookback_s: 3600
     min_train_samples: 60
     retrain_s: 600

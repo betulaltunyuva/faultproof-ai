@@ -3,13 +3,17 @@
 It re-runs the health checks and the real transaction (the system's verification endpoint) until
 ``required_passes`` consecutive checks are fully healthy, or ``timeout_s`` is over. A recovery that
 does not make the failure go away is never reported as a success.
+
+For an incident raised by the learned anomaly detector (a fault below the thresholds, which passes every threshold and SLO check
+before AND after a repair) the detector itself must also judge the system normal again, ``required_passes`` times in a row.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -27,6 +31,7 @@ class VerificationRun:
     state: str | None = None  # FULLY_RECOVERED | PARTIALLY_RECOVERED | SLO_DEGRADED | FAILED | INCONCLUSIVE (None only for objects built by older code)
     slo: dict[str, Any] | None = None  # the measurement behind the state, when the system defines SLOs
     async_check: dict[str, Any] | None = None  # the synthetic-job check of a queue + worker system (submitted, queued, processed, backlog trend)
+    anomaly_check: dict[str, Any] | None = None  # the learned detector's verdicts after the repair (incidents it raised only)
 
     def __post_init__(self) -> None:
         if self.state is None:
@@ -44,8 +49,9 @@ def _is_healthy(status: SystemStatus) -> tuple[bool, list[str]]:
 class VerificationAgent:
     name = "verification"
 
-    def __init__(self, system: SystemConfig, http: httpx.AsyncClient, check_slo: bool = True, check_async: bool = True) -> None:
+    def __init__(self, system: SystemConfig, http: httpx.AsyncClient, check_slo: bool = True, check_async: bool = True, anomaly: Any = None) -> None:
         self.system = system
+        self._anomaly = anomaly  # AnomalyMonitor whose verdict must be "normal" again (None: thresholds, transaction and SLO decide alone)
         self._http = http
         self._check_slo = check_slo
         self._check_async = check_async  # a throw-away sandbox copy has no traffic history and no stabilization window to wait for
@@ -92,11 +98,47 @@ class VerificationAgent:
 
                     a = await verify_async(self._http, self.system)
                     run = VerificationRun(a.ok, checks, f"{run.summary}; async check: {a.state.replace('_', ' ').lower()}: {a.summary}", a.state, run.slo, a.model_dump(mode="json"))
+                if run.verified and self._anomaly is not None:
+                    run = await self._anomaly_recheck(run)
                 return run
             if time.monotonic() - started >= cfg.timeout_s:
                 last = checks[-1]["problems"]
                 return VerificationRun(False, checks, f"still failing after {cfg.timeout_s:g}s: {', '.join(last) or 'not stable'}", "FAILED")
             await asyncio.sleep(cfg.interval_s)
+
+    async def _anomaly_recheck(self, run: VerificationRun) -> VerificationRun:
+        """The learned detector must call every judged service normal ``required_passes`` times in a row. Its metric window still holds
+        samples from before the repair, so this can take up to one window; the time limit is ``timeout_s`` plus that window."""
+        from app.anomaly.features import window_seconds
+        from app.tools.prometheus import PrometheusError
+
+        cfg = self.system.verification
+        mon = self.system.monitoring
+        assert mon is not None
+        deadline = time.monotonic() + cfg.timeout_s + window_seconds(mon.window)
+        rounds: list[dict[str, Any]] = []
+        consecutive = 0
+        while True:
+            try:
+                verdicts = await self._anomaly.judge_now()
+            except PrometheusError as exc:
+                check = {"state": "unreadable", "checks": rounds, "error": str(exc)[:200]}
+                return VerificationRun(False, run.checks, f"{run.summary}; learned anomaly check: metrics unreadable, the repair cannot be confirmed", "INCONCLUSIVE", run.slo, run.async_check, check)
+            beat()
+            bad = {s: v.reasons for s, v in verdicts.items() if v.anomalous}
+            rounds.append({"checked_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"), "judged": sorted(verdicts), "anomalous": bad})
+            consecutive = consecutive + 1 if verdicts and not bad else 0  # no verdict at all (no traffic) confirms nothing
+            if consecutive >= cfg.required_passes:
+                check = {"state": "normal", "checks": rounds}
+                return replace(run, summary=f"{run.summary}; learned anomaly check: {', '.join(sorted(verdicts))} back to their learned normal", anomaly_check=check)
+            if time.monotonic() >= deadline:
+                if not verdicts:
+                    check = {"state": "no_verdict", "checks": rounds}
+                    return VerificationRun(False, run.checks, f"{run.summary}; learned anomaly check: no verdict (too little traffic), the repair cannot be confirmed", "INCONCLUSIVE", run.slo, run.async_check, check)
+                check = {"state": "still_anomalous", "checks": rounds}
+                still = "; ".join(f"{s}: {', '.join(r)}" for s, r in bad.items()) or "not stable"
+                return VerificationRun(False, run.checks, f"{run.summary}; learned anomaly check: still outside the learned normal ({still})", "PARTIALLY_RECOVERED", run.slo, run.async_check, check)
+            await asyncio.sleep(max(cfg.interval_s, mon.interval_s))  # a new sample exists only after the next scrape
 
 
 FAULT_WINDOW = "15s"  # short on purpose: errors from before the repair must leave the window quickly (Prometheus scrapes every 5 s)

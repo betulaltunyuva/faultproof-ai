@@ -96,6 +96,8 @@ class PlanSimulation(BaseModel):
     started_at: str | None = None
     finished_at: str | None = None
     duration_s: float | None = None
+    phases: dict[str, float] = Field(default_factory=dict, description="Seconds per phase of this plan's simulation (start, healthy, reproduce, "
+                                     "measure_before, apply, verify, measure_after, fault_checks, cleanup), in order: where the time goes.")
 
 
 class RankedPlan(BaseModel):
