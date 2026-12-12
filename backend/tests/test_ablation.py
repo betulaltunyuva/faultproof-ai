@@ -168,6 +168,8 @@ def test_times_llm_calls_and_cost_are_summarized_with_their_sample_size() -> Non
     assert agents["mttd_s"] == {"n": 6, "mean": 20.0, "median": 20.0, "min": 20.0, "max": 20.0}
     assert agents["time_to_verified_recovery_s"]["median"] == 50.0 and baseline["time_to_verified_recovery_s"] is None  # nothing recovered
     assert agents["llm"]["calls_total"] == 12 and agents["llm"]["failed_calls_total"] == 0 and agents["llm"]["cost_estimate_usd_total"] == 0.006
+    md = render_markdown(build_ablation(synthetic(), ["rule_baseline", "ma_no_memory"]))
+    assert "| LLM calls per run (median) | no LLM | 2.0 |" in md  # a count, not a duration
     assert baseline["llm"] is None  # no model, no model cost
     no_prices = build_ablation([run("ma_no_memory", "redis_down", 1, llm={"requests": 1, "failures": {}, "latency_avg_s": 1.0, "cost_estimate_usd": None})])
     assert no_prices["groups"][0]["variants"][2]["llm"]["cost_estimate_usd_total"] is None

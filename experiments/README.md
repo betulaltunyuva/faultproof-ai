@@ -81,13 +81,13 @@ phase 5 results are never touched or mixed in (a test checks the phase 5 files b
 
 ```powershell
 # what would run (touches nothing)
-backend\.venv\Scripts\python.exe scriptsun_ablation.py --dry-run --reps 3
+backend\.venv\Scripts\python.exe scripts\run_ablation.py --dry-run --reps 3
 
 # pipeline check with the mock LLM (no quota; says nothing about a real model)
-backend\.venv\Scripts\python.exe scriptsun_ablation.py --provider mock --reps 1 --label ablation-mock --control-seconds 45
+backend\.venv\Scripts\python.exe scripts\run_ablation.py --provider mock --reps 1 --label ablation-mock --control-seconds 45
 
 # the real study (uses the Gemini quota; resumable with the same label)
-backend\.venv\Scripts\python.exe scriptsun_ablation.py --provider gemini --reps 3 --label ablation-gemini
+backend\.venv\Scripts\python.exe scripts\run_ablation.py --provider gemini --reps 3 --label ablation-gemini
 
 # rebuild the reports from the stored results
 backend\.venv\Scripts\python.exe scripts\ablation_report.py --labels ablation-gemini

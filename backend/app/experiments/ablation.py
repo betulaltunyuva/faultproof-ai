@@ -306,7 +306,7 @@ def render_markdown(data: dict[str, Any]) -> str:
                 return "no LLM"
             return f(v["llm"]) if v["llm"].get("runs_with_data") else "no data"
 
-        lines.append("| LLM calls per run (median) | " + " | ".join(llm(v, lambda s: t(s["calls_per_run"], "median").split(" ")[0]) for v in group["variants"]) + " |")
+        lines.append("| LLM calls per run (median) | " + " | ".join(llm(v, lambda s: "n/a" if not s["calls_per_run"] else f"{s['calls_per_run']['median']:.1f}") for v in group["variants"]) + " |")
         lines.append("| Failed LLM calls (total) | " + " | ".join(llm(v, lambda s: str(s["failed_calls_total"])) for v in group["variants"]) + " |")
         lines.append("| LLM latency per call (mean) | " + " | ".join(llm(v, lambda s: t(s["latency_avg_s"], "mean")) for v in group["variants"]) + " |")
         lines.append("| Estimated API cost (total) | " + " | ".join(llm(v, lambda s: "not configured" if s["cost_estimate_usd_total"] is None else f"${s['cost_estimate_usd_total']:.4f}") for v in group["variants"]) + " |")

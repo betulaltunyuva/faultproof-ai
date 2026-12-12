@@ -79,6 +79,16 @@ redacted before anything is stored. Incident details show similar incidents with
 without memory, with hypothesis verification, and the full system, with k/n, 95% intervals, mean and median times, LLM
 calls/latency/estimated cost, unfinished-run rate and failed calls, in separate sections for mock and real LLM. The report states for each
 step whether the data supports a difference. Phase 5 results are never touched. See [`experiments/README.md`](../experiments/README.md).
+**Mock-LLM run, 2026-12-12** ([report](../experiments/reports/ablation_ablation-mock.md)): 1 repetition, 31 runs, all completed
+(two runs were started again because an alarm opened during warm-up, before any fault). The rule-based baseline detected all 4
+faults but restarted the wrong service every time (root cause 0/4), the system stayed broken (0/4) and it **declared success
+4 times out of 4**. Graph-based RCA found the root cause 4/4 and really recovered 4/4 with no false claim, in 13.8 s median from
+fault to verified health. The three multi-agent systems found the root cause 6/6, really recovered 4/4, never claimed a
+recovery that did not happen (0/6), ended the failed-recovery scenario as *needs attention* instead of *recovered*, and Safety
+decided correctly on all 4 plans labelled safe or unsafe; the agents' analysis made them slower (56-58 s median). No false alarm in the control runs.
+With a mock LLM and one repetition the report finds **no supported difference** between graph RCA and the multi-agent systems,
+or between the multi-agent variants: a mock answers the same way in all of them, and these numbers say nothing about a real model.
+The failed-recovery and safety scenarios are run only for the systems that have a Safety and a Verification step.
 **No real-LLM ablation has been run yet**, so the dashboard shows no ablation numbers until one is.
 
 ## 7. AI failure resilience
@@ -135,7 +145,7 @@ An incident can hold **several independent root causes** ("faults"). `analysis.m
 | Risk and approval | ✅ levels, approve/reject/expire, exactly-once | ✅ acceptance suite ([ACCEPTANCE_REPORT.md](ACCEPTANCE_REPORT.md), 2026-12-08): a request that expires (nothing executed), one step approved and verified while the next is rejected and not executed, and the HIGH-risk queue restart of the file-processing system approved by a scripted operator, then executed and verified | not run |
 | Tracing | ✅ Jaeger JSON, evidence, API | ✅ real traces gateway → order → inventory → Redis, used as evidence | n/a |
 | Incident memory | ✅ | ✅ a second incident found the first as *PRIOR* evidence | not run |
-| Ablation | ✅ plan, graph RCA, reports | **not run**: no ablation results exist yet | not run |
+| Ablation | ✅ plan, graph RCA, reports | ✅ 31 runs, 1 repetition, 2026-12-12 (§6): the baseline claimed 4 recoveries that did not happen; graph RCA and the agents 0; no supported difference between graph RCA and the agents with a mock | not run |
 | AI resilience | ✅ every error kind, quota, status, fallback | mock status only | **not run**: the quota was exhausted earlier; the Gemini error paths are tested with fake HTTP responses only |
 | Multi-fault intelligence | ✅ separation, plan, per-step safety/approval, partial/full states, migration, re-analysis, concurrency | ✅ two faults separated and both repaired (Redis + order errors, two crashes, a second fault appearing 40 s later: `FULLY_RECOVERED`, `agents_recovered=true`) | not run |
 
