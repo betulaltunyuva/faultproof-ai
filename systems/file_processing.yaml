@@ -15,6 +15,12 @@ monitoring:
   min_requests: 5
   confirm_checks: 2
   resolve_checks: 3
+  # Learned anomaly detection, as on the commerce system (same code, nothing system-specific): learns each service's normal from this
+  # system's own healthy history. Deciding since 2.5 h of healthy traffic with a changing load (two sessions) raised no false alarm:
+  # docs/ANOMALY_SOAK_REPORT_FILE_PROCESSING.md
+  anomaly:
+    enabled: true
+    detect: true
 
 analysis:
   max_analysis_attempts: 2

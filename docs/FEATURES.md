@@ -132,7 +132,7 @@ An incident can hold **several independent root causes** ("faults"). `analysis.m
 |---|---|---|---|
 | Chaos Lab | ✅ outcomes, cleanup, conflicts, auth/origin | ✅ Redis down, inventory errors/latency, double fault, Toxiproxy network latency, via the dashboard API | not run |
 | Hypothesis testing | ✅ re-ranking, tests, inconclusive | ✅ ≥2 hypotheses and read-only tests on every real incident | not run |
-| Risk and approval | ✅ levels, approve/reject/expire, exactly-once | auto path only (default policy); **the approval wait was not exercised on Docker** | not run |
+| Risk and approval | ✅ levels, approve/reject/expire, exactly-once | ✅ acceptance suite ([ACCEPTANCE_REPORT.md](ACCEPTANCE_REPORT.md), 2026-12-08): a request that expires (nothing executed), one step approved and verified while the next is rejected and not executed, and the HIGH-risk queue restart of the file-processing system approved by a scripted operator, then executed and verified | not run |
 | Tracing | ✅ Jaeger JSON, evidence, API | ✅ real traces gateway → order → inventory → Redis, used as evidence | n/a |
 | Incident memory | ✅ | ✅ a second incident found the first as *PRIOR* evidence | not run |
 | Ablation | ✅ plan, graph RCA, reports | **not run**: no ablation results exist yet | not run |
@@ -162,6 +162,11 @@ the sandbox does not get measurably worse, the plan stays INCONCLUSIVE and the p
 p95 0.043–0.057 s normal -> 0.284–0.302 s with the fault -> 0.028–0.051 s after the plan. Both plans (`rollback_config`, restart) recovered the sandbox
 each time; the lower-risk rollback was chosen, executed on the real system and verified there; the simulation took 18–19 s. The dashboard shows the three
 measurements side by side.
+
+**All three systems.** The notification system got its own throw-away copy (`compose.sim.notification.yaml`, a `simulation:` block in its file; no code).
+Live (`scripts/notification_completion_test.py`, mock LLM): worker stopped -> restart simulated RECOVERED in 25.6 s; queue stopped -> restart RECOVERED in
+18.5 s; worker failing every job -> `rollback_config` RECOVERED in 12.6 s and restart in 15.1 s, the lower-risk rollback chosen. Each time the chosen plan
+was then executed on the real system and verified, and the copy was removed (3 scenarios, 57 of 57 checks).
 
 
 ## 10. Adversarial Agent Security Lab
@@ -231,7 +236,7 @@ Both rules came from a **long healthy recording** (`scripts/anomaly_soak.py`): h
 * **Diagnosis** gets the detector's current verdicts as evidence (`metric:<service>:learned_anomaly`: value, usual level and limit at this load), and an anomalous service counts as currently failing.
 * **Verification** asks the detector too. For a fault below the thresholds every older check passes *while the fault is still on*: the services are up, the transaction succeeds, no threshold is breached. A verification of those checks alone would confirm any repair, even one that changed nothing. So when the incident came from the learned detector, Verification confirms the repair only when the detector judges every service normal again in consecutive checks (`anomaly_check.state: normal`); still anomalous at the deadline is *partially recovered*, no verdict or no Prometheus is *inconclusive*.
 
-With `detect: false` (shadow mode) every cycle is scored and shown, but no incident is opened from it. The commerce system runs with `detect: true`.
+With `detect: false` (shadow mode) every cycle is scored and shown, but no incident is opened from it. All three demo systems run with `detect: true`, each switched on only after a long healthy recording of its own raised no false alarm: commerce 2.7 h ([ANOMALY_SOAK_REPORT.md](ANOMALY_SOAK_REPORT.md)), notification 2.5 h ([ANOMALY_SOAK_REPORT_NOTIFICATION.md](ANOMALY_SOAK_REPORT_NOTIFICATION.md)) and file processing 2.5 h ([ANOMALY_SOAK_REPORT_FILE_PROCESSING.md](ANOMALY_SOAK_REPORT_FILE_PROCESSING.md)), each in two sessions on different days with the load cycling between 1 and 15 req/s. The same code, only an `anomaly:` block in each system file (`scripts/anomaly_soak.py record --system <file>`). Honest limits: on the two queue systems the latency hardly changes with the load, so even the first version raised no false alarm there (these recordings confirm the rules, they do not test them hard); the queue and the result service get no HTTP traffic of their own and are watched by their health checks and the async observer, not by a learned model.
 
 **End to end on the real system** (`scripts/anomaly_e2e.py`, mock LLM; [ANOMALY_E2E_REPORT.md](ANOMALY_E2E_REPORT.md)): +250 ms on inventory (p95 about 490 ms, threshold 1 s). With the thresholds only, the fault stayed on for 3 minutes and **no incident was opened**. With the learned detector deciding, **3 of 3** injections were detected in 42–43 s, diagnosed as inventory, repaired with `rollback_config` and verified in 77–83 s after the injection, and the fault was really gone (the test never removed it itself). Building this test found a real gap: Diagnosis' evidence-conflict check called a service "healthy" whenever it was below the static thresholds, so the diagnosis became inconclusive and Safety refused the repair. A service with learned-anomaly evidence is no longer called healthy there.
 

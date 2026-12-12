@@ -12,6 +12,9 @@ does its part, with no commerce-specific code anywhere:
   c  Worker faults:       error injection on the worker; Recovery resets the test configuration
                           (``rollback_config``) and Verification passes.
 
+In every scenario the candidate plans are first tried on a throw-away copy of the system (Counterfactual Simulator,
+``compose.sim.notification.yaml``); the plan applied for real must have recovered that copy.
+
 At the end it runs the zero-code check (no system names in the agent code, no undeclared change) and leaves the system
 clean (all containers running, /chaos reset).
 
@@ -303,6 +306,15 @@ def run_scenario(key: str, provider: str) -> None:
                   "success was recorded with its evidence (health + a real notification processed by the worker)")
             check(all(d["created_at"] and d["input_summary"] is not None for d in decisions),
                   "every agent decision has an input summary and a time")
+            sims = api(f"/api/incidents/{incident_id}/simulations")
+            for sim in sims:
+                print(f"  simulation: {sim['status']}, decision {sim['decision']}, selected {sim['selected_plan_id']}", flush=True)
+                for plan in sim["plans"]:
+                    print(f"    {plan['plan_id']} {plan['label']}: {plan['status']} in {plan['duration_s']} s ({plan['summary'][:140]})", flush=True)
+            chosen = [pl for sim in sims for pl in sim["plans"] if pl["plan_id"] == sim["selected_plan_id"]]
+            check(bool(sims) and sims[0]["decision"] == "apply_selected" and bool(chosen) and chosen[0]["status"] == "RECOVERED"
+                  and all(pl["cleaned_up"] is not False for sim in sims for pl in sim["plans"]),
+                  "the Counterfactual Simulator recovered a throw-away copy first (compose.sim.notification.yaml) and removed it again")
             check(all(container_running(c) for c in CONTAINERS) and http_ok(f"{NOTIFY_API}/notify-test"),
                   "all containers run and a real notification is processed end to end")
             resolved = wait_until(lambda: api("/api/incidents", system_id=SYSTEM_ID, status="resolved"), 90)

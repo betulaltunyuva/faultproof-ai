@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import json
 import threading
 import time
 
@@ -26,7 +27,9 @@ def main() -> None:
     parser.add_argument("--rate", type=float, default=5.0, help="requests per second (all workers together)")
     parser.add_argument("--workers", type=int, default=1, help="concurrent senders")
     parser.add_argument("--duration", type=float, default=0, help="seconds to run (0 = until Ctrl+C)")
+    parser.add_argument("--json", default='{"sku": "demo-sku", "quantity": 1}', help="request body (JSON), for another system's endpoint")
     args = parser.parse_args()
+    body = json.loads(args.json)
 
     interval = args.workers / args.rate  # each worker sends one request every `interval` seconds
     counts: collections.Counter[str] = collections.Counter()
@@ -40,7 +43,7 @@ def main() -> None:
         with httpx.Client(timeout=5.0) as client:
             while not stop.is_set() and (args.duration <= 0 or time.monotonic() - started < args.duration):
                 try:
-                    resp = client.post(args.url, json={"sku": "demo-sku", "quantity": 1})
+                    resp = client.post(args.url, json=body)
                     key = str(resp.status_code)
                 except httpx.HTTPError as exc:
                     key = type(exc).__name__

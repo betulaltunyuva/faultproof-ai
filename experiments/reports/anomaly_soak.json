@@ -1,4 +1,14 @@
 {
+ "system_file": "systems/commerce.yaml",
+ "system_name": "Commerce Microservices",
+ "services_judged": [
+  "gateway",
+  "inventory",
+  "order"
+ ],
+ "services_never_judged": [
+  "redis"
+ ],
  "dataset": "experiments/datasets/anomaly_soak_20261210T202541Z.json, experiments/datasets/anomaly_soak_20261211T084630Z.json",
  "recorded": "2026-12-10T20:25:41+00:00, 2026-12-11T08:46:30+00:00",
  "sessions": [
@@ -85,7 +95,7 @@
  "confirm_checks": 2,
  "config": {
   "enabled": true,
-  "detect": false,
+  "detect": true,
   "train_lookback_s": 3600.0,
   "step_s": null,
   "min_train_samples": 60,

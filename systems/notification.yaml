@@ -15,6 +15,12 @@ monitoring:
   min_requests: 5         # ignore rates computed from fewer requests/jobs in the window
   confirm_checks: 2       # consecutive bad checks before an incident is opened
   resolve_checks: 3       # consecutive clean checks before it is marked resolved
+  # Learned anomaly detection, as on the commerce system (same code, nothing system-specific): learns each service's normal from this
+  # system's own healthy history. Deciding since 2.5 h of healthy traffic with a changing load (two sessions) raised no false alarm:
+  # docs/ANOMALY_SOAK_REPORT_NOTIFICATION.md
+  anomaly:
+    enabled: true
+    detect: true
 
 # Limits for the Orchestrator / Diagnosis Agent.
 analysis:
@@ -127,6 +133,24 @@ verification:
   interval_s: 2
   required_passes: 2
   max_latency_s: 1.0   # the end-to-end delivery must also be fast (a slow worker still answers 200)
+
+# Counterfactual Recovery Simulator: every candidate plan is first tried on a throw-away copy of this system (compose.sim.notification.yaml),
+# with the real fault reproduced in it, and measured with real end-to-end notifications before the real system is touched.
+simulation:
+  enabled: true
+  compose_file: compose.sim.notification.yaml
+  entry_service: api
+  entry_path: /notify-test
+  services: {api: api, worker: worker, queue: queue}
+  container_port: 8000
+  fault_state_path: /chaos
+  requests: 20
+  max_error_rate: 0.05
+  max_candidates: 3
+  max_parallel: 1
+  plan_timeout_s: 150
+  total_timeout_s: 420
+  on_unsupported: proceed
 
 # Cross-System Intelligence (Feature 12): verified recovery outcomes of the systems of this organization may be used as a SMALL, capped hint when comparing
 # alternatives. Never an approval: this system's own Safety rules, allow-lists, simulation and human approval apply unchanged. Delete this block to switch it off.

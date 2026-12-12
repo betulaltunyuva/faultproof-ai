@@ -1,0 +1,186 @@
+{
+ "system_file": "systems/notification.yaml",
+ "system_name": "Notification Processing",
+ "services_judged": [
+  "api",
+  "worker"
+ ],
+ "services_never_judged": [
+  "queue"
+ ],
+ "dataset": "experiments/datasets/anomaly_soak_notification_20261211T201300Z.json, experiments/datasets/anomaly_soak_notification_20261212T112114Z.json",
+ "recorded": "2026-12-11T20:13:00+00:00, 2026-12-12T11:21:14+00:00",
+ "sessions": [
+  {
+   "dataset": "experiments/datasets/anomaly_soak_notification_20261211T201300Z.json",
+   "recorded": "2026-12-11T20:13:00+00:00",
+   "hours": 1.5,
+   "load_cycle": [
+    {
+     "minutes": 10,
+     "rate": 5.0
+    },
+    {
+     "minutes": 5,
+     "rate": 15.0
+    },
+    {
+     "minutes": 5,
+     "rate": 2.0
+    },
+    {
+     "minutes": 5,
+     "rate": 1.0
+    },
+    {
+     "minutes": 5,
+     "rate": 10.0
+    }
+   ],
+   "false_alarms": {
+    "threshold": 0,
+    "learned": 0,
+    "first_version": 0
+   },
+   "false_alarms_after_first_hour": {
+    "threshold": 0,
+    "learned": 0,
+    "first_version": 0
+   },
+   "minutes_without_models": 11.0
+  },
+  {
+   "dataset": "experiments/datasets/anomaly_soak_notification_20261212T112114Z.json",
+   "recorded": "2026-12-12T11:21:14+00:00",
+   "hours": 1.0,
+   "load_cycle": [
+    {
+     "minutes": 10,
+     "rate": 5.0
+    },
+    {
+     "minutes": 5,
+     "rate": 15.0
+    },
+    {
+     "minutes": 5,
+     "rate": 2.0
+    },
+    {
+     "minutes": 5,
+     "rate": 1.0
+    },
+    {
+     "minutes": 5,
+     "rate": 10.0
+    }
+   ],
+   "false_alarms": {
+    "threshold": 0,
+    "learned": 0,
+    "first_version": 0
+   },
+   "false_alarms_after_first_hour": {
+    "threshold": 0,
+    "learned": 0,
+    "first_version": 0
+   },
+   "minutes_without_models": 11.0
+  }
+ ],
+ "hours": 2.5,
+ "interval_s": 10.0,
+ "window": "30s",
+ "confirm_checks": 2,
+ "config": {
+  "enabled": true,
+  "detect": false,
+  "train_lookback_s": 3600.0,
+  "step_s": null,
+  "min_train_samples": 60,
+  "retrain_s": 600.0,
+  "exclude_recent_s": 60.0,
+  "contamination": 0.01,
+  "n_estimators": 200,
+  "min_error_ratio_change": 0.02,
+  "min_latency_change_s": 0.05,
+  "min_duration_s": null
+ },
+ "load_cycle": [
+  {
+   "minutes": 10,
+   "rate": 5.0
+  },
+  {
+   "minutes": 5,
+   "rate": 15.0
+  },
+  {
+   "minutes": 5,
+   "rate": 2.0
+  },
+  {
+   "minutes": 5,
+   "rate": 1.0
+  },
+  {
+   "minutes": 5,
+   "rate": 10.0
+  }
+ ],
+ "learned_checks_needed": 4,
+ "model_fits": 57,
+ "minutes_without_models": 22.0,
+ "false_alarms": {
+  "threshold": 0,
+  "learned": 0,
+  "first_version": 0
+ },
+ "false_alarms_after_first_hour": {
+  "threshold": 0,
+  "learned": 0,
+  "first_version": 0
+ },
+ "flagged_samples": {
+  "threshold": 0,
+  "learned": 0,
+  "first_version": 0
+ },
+ "by_load": {
+  "5 req/s": {
+   "minutes": 50.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 0
+  },
+  "15 req/s": {
+   "minutes": 25.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 0
+  },
+  "2 req/s": {
+   "minutes": 25.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 0
+  },
+  "1 req/s": {
+   "minutes": 25.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 0
+  },
+  "10 req/s": {
+   "minutes": 25.0,
+   "threshold": 0,
+   "learned": 0,
+   "first_version": 0
+  }
+ },
+ "false_alarm_details": {
+  "threshold": [],
+  "learned": [],
+  "first_version": []
+ }
+}

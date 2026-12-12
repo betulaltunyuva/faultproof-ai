@@ -66,8 +66,9 @@ def _port_open(port: int) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
-def _traffic(rate: float) -> subprocess.Popen:
-    return subprocess.Popen([PYTHON, str(ROOT / "scripts" / "traffic.py"), "--rate", str(rate), "--workers", "4"], cwd=ROOT, stdout=subprocess.DEVNULL)
+def _traffic(rate: float, url: str | None = None, body: dict[str, Any] | None = None) -> subprocess.Popen:
+    extra = (["--url", url] if url else []) + (["--json", json.dumps(body)] if body is not None else [])
+    return subprocess.Popen([PYTHON, str(ROOT / "scripts" / "traffic.py"), "--rate", str(rate), "--workers", "4", *extra], cwd=ROOT, stdout=subprocess.DEVNULL)
 
 
 def _clear_all() -> None:

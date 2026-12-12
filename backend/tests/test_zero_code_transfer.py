@@ -83,6 +83,18 @@ def test_the_compose_overlays_and_the_executor_scope_agree_with_the_yaml(fp) -> 
     assert all(f"{s.container}:8000" in prom for s in fp.services if s.kind != "datastore")
 
 
+def test_the_notification_sandbox_is_a_copy_of_exactly_its_services(registry: SystemRegistry) -> None:
+    import yaml
+
+    nt = registry.get("notification-demo")
+    assert nt.simulation is not None and nt.simulation.enabled
+    sim = yaml.safe_load((REPO / nt.simulation.compose_file).read_text(encoding="utf-8"))
+    assert set(nt.simulation.services) == {s.id for s in nt.services} and set(sim["services"]) == set(nt.simulation.services.values())
+    assert all("container_name" not in s and "faultproof.managed" not in s.get("labels", {}) for s in sim["services"].values())  # the executor must refuse a sandbox
+    real = yaml.safe_load((REPO / "compose.yaml").read_text(encoding="utf-8"))["services"]
+    assert sim["services"]["api"]["image"] == real["notify-api"]["image"] and sim["services"]["worker"]["image"] == real["notify-worker"]["image"]
+
+
 def test_the_lab_scenarios_target_real_services_of_the_third_system(fp) -> None:  # type: ignore[no-untyped-def]
     catalog = load_catalog(REPO / "experiments" / "scenarios", REPO / "experiments" / "lab_scenarios")
     mine = {k: v for k, v in catalog.items() if v.system_id == FP}

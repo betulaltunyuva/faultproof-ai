@@ -1,11 +1,14 @@
 """Long false-alarm check of the learned anomaly detection: hours of HEALTHY traffic with a changing load, no faults.
 
   python scripts/anomaly_soak.py record --hours 2      # healthy traffic, load cycling 1..15 req/s -> experiments/datasets/anomaly_soak_<time>.json
+  python scripts/anomaly_soak.py record --hours 2 --system systems/notification.yaml
+                                                       # another system: traffic goes to its own job submission (async.verify in its
+                                                       # YAML), dataset and report get the system's name (docs/ANOMALY_SOAK_REPORT_NOTIFICATION.md)
   python scripts/anomaly_soak.py finish P              # the machine was switched off during a recording: build its dataset from the
                                                        # progress file P (*.partial.json) and Prometheus' history (kept 15 days)
   python scripts/anomaly_soak.py evaluate F [F ...]    # replay one or more recordings -> experiments/reports/anomaly_soak.json + docs/ANOMALY_SOAK_REPORT.md
 
-Recording needs the commerce demo running and the backend NOT running. Evaluation is offline and deterministic. Several shorter
+Recording needs the demo system running and the backend NOT running. Two systems can be recorded at the same time (two processes). Evaluation is offline and deterministic. Several shorter
 recordings (sessions on different days) add up; each is replayed on its own, starting cold, as a backend started for that session would.
 
 The replay is walk-forward, like the live AnomalyMonitor: the models are re-fitted every ``retrain_s`` from the last ``train_lookback_s``
@@ -28,7 +31,7 @@ from typing import Any
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from anomaly_benchmark import _clear_all, _confirmed, _port_open, _samples, _traffic  # noqa: E402
+from anomaly_benchmark import _confirmed, _port_open, _samples, _traffic  # noqa: E402
 from harness import ROOT, log  # noqa: E402
 
 from app.adapters.system_registry import load_system_file  # noqa: E402
@@ -50,8 +53,58 @@ RETRY_WITHOUT_MODELS_S = 30.0
 STREAMS = ("threshold", "learned", "first_version")  # first_version: the same models with one range over all loads and no duration rule
 
 
-def _save_progress(partial: Path, t0: float, step: float, window: str, segments: list[dict[str, Any]]) -> None:
-    partial.write_text(json.dumps({"start": t0, "step_s": step, "window": window, "load_cycle": _cycle(), "segments": segments}), encoding="utf-8")
+def _is_commerce(system_file: Path) -> bool:
+    return system_file.resolve() == SYSTEM_FILE.resolve()
+
+
+def _names(system_file: Path) -> tuple[str, Path, Path]:
+    """Dataset prefix and report files: the commerce system keeps the original names, every other system gets its own."""
+    if _is_commerce(system_file):
+        return "anomaly_soak", REPORT_JSON, REPORT_MD
+    stem = system_file.stem
+    return f"anomaly_soak_{stem}", REPORT_JSON.with_name(f"anomaly_soak_{stem}.json"), REPORT_MD.with_name(f"ANOMALY_SOAK_REPORT_{stem.upper()}.md")
+
+
+def _target(system: Any) -> tuple[str | None, dict[str, Any] | None]:
+    """Where the healthy traffic goes: a queue system's own job submission (async.verify in its YAML), the commerce checkout otherwise."""
+    verify = system.async_work.verify if system.async_work is not None else None
+    if verify is None:
+        return None, None
+    return str(verify.submit_url), verify.body
+
+
+def _clear(system: Any) -> None:
+    for svc in system.services:
+        if svc.base_url:
+            try:
+                httpx.delete(f"{str(svc.base_url).rstrip('/')}/chaos", timeout=3.0)
+            except httpx.HTTPError:
+                pass
+
+
+def _reset(system_file: Path, system: Any) -> bool:
+    """Faults cleared and the system's own verification transaction passing (commerce: the full reset of the experiments)."""
+    if _is_commerce(system_file):
+        return stack.reset_system()
+    _clear(system)
+    url, want = str(system.verification.endpoint), system.verification.expected_status
+
+    def passes() -> bool:
+        try:
+            return httpx.get(url, timeout=10.0).status_code == want
+        except httpx.HTTPError:
+            return False
+
+    return bool(stack.wait_until(lambda: all(passes() for _ in range(3)), 90, 3.0))
+
+
+def _save_progress(partial: Path, system_file: Path, t0: float, step: float, window: str, segments: list[dict[str, Any]]) -> None:
+    partial.write_text(json.dumps({"system_file": _rel(system_file), "start": t0, "step_s": step, "window": window, "load_cycle": _cycle(),
+                                   "segments": segments}), encoding="utf-8")
+
+
+def _rel(path: Path) -> str:
+    return str(path.resolve().relative_to(ROOT)).replace("\\", "/")
 
 
 def _cycle() -> list[dict[str, float]]:
@@ -63,13 +116,15 @@ def finish(partial: Path) -> Path:
     prog = json.loads(partial.read_text(encoding="utf-8"))
     if not prog["segments"]:
         raise SystemExit("no finished segment in this recording")
-    out = _dump(prog["start"], prog["segments"][-1]["end"], prog["segments"], prog.get("load_cycle") or [{"minutes": m, "rate": r} for m, r in FIRST_CYCLE])
+    system_file = ROOT / prog.get("system_file", _rel(SYSTEM_FILE))
+    out = _dump(system_file, prog["start"], prog["segments"][-1]["end"], prog["segments"],
+                prog.get("load_cycle") or [{"minutes": m, "rate": r} for m, r in FIRST_CYCLE])
     partial.unlink()
     return out
 
 
-def _dump(t0: float, end: float, segments: list[dict[str, Any]], cycle: list[dict[str, float]] | None = None) -> Path:
-    system = load_system_file(SYSTEM_FILE)
+def _dump(system_file: Path, t0: float, end: float, segments: list[dict[str, Any]], cycle: list[dict[str, float]] | None = None) -> Path:
+    system = load_system_file(system_file)
     mon = system.monitoring
     assert mon is not None
     rows: dict[str, Any] = {}
@@ -78,28 +133,29 @@ def _dump(t0: float, end: float, segments: list[dict[str, Any]], cycle: list[dic
         resp = httpx.get(f"{stack.PROMETHEUS}/api/v1/query_range", params={"query": scoped, "start": t0, "end": end, "step": mon.interval_s}, timeout=60).json()
         rows[name] = [{"service": r["metric"].get("service"), "values": [[float(t), float(v)] for t, v in r["values"]]} for r in resp["data"]["result"]]
     DATASETS.mkdir(parents=True, exist_ok=True)
-    out = DATASETS / f"anomaly_soak_{datetime.fromtimestamp(t0, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
-    out.write_text(json.dumps({"system_file": str(SYSTEM_FILE.relative_to(ROOT)).replace("\\", "/"), "step_s": mon.interval_s, "window": mon.window,
+    out = DATASETS / f"{_names(system_file)[0]}_{datetime.fromtimestamp(t0, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
+    out.write_text(json.dumps({"system_file": _rel(system_file), "step_s": mon.interval_s, "window": mon.window,
                                "start": t0, "end": end, "load_cycle": cycle or _cycle(), "segments": segments, "series": rows}), encoding="utf-8")
     log(f"dataset -> {out.relative_to(ROOT)}")
     return out
 
 
-def record(hours: float) -> Path:
+def record(hours: float, system_file: Path = SYSTEM_FILE) -> Path:
     if _port_open(8000):
         raise SystemExit("the backend is running on port 8000: stop it first")
-    log("resetting the commerce system ...")
-    if not stack.reset_system():
-        raise SystemExit("the commerce system is not healthy (is the demo running?)")
-    system = load_system_file(SYSTEM_FILE)
+    system = load_system_file(system_file)
+    log(f"resetting {system.name} ...")
+    if not _reset(system_file, system):
+        raise SystemExit(f"{system.name} is not healthy (is its demo running?)")
+    url, body = _target(system)
     mon = system.monitoring
     assert mon is not None
     segments: list[dict[str, Any]] = []
     t0 = time.time()
     end_at = t0 + hours * 3600
-    partial = DATASETS / f"anomaly_soak_{datetime.fromtimestamp(t0, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.partial.json"
+    partial = DATASETS / f"{_names(system_file)[0]}_{datetime.fromtimestamp(t0, timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.partial.json"
     DATASETS.mkdir(parents=True, exist_ok=True)
-    _save_progress(partial, t0, mon.interval_s, mon.window, segments)
+    _save_progress(partial, system_file, t0, mon.interval_s, mon.window, segments)
     log(f"progress -> {partial.relative_to(ROOT)} (if this is cut off: python scripts/anomaly_soak.py finish {partial.relative_to(ROOT)})")
     try:
         i = 0
@@ -108,19 +164,19 @@ def record(hours: float) -> Path:
             seconds = min(minutes * 60, end_at - time.time())
             start = time.time()
             log(f"{rate:g} req/s for {seconds / 60:.0f} min")
-            proc = _traffic(rate)
+            proc = _traffic(rate, url, body)
             try:
                 time.sleep(seconds)
             finally:
                 stack.terminate(proc)
             segments.append({"kind": "healthy", "label": f"{rate:g} req/s", "rate": rate, "start": start, "end": time.time()})
-            _save_progress(partial, t0, mon.interval_s, mon.window, segments)
+            _save_progress(partial, system_file, t0, mon.interval_s, mon.window, segments)
             i += 1
     finally:
-        _clear_all()
+        _clear(system)
     end = time.time()
     time.sleep(20)  # the last samples are scraped
-    out = _dump(t0, end, segments)
+    out = _dump(system_file, t0, end, segments)
     partial.unlink(missing_ok=True)
     return out
 
@@ -188,7 +244,10 @@ def replay(path: Path) -> dict[str, Any]:
             if conf[n][i] and not (i and conf[n][i - 1]):
                 row[n] += 1
     no_model_s = sum(mon.interval_s for x in who if not x["models"])
+    judged = sorted({svc for x in who for svc in x["models"]})
     return {
+        "system_file": data["system_file"], "system_name": system.name,
+        "services_judged": judged, "services_never_judged": [svc for svc in services if svc not in judged],
         "dataset": str(path.relative_to(ROOT)).replace("\\", "/"),
         "recorded": datetime.fromtimestamp(data["start"], timezone.utc).isoformat(timespec="seconds"),
         "hours": round(scored_s / 3600, 2),
@@ -214,7 +273,12 @@ def combine(parts: list[dict[str, Any]]) -> dict[str, Any]:
             for f in row:
                 row[f] += v.get(f, 0)
     total = lambda key: {n: sum(r[key][n] for r in parts) for n in first[key]}  # noqa: E731
+    if len({r["system_file"] for r in parts}) > 1:
+        raise SystemExit("these recordings are of different systems: evaluate each system on its own")
+    judged = sorted({svc for r in parts for svc in r["services_judged"]})
     return {
+        "system_file": first["system_file"], "system_name": first["system_name"],
+        "services_judged": judged, "services_never_judged": [svc for svc in first["services_never_judged"] if svc not in judged],
         "dataset": ", ".join(r["dataset"] for r in parts),
         "recorded": ", ".join(r["recorded"] for r in parts),
         "sessions": [{k: r[k] for k in ("dataset", "recorded", "hours", "load_cycle", "false_alarms", "false_alarms_after_first_hour", "minutes_without_models")} for r in parts],
@@ -247,16 +311,17 @@ def _honest_reading(sessions: list[dict[str, Any]]) -> list[str]:
 
 
 def write_report(r: dict[str, Any]) -> None:
-    REPORT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_JSON.write_text(json.dumps(r, indent=1), encoding="utf-8")
+    _, report_json, report_md = _names(ROOT / r["system_file"])
+    report_json.parent.mkdir(parents=True, exist_ok=True)
+    report_json.write_text(json.dumps(r, indent=1), encoding="utf-8", newline="\n")
     fa, late = r["false_alarms"], r["false_alarms_after_first_hour"]
     lines = [
-        "# Learned anomaly detection: long false-alarm check",
+        "# Learned anomaly detection: long false-alarm check" + ("" if _is_commerce(ROOT / r["system_file"]) else f" ({r['system_name']})"),
         "",
         f"Generated by `scripts/anomaly_soak.py evaluate {r['dataset']}` (recorded {r['recorded']}). Raw numbers: "
-        "[experiments/reports/anomaly_soak.json](../experiments/reports/anomaly_soak.json).",
+        f"[{_rel(report_json)}](../{_rel(report_json)}).",
         "",
-        f"**{r['hours']} hours of healthy traffic on the real Docker commerce system, no fault at all"
+        f"**{r['hours']} hours of healthy traffic on the real Docker {r['system_name']} system (`{r['system_file']}`), no fault at all"
         + (f", in {len(r['sessions'])} sessions (" + "; ".join(f"{x['recorded']}: {x['hours']} h" for x in r["sessions"]) + ")" if len(r.get("sessions", [])) > 1 else "")
         + ".** The load cycles: "
         + " / ".join(dict.fromkeys(", ".join(f"{c['minutes']:g} min at {c['rate']:g} req/s" for c in x["load_cycle"]) for x in r.get("sessions") or [r]))
@@ -275,6 +340,13 @@ def write_report(r: dict[str, Any]) -> None:
         f"{late['first_version']} | {r['flagged_samples']['first_version']} |",
         "",
         "The first version is replayed from the same fitted models with the two rules switched off, so the difference is the rules alone.",
+        "",
+        f"Services judged by the learned detector: {', '.join(r['services_judged']) or 'none'}."
+        + (f" Never judged: {', '.join(r['services_never_judged'])}: no HTTP requests of their own were measured for them in this traffic "
+           "(a datastore or a queue answers none at all; other services are called only by requests this traffic does not send, such as reading "
+           "a result), so they never "
+           "had the healthy samples a model needs; their health checks (and, on a queue system, the async observer) watch them instead."
+           if r["services_never_judged"] else ""),
         "",
         "## Per session",
         "",
@@ -297,8 +369,8 @@ def write_report(r: dict[str, Any]) -> None:
     for n, items in r["false_alarm_details"].items():
         for a in items:
             lines.append(f"* {n}, {a['at']}{' (first hour)' if a['first_hour'] else ''}, load {a['load']}: `{json.dumps(a['services'])}`")
-    REPORT_MD.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
-    log(f"-> {REPORT_MD.relative_to(ROOT)}")
+    report_md.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    log(f"-> {report_md.relative_to(ROOT)}")
 
 
 def main() -> None:
@@ -306,13 +378,14 @@ def main() -> None:
     sub = p.add_subparsers(dest="cmd", required=True)
     rec = sub.add_parser("record")
     rec.add_argument("--hours", type=float, default=2)
+    rec.add_argument("--system", type=Path, default=SYSTEM_FILE, help="system file (default: systems/commerce.yaml)")
     fin = sub.add_parser("finish")
     fin.add_argument("progress", type=Path)
     ev = sub.add_parser("evaluate")
     ev.add_argument("datasets", type=Path, nargs="+")
     a = p.parse_args()
     if a.cmd == "record":
-        paths = [record(a.hours)]
+        paths = [record(a.hours, a.system.resolve())]
     elif a.cmd == "finish":
         paths = [finish(a.progress.resolve())]
     else:
