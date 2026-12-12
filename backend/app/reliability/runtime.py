@@ -100,6 +100,7 @@ class DepState:
     state: str = "closed"  # closed | open | half_open
     failures: int = 0
     opened_at: float = 0.0
+    opened_wall: float | None = None  # wall-clock time it opened: what survives a restart (monotonic clocks do not)
     cooldown_s: float = 30.0
     trial_at: float | None = None
     last_ok_wall: float | None = None
@@ -119,6 +120,7 @@ class DependencyTracker:
         self._deps: dict[str, DepState] = {}
         self.threshold, self.base_cooldown, self.max_cooldown = 3, 30.0, 300.0
         self.on_event: Callable[[str, str, str], None] | None = None  # (kind, component, detail)
+        self.on_change: Callable[[dict[str, Any]], None] | None = None  # persists a breaker whenever its state or failure streak changes
 
     def configure(self, threshold: int, cooldown_s: float, max_cooldown_s: float) -> None:
         self.threshold, self.base_cooldown, self.max_cooldown = threshold, cooldown_s, max_cooldown_s
@@ -126,6 +128,7 @@ class DependencyTracker:
     def reset(self) -> None:
         self._deps.clear()
         self.on_event = None
+        self.on_change = None
         self.threshold, self.base_cooldown, self.max_cooldown = 3, 30.0, 300.0
 
     def _dep(self, name: str) -> DepState:
@@ -139,6 +142,37 @@ class DependencyTracker:
                 self.on_event(kind, name, detail)
             except Exception:  # noqa: BLE001 - bookkeeping never fails a call
                 pass
+
+    def _persist(self, d: DepState) -> None:
+        if self.on_change is not None:
+            try:
+                self.on_change(self.export(d.name))
+            except Exception:  # noqa: BLE001 - bookkeeping never fails a call
+                pass
+
+    def export(self, name: str) -> dict[str, Any]:
+        """What a restart needs to know about one breaker (wall-clock times only)."""
+        d = self._dep(name)
+        return {"name": d.name, "state": d.state, "failures": d.failures, "opened_wall": d.opened_wall, "cooldown_s": d.cooldown_s,
+                "opened_count": d.opened_count, "last_fail_wall": d.last_fail_wall, "last_error_kind": d.last_error_kind, "last_ok_wall": d.last_ok_wall}
+
+    def restore(self, saved: list[dict[str, Any]]) -> list[str]:
+        """Take over the breakers of the previous process. An open breaker stays open for the REST of its cooldown (time spent down
+        counts); after that, ONE trial call as usual (also when a trial was in flight when the process died: half-open is never
+        written, so it is restored as open and its cooldown is already over). Returns the restored open ones."""
+        now, wall = self._clock(), self._wall()
+        opened: list[str] = []
+        for row in saved:
+            d = self._dep(row["name"])
+            d.failures, d.opened_count = int(row.get("failures") or 0), int(row.get("opened_count") or 0)
+            d.last_fail_wall, d.last_error_kind, d.last_ok_wall = row.get("last_fail_wall"), row.get("last_error_kind"), row.get("last_ok_wall")
+            if row.get("state") in ("open", "half_open") and row.get("opened_wall") is not None:
+                d.state, d.trial_at, d.opened_wall = "open", None, float(row["opened_wall"])
+                d.cooldown_s = min(self.max_cooldown, max(self.base_cooldown, float(row.get("cooldown_s") or self.base_cooldown)))
+                d.opened_at = now - max(0.0, wall - d.opened_wall)
+                opened.append(d.name)
+                self._emit("breaker_restored", d.name, f"open before the restart ({d.last_error_kind}); next trial in {max(0.0, d.cooldown_s - (now - d.opened_at)):.0f}s")
+        return opened
 
     def allow(self, name: str) -> bool:
         d = self._dep(name)
@@ -158,12 +192,15 @@ class DependencyTracker:
 
     def success(self, name: str) -> None:
         d = self._dep(name)
+        changed = d.failures > 0 or d.state != "closed"  # an ordinary success of a healthy dependency writes nothing
         d.ok_count += 1
         d.last_ok_wall = self._wall()
         d.failures = 0
         if d.state != "closed":
             d.state, d.cooldown_s, d.trial_at = "closed", self.base_cooldown, None
             self._emit("breaker_closed", name, "the dependency answers again: calls resume")
+        if changed:
+            self._persist(d)
 
     def failure(self, name: str, kind: str = "error") -> None:
         d = self._dep(name)
@@ -172,13 +209,14 @@ class DependencyTracker:
         d.last_fail_wall, d.last_error_kind = self._wall(), scrub(kind, 60)
         now = self._clock()
         if d.state == "half_open":
-            d.state, d.opened_at, d.trial_at = "open", now, None
+            d.state, d.opened_at, d.opened_wall, d.trial_at = "open", now, self._wall(), None
             d.cooldown_s = min(self.max_cooldown, d.cooldown_s * 2)
             self._emit("breaker_reopened", name, f"the trial call failed ({d.last_error_kind}); next trial in {d.cooldown_s:.0f}s")
         elif d.state == "closed" and d.failures >= self.threshold:
-            d.state, d.opened_at, d.cooldown_s = "open", now, self.base_cooldown
+            d.state, d.opened_at, d.opened_wall, d.cooldown_s = "open", now, self._wall(), self.base_cooldown
             d.opened_count += 1
             self._emit("breaker_opened", name, f"{d.failures} consecutive failures ({d.last_error_kind}); calls are refused for {d.cooldown_s:.0f}s")
+        self._persist(d)
 
     def view(self, name: str) -> dict[str, Any]:
         d = self._dep(name)

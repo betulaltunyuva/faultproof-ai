@@ -39,6 +39,19 @@ CREATE TABLE IF NOT EXISTS watchdog_flags (
     resolved_at       TEXT
 );
 CREATE TABLE IF NOT EXISTS reliability_probe (id INTEGER PRIMARY KEY CHECK (id = 1), at TEXT NOT NULL);
+-- Circuit breakers, written only when a breaker's state or failure streak changes; read back at startup.
+CREATE TABLE IF NOT EXISTS breaker_state (
+    name            TEXT PRIMARY KEY,
+    state           TEXT NOT NULL,
+    failures        INTEGER NOT NULL DEFAULT 0,
+    opened_wall     REAL,
+    cooldown_s      REAL NOT NULL,
+    opened_count    INTEGER NOT NULL DEFAULT 0,
+    last_fail_wall  REAL,
+    last_error_kind TEXT,
+    last_ok_wall    REAL,
+    updated_at      TEXT NOT NULL
+);
 """
 
 
@@ -77,6 +90,30 @@ class ReliabilityStore:
         if row is None or row["at"] != stamp:
             raise sqlite3.DatabaseError("the probe row was not read back")
         return time.monotonic() - started
+
+    # --- circuit breakers ------------------------------------------------------------------------------------------------------------------------
+
+    def save_breaker(self, b: dict[str, Any]) -> None:
+        """Best effort, like events: a breaker that cannot be stored still works in memory."""
+        try:
+            with closing(self._connect()) as conn, conn:
+                conn.execute(
+                    "INSERT INTO breaker_state (name, state, failures, opened_wall, cooldown_s, opened_count, last_fail_wall, last_error_kind, last_ok_wall, updated_at)"
+                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(name) DO UPDATE SET state = excluded.state, failures = excluded.failures,"
+                    " opened_wall = excluded.opened_wall, cooldown_s = excluded.cooldown_s, opened_count = excluded.opened_count,"
+                    " last_fail_wall = excluded.last_fail_wall, last_error_kind = excluded.last_error_kind, last_ok_wall = excluded.last_ok_wall, updated_at = excluded.updated_at",
+                    (b["name"], b["state"], b["failures"], b["opened_wall"], b["cooldown_s"], b["opened_count"], b["last_fail_wall"], b["last_error_kind"], b["last_ok_wall"], _now()),
+                )
+        except Exception:  # noqa: BLE001
+            log.warning("breaker '%s' could not be stored", b.get("name"))
+
+    def breakers(self) -> list[dict[str, Any]]:
+        try:
+            with closing(self._connect()) as conn:
+                return [dict(r) for r in conn.execute("SELECT * FROM breaker_state ORDER BY name")]
+        except Exception:  # noqa: BLE001
+            log.warning("stored breakers could not be read; starting with closed breakers")
+            return []
 
     # --- events -------------------------------------------------------------------------------------------------------------------------------
 

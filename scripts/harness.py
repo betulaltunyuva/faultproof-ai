@@ -83,6 +83,13 @@ class Services:
         if not stack.wait_until(lambda: stack.http_ok(f"{self.executor}/health"), 60, 1.0):
             raise RuntimeError("the recovery executor did not start")
 
+    def kill_executor(self) -> None:
+        """A crash of the executor: no shutdown handler, a request in flight gets no answer (the audit database stays)."""
+        if self._executor is not None:
+            self._executor.kill()
+            self._executor.wait(timeout=15)
+            self._executor = None
+
     def stop_executor(self) -> None:
         if self._executor is not None:
             stack.terminate(self._executor)

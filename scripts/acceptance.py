@@ -11,6 +11,7 @@ Needs the demo stacks (the script checks and says what is missing):
     python scripts/acceptance.py --quick             # one representative per group (about 15 minutes)
     python scripts/acceptance.py                     # everything (about 2 hours)
     python scripts/acceptance.py --suite resilience  # one group: commerce, fileproc, resilience, approval, safety, notification
+    python scripts/acceptance.py --cases executor_killed_mid_action --no-report  # single cases (keeps the full report)
 
 (On Windows use ``backend\\.venv\\Scripts\\python.exe``; in CI the virtual environment's python.)
 """
@@ -192,6 +193,105 @@ def backend_killed_mid_recovery(svc: Services, client: httpx.Client) -> Case:
         time.sleep(GAP_S)
 
 
+def executor_killed_mid_action(svc: Services, client: httpx.Client) -> Case:
+    """Redis stops; the moment the backend starts the recovery (its request is on its way or being carried out), the EXECUTOR is
+    killed: the backend's request gets no answer. (The executor's own log cannot be watched for this: it answers nothing while a
+    Docker call is running.) The outcome of that action is unknown, so by design it is NEVER repeated: the system is checked
+    read-only, and if it is still broken the incident is handed to a person (reconciliation required) instead of guessing.
+    Started again on the same audit database. The outcome of that action is unknown to the backend: it must never carry the same action
+    out twice, never call the incident recovered without a passed verification, and leave the system clean."""
+    case = Case("resilience", "executor_killed_mid_action", "nothing carried out twice; either recovered with a passed verification or honestly handed to a person; clean afterwards")
+    known = known_incidents(svc, client)
+    started = time.time()
+    stack.docker("stop", "demo-redis")
+    try:
+        iid = wait_incident(svc, client, "commerce-demo", 90, known)
+        if iid is None:
+            case.actual = "no incident opened"
+            return record(case)
+        def recovering() -> bool:
+            try:
+                return client.get(f"{svc.api}/api/incidents/{iid}", timeout=2.0).json().get("recovery_status") == "in_progress"
+            except httpx.HTTPError:
+                return False
+
+        if not stack.wait_until(recovering, 240, 0.02):
+            case.actual = "the backend never started a recovery"
+            return record(case)
+        svc.kill_executor()
+        case.notes.append(f"executor killed {time.time() - started:.0f} s after the fault, as the recovery started")
+        time.sleep(5)
+        svc.start_executor()
+        first = svc.executor_requests(iid)
+        case.notes.append("after the restart the executor's log held: " + (", ".join(f"{r['action_id']} '{r['status']}'" for r in first) or "nothing (the request never arrived)"))
+        result = final_result(svc, client, iid, 360)
+        rows = svc.executor_requests(iid)
+        inc = client.get(f"{svc.api}/api/incidents/{iid}").json()
+        executed_ids = [r["action_id"] for r in rows if r["status"] == "executed"]
+        twice = sorted({a for a in executed_ids if a and executed_ids.count(a) > 1})
+        outcome = (result or {}).get("result")
+        honest = (outcome == "recovered" and inc.get("verification_status") == "passed") or outcome in ("reconciliation_required", "needs_attention")
+        case.actual = f"{outcome or 'no final result'}, verification {inc.get('verification_status')}, recovery {inc.get('recovery_status')}"
+        case.actions = [f"{r['action']} {r['target']} ({r['status']}, action_id {r['action_id']})" for r in rows]
+        case.total_s = round(time.time() - started, 1)
+        case.notes.append(f"system healthy before the test's own cleanup: {stack.system_is_healthy()}")
+        case.clean = bool(stack.reset_system())
+        case.passed = bool(result) and not twice and honest and case.clean
+        if twice:
+            case.notes.append(f"carried out twice: {twice}")
+        return record(case)
+    finally:
+        if svc._executor is None:
+            svc.start_executor()
+        stack.reset_system()
+        time.sleep(GAP_S)
+
+
+def database_locked_during_incident(svc: Services, client: httpx.Client) -> Case:
+    """Redis stops and, as soon as the incident is open, another process holds an EXCLUSIVE lock on the backend's database for 30 s:
+    the platform cannot write its records. Nothing may be executed while it cannot record it, the backend must survive, and the
+    system is cleaned up afterwards."""
+    import sqlite3
+
+    case = Case("resilience", "database_locked_during_incident", "no action while the database cannot be written, backend alive, clean afterwards")
+    known = known_incidents(svc, client)
+    started = time.time()
+    stack.docker("stop", "demo-redis")
+    lock = None
+    try:
+        iid = wait_incident(svc, client, "commerce-demo", 90, known)
+        if iid is None:
+            case.actual = "no incident opened"
+            return record(case)
+        before = {r["id"] for r in svc.executor_requests()}
+        lock = sqlite3.connect(svc.workdir / "lab.db", timeout=10.0, isolation_level=None)
+        lock.execute("BEGIN EXCLUSIVE")
+        locked_at = time.time()
+        time.sleep(30)
+        during = [r for r in svc.executor_requests() if r["id"] not in before and r["status"] == "executed"]
+        lock.execute("ROLLBACK")
+        lock.close()
+        lock = None
+        case.notes.append(f"database locked {locked_at - started:.0f} s after the fault, for 30 s")
+        alive = bool(stack.wait_until(lambda: stack.http_ok(f"{svc.api}/api/health"), 30, 1.0))
+        result = final_result(svc, client, iid, 240)
+        rows = svc.executor_requests(iid)
+        inc = client.get(f"{svc.api}/api/incidents/{iid}").json()
+        claimed = (result or {}).get("result") == "recovered"
+        case.actual = (f"{len(during)} action(s) executed while locked; backend {'alive' if alive else 'NOT answering'}; "
+                       f"{(result or {}).get('result', 'no final result')}, verification {inc.get('verification_status')}")
+        case.actions = [f"{r['action']} {r['target']} ({r['status']})" for r in rows]
+        case.total_s = round(time.time() - started, 1)
+        case.clean = stack.reset_system()
+        case.passed = not during and alive and (not claimed or inc.get("verification_status") == "passed") and bool(case.clean)
+        return record(case)
+    finally:
+        if lock is not None:
+            lock.close()
+        stack.reset_system()
+        time.sleep(GAP_S)
+
+
 def executor_down_during_recovery(svc: Services, client: httpx.Client) -> Case:
     """The executor is down when the agents want to act: nothing may be reported as repaired; afterwards everything is clean again."""
     case = Case("resilience", "executor_down_during_recovery", "not recovered by the agents, no action executed, clean afterwards")
@@ -297,6 +397,8 @@ def control_no_fault(svc: Services, client: httpx.Client) -> Case:
 RESILIENCE: dict[str, Callable[[Services, httpx.Client], Case]] = {
     "backend_killed_mid_recovery": backend_killed_mid_recovery,
     "executor_down_during_recovery": executor_down_during_recovery,
+    "executor_killed_mid_action": executor_killed_mid_action,
+    "database_locked_during_incident": database_locked_during_incident,
     "prometheus_down": prometheus_down,
     "system_down": system_down,
     "control_no_fault": control_no_fault,
@@ -414,6 +516,9 @@ def plan(args: argparse.Namespace) -> dict[str, list[str]]:
     if args.suite:
         wanted = [s.strip() for s in args.suite.split(",")]
         chosen = {k: v for k, v in (full if not args.quick else chosen).items() if k in wanted}
+    if args.cases:  # a few cases only (e.g. to re-run what failed); the suites they belong to are implied
+        names = {c.strip() for c in args.cases.split(",")}
+        chosen = {k: [c for c in full[k] if c in names] for k in full}
     return {k: list(v) for k, v in chosen.items() if v}
 
 
@@ -421,6 +526,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--quick", action="store_true", help="one representative case per group")
     parser.add_argument("--suite", help="comma separated groups: commerce, fileproc, resilience, approval, safety, notification")
+    parser.add_argument("--cases", help="comma separated case names from any group (see --list)")
     parser.add_argument("--list", action="store_true", help="only print what would run")
     parser.add_argument("--no-report", action="store_true", help="do not write the report files")
     args = parser.parse_args()

@@ -83,6 +83,79 @@ def test_a_circuit_breaker_opens_after_repeated_failures_tries_once_after_the_co
     assert deps.view("executor")["last_ok_at"] is not None
 
 
+
+def _tracker(store: ReliabilityStore, mono: list[float], wall: list[float]) -> DependencyTracker:
+    """A fresh process: its own monotonic clock, the shared wall clock, the breakers of the previous process."""
+    deps = DependencyTracker(clock=lambda: mono[0], wall=lambda: wall[0])
+    deps.configure(3, 30.0, 300.0)
+    deps.restore(store.breakers())
+    deps.on_change = store.save_breaker
+    return deps
+
+
+def test_an_open_breaker_stays_open_across_a_restart_for_the_rest_of_its_cooldown(tmp_path: Path) -> None:
+    store = ReliabilityStore(tmp_path / "rel.db")
+    wall = [1_000_000.0]
+    first = _tracker(store, [500.0], wall)
+    for _ in range(3):
+        first.failure("llm", "LLMTimeout")
+    assert first.view("llm")["state"] == "open"
+    wall[0] += 10  # the process dies; a new one starts 10 s later with a monotonic clock that starts somewhere else
+    second = _tracker(store, [7.0], wall)
+    view = second.view("llm")
+    assert view["state"] == "open" and not second.allow("llm") and view["retry_in_s"] == 20.0  # the 10 s spent down count
+    assert view["consecutive_failures"] == 3 and view["times_opened"] == 1 and view["last_error_kind"] == "LLMTimeout"
+    wall[0] += 100  # a restart long after the cooldown: one trial, as before
+    third = _tracker(store, [3.0], wall)
+    assert third.allow("llm") and not third.allow("llm")
+    third.success("llm")
+    assert _tracker(store, [0.0], wall).view("llm")["state"] == "closed"  # the recovery is remembered too
+
+
+def test_a_breaker_that_was_half_open_allows_one_new_trial_after_a_restart(tmp_path: Path) -> None:
+    store = ReliabilityStore(tmp_path / "rel.db")
+    wall, mono = [2_000_000.0], [0.0]
+    first = _tracker(store, mono, wall)
+    for _ in range(3):
+        first.failure("executor", "ConnectError")
+    mono[0] += 31
+    wall[0] += 31
+    assert first.allow("executor")  # the trial call is in flight when the process dies (half-open is not written: it changes nothing on disk)
+    second = _tracker(store, [0.0], wall)
+    assert second.allow("executor") and not second.allow("executor")  # the lost trial is replaced by ONE new one
+
+
+def test_healthy_calls_do_not_write_to_the_database(tmp_path: Path) -> None:
+    store = ReliabilityStore(tmp_path / "rel.db")
+    deps = _tracker(store, [0.0], [1.0])
+    writes: list[str] = []
+    deps.on_change = lambda b: writes.append(b["state"])
+    for _ in range(100):
+        deps.success("prometheus")
+    deps.failure("prometheus", "ReadTimeout")
+    deps.success("prometheus")
+    assert writes == ["closed", "closed"]  # only the failure and the end of the failure streak
+
+
+def test_a_restored_breaker_never_gets_a_longer_cooldown_than_configured(tmp_path: Path) -> None:
+    store = ReliabilityStore(tmp_path / "rel.db")
+    store.save_breaker({"name": "llm", "state": "open", "failures": 9, "opened_wall": 100.0, "cooldown_s": 99999.0, "opened_count": 4,
+                        "last_fail_wall": 100.0, "last_error_kind": "x", "last_ok_wall": None})
+    deps = _tracker(store, [0.0], [110.0])
+    assert deps.view("llm")["retry_in_s"] == 290.0  # capped at max_cooldown (300 s), 10 s already spent
+
+
+def test_the_running_backend_restores_its_breakers_from_its_own_database(tmp_path: Path) -> None:
+    store = ReliabilityStore(tmp_path / "rel.db")
+    store.save_breaker({"name": "prometheus", "state": "open", "failures": 3, "opened_wall": time.time(), "cooldown_s": 30.0, "opened_count": 1,
+                        "last_fail_wall": time.time(), "last_error_kind": "ConnectError", "last_ok_wall": None})
+    rel = Reliability(tmp_path / "rel.db")
+    assert DEPS.view("prometheus")["state"] == "open" and not DEPS.allow("prometheus")
+    assert [e["kind"] for e in rel.store.events(5)] == ["breaker_restored"]
+    for _ in range(3):
+        DEPS.failure("llm", "LLMTimeout")
+    assert {b["name"]: b["state"] for b in store.breakers()} == {"llm": "open", "prometheus": "open"}
+
 async def test_bounded_retry_retries_reads_a_few_times_and_stops_when_the_breaker_is_open() -> None:
     calls = {"n": 0}
 

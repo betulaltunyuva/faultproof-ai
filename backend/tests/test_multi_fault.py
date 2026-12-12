@@ -333,6 +333,21 @@ async def test_repairing_one_fault_must_not_mark_the_incident_recovered(tmp_path
     assert 1 <= by_root["api"].attempts <= 2
 
 
+
+async def test_a_round_that_carries_nothing_out_does_not_turn_an_earlier_repair_into_failed(tmp_path: Path) -> None:
+    """Found on a freshly started stack: the incident was recovered and verified in round 1; Monitoring still saw failures (the stack
+    was warming up), a re-analysis round planned nothing, and the incident's recovery status became "failed"."""
+    rig = MultiRig(tmp_path)
+    repaired = FaultState(fault_id="F1", root_cause="db", status="recovered", recovery_status="executed", safety_decision="approved", verification_status="passed")
+    rig.repo.set_faults(rig.incident_id, [repaired], OPENED)
+    rig.repo.set_stage_status(rig.incident_id, OPENED, safety_decision="approved", recovery_status="executed", verification_status="passed")
+    await rig.orchestrator()._multi_execute_node({"incident_id": rig.incident_id, "steps": [], "round": 2})
+    assert rig.stored().recovery_status == "executed" and rig.docker.restarted == []
+    failed = repaired.model_copy(update={"fault_id": "F2", "root_cause": "api", "status": "failed", "recovery_status": "failed"})
+    rig.repo.set_faults(rig.incident_id, [repaired, failed], OPENED)
+    await rig.orchestrator()._multi_execute_node({"incident_id": rig.incident_id, "steps": [], "round": 3})
+    assert rig.stored().recovery_status == "failed"  # a failed repair is never hidden behind an earlier success
+
 async def test_nothing_repairs_anything_ends_failed_and_bounded(tmp_path: Path) -> None:
     rig = MultiRig(tmp_path, fast(multi(safety={"max_recovery_attempts": 1})), heals=set())
     outcome = await rig.run()

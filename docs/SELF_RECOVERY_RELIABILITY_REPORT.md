@@ -80,7 +80,7 @@ Yeni "Reliability" sekmesi: bileşen durumları, degraded mode, çalışan/takı
 | Supervisor (sahte süreçle) | PASS |
 | Multi-Fault, Adaptive Recovery, rca regresyonları | PASS (tam paket) |
 | React TS + production build | PASS |
-| Gerçek backend süreç çökmesi / gerçek Docker kill | NOT TESTED |
+| Gerçek backend süreç çökmesi / gerçek Docker kill | PASS (gerçek Docker, güncelleme 2026-12-12'ye bakın) |
 | Gerçek Gemini ile kesinti denemesi | NOT TESTED (kural gereği) |
 | İnsan onayı sırasında kesinti | Kısmen: Feature 5 testleri + sahipsiz onay geçersiz kılma; yeni uçtan uca gerçek test yok |
 
@@ -88,7 +88,7 @@ Yeni "Reliability" sekmesi: bileşen durumları, degraded mode, çalışan/takı
 Tüm yeni testler mock/sahte (sahte saat, sahte executor, sahte LLM, monkeypatch). Kısa Docker smoke testi çalıştırılmadı: NOT TESTED. Backend ve executor host üzerinde çalıştığı için container kill senaryosu doğrudan uygulanabilir değil.
 
 ## 15. Bilinen sınırlamalar
-- Breaker ve ilerleme durumu süreç belleğinde; yeniden başlatmada sıfırlanır (olaylar ve bayraklar kalıcı).
+- İlerleme durumu süreç belleğinde; yeniden başlatmada sıfırlanır. Breaker durumu 2026-12-12'den beri kalıcıdır (aşağıya bakın).
 - Backend kendini yeniden başlatamaz; `scripts/supervise.py` kendisi denetlenmez. Kalıcı çözüm işletim sistemi/servis yöneticisi veya Docker restart policy.
 - Watchdog iptali Feature 5 resume yoluna dayanır; iptale yanıt vermeyen bloklayıcı (thread) çağrılar durdurulamaz.
 - Sağlık probları yalnızca mock ile test edildi.
@@ -101,9 +101,39 @@ Yok. Gerçek ortam testleri (süreç çökmesi, Docker) kapsam gereği yapılmad
 ## Verdiğim kararlar
 - Watchdog yalnızca durumu "running", yaşayan lease'i olan ve zaman aşımı tanımlı aşamaları izler; yabancı işçinin run'ı sadece kaydedilir.
 - Stuck tespiti süre değil ilerleme sinyaline dayanır (`beat()` hook'ları LLM, Prometheus, executor, doğrulama probunda).
-- Breaker durumu bellekte, olaylar SQLite'ta.
+- Breaker durumu bellekte, olaylar SQLite'ta. (2026-12-12: breaker durumu da SQLite'ta; aşağıya bakın.)
 - Quota hatası breaker'ı açmaz.
 - Salt-okunur uzlaştırma okumaları breaker tarafından engellenmez; yalnızca gerçek eylemler engellenir.
 - Bekleme listesi dolunca incident reddedilir ama DB'de açık kalır ve sonra süpürülür.
 - Harici denetçi için ek framework yerine küçük bir Python betiği.
 - Çekirdek dosya değişiklikleri `zero_code_declared_changes.json` içinde bildirildi.
+
+## Güncelleme 2026-12-12: kalıcı breaker ve gerçek süreç çökmeleri
+
+**Breaker durumu yeniden başlatmada korunur.** `breaker_state` tablosu (`reliability/store.py`) her breaker'ın durumunu, ardışık hata
+sayısını, açıldığı duvar saati zamanını ve bekleme süresini tutar. Yalnızca durum ya da hata serisi değiştiğinde yazılır (sağlıklı bir
+bağımlılığın her başarılı çağrısı veritabanına yazmaz). Açılışta `Reliability` önceki sürecin breaker'larını geri yükler: açık bir
+breaker, bekleme süresinin **kalanı** kadar açık kalır (kapalı geçen süre sayılır), sonra her zamanki gibi tek deneme çağrısına izin
+verir; yapılandırılandan uzun bekleme süresi kabul edilmez. Olay günlüğüne `breaker_restored` yazılır. Testler: `test_self_recovery.py`
+(yeniden başlatma boyunca açık kalma, kalan süre, yarım-açıkken ölen süreç, sağlıklı çağrıların yazmaması, üst sınır, backend'in kendi
+veritabanından geri yükleme).
+
+**Gerçek süreç çökmeleri (gerçek Docker, mock LLM, `scripts/acceptance.py --suite resilience`).** Var olan
+`backend_killed_mid_recovery` ve `executor_down_during_recovery` durumlarına iki yenisi eklendi:
+
+| Durum | Ne yapılır | Beklenen | Sonuç |
+|---|---|---|---|
+| `executor_killed_mid_action` | Redis durur; backend kurtarmayı başlattığı anda executor süreci öldürülür (istek cevapsız kalır), 5 s sonra aynı denetim veritabanıyla yeniden başlatılır | hiçbir eylem iki kez yapılmaz; ya doğrulanmış kurtarma ya da dürüstçe bir insana devir; sonunda temiz | PASS (2 koşu: ikisinde de istek executor'da `received` durumundaydı, yani Docker çağrısı sürerken öldü; sonuç `reconciliation_required`, eylem tekrarlanmadı, sistem salt-okunur kontrol edildi ve hâlâ bozuk olduğu için bir insana bırakıldı) |
+| `database_locked_during_incident` | Olay açılır açılmaz başka bir süreç backend veritabanını 30 s `EXCLUSIVE` kilitler | kilit sürerken hiçbir eylem yok, backend ayakta, sonunda temiz | PASS (kilit boyunca 0 eylem; kilit kalkınca olay kurtarıldı ve doğrulandı) |
+
+Bir sınırlama olarak not edildi: sonucu bilinmeyen bir eylem tasarım gereği **asla tekrarlanmaz**. Executor'un kendi kaydı `received`
+gösteriyorsa Docker'ın işi yapıp yapmadığı bilinemez; sistem hâlâ bozuksa platform tahmin yürütmez, bir insana bırakır. Kilit
+sırasında bazı arka plan okumaları (`predictive` döngüsü, onay listesi) "database is locked" hatası verip günlüğe yazar; backend
+çökmez ve kilit kalkınca normale döner.
+
+**Soğuk başlangıçta bulunan hata (düzeltildi).** Yeni başlatılmış bir yığında, doğrulanmış bir kurtarmadan sonra Monitoring hâlâ hata
+gördüğü için (servisler ısınıyordu) çok-arızalı yeniden analiz turu başladı. Bu tur hiçbir eylem planlamadı, ama olayın
+`recovery_status` alanını `failed` yaptı: tur, önceki turda yapılmış onarımı "deneme" sayıyordu. Artık hiçbir şey yürütmeyen bir tur,
+önceki doğrulanmış onarımı "failed" yapmaz; başarısız bir onarım ise önceki bir başarının arkasına saklanmaz
+(`multi_fault_nodes.py`, test: `test_a_round_that_carries_nothing_out_does_not_turn_an_earlier_repair_into_failed`, düzeltme olmadan
+başarısız olduğu doğrulandı).

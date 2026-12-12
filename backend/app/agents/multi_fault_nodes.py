@@ -332,11 +332,14 @@ class MultiFaultMixin:
             mark(step.fault_ids, "recovering", None, recovery_status="executed")
             await verify_step(step)
 
-        any_attempt = any(f.recovery_status in ("executed", "failed") for f in faults.values())
+        # A round that carried nothing out (e.g. a re-analysis that found nothing to do) must not turn a repair of an earlier round
+        # into "failed": the incident's status follows the faults - a failed one wins, then one carried out before, else nothing.
+        failed_any = any(f.recovery_status == "failed" for f in faults.values())
+        executed_before = any(f.recovery_status == "executed" for f in faults.values())
         self._repo.set_stage_status(  # type: ignore[attr-defined]
             incident_id, _now(),
             safety_decision="approved" if any(f.safety_decision == "approved" for f in faults.values()) else "rejected",
-            recovery_status="executed" if executed_any else ("failed" if any_attempt else "not_started"),
+            recovery_status="executed" if executed_any else ("failed" if failed_any else ("executed" if executed_before else "not_started")),
         )
         return {"recovery_ok": executed_any, "multi_executed": executed_any, **({"reconcile": True} if reconcile else {})}
 

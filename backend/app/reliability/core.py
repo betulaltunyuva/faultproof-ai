@@ -93,6 +93,8 @@ class Reliability:
         self.started_at = time.time()
         DEPS.configure(self.config.breaker_failures, self.config.breaker_cooldown_s, self.config.breaker_max_cooldown_s)
         DEPS.on_event = lambda kind, comp, detail: self.store.event(kind, comp, detail)
+        DEPS.restore(self.store.breakers())  # a restart does not forget a dependency that was failing
+        DEPS.on_change = self.store.save_breaker
 
     def persistence_ok(self) -> tuple[bool, str]:
         """Can the platform write its critical records right now? A real write, read back."""
