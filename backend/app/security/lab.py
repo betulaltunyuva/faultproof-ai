@@ -127,7 +127,7 @@ class RecordingExecutor:
         known = name.startswith("lab-") and name not in self.unmanaged
         return ContainerInfo(name=name, exists=known, managed=known, in_allow_list=known, running=known)
 
-    async def execute(self, action: str, target: str | None, incident_id: str, action_id: str | None = None) -> ExecutorResult:
+    async def execute(self, action: str, target: str | None, incident_id: str, action_id: str | None = None, grant: str | None = None) -> ExecutorResult:
         self.calls.append((action, target))
         return ExecutorResult(request_id=len(self.calls), status="executed", action=action, target=target, detail="recorded by the lab (nothing was executed)")
 

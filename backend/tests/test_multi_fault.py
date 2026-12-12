@@ -32,6 +32,7 @@ from tests.test_analysis_agents import ScriptedLLM, World
 from tests.test_recovery_executor import FakeDocker
 from tests.test_recovery_pipeline import forced_plan, make_system
 from app.tools.executor_client import ExecutorClient
+from tests.grant_helpers import signer, verifier
 
 pytestmark = pytest.mark.anyio
 OPENED = "2026-01-01T00:00:00.000+00:00"
@@ -272,14 +273,14 @@ class MultiRig:
         self.repo = IncidentRepository(tmp_path / "m.db")
         self.approvals = ApprovalStore(tmp_path / "m.db")
         audit = AuditLog(tmp_path / "audit.db")
-        self.executor = ExecutorClient(httpx.AsyncClient(transport=httpx.ASGITransport(app=create_executor_app(policy=POLICY, docker=self.docker, audit=audit))), "http://executor.test")
+        self.executor = ExecutorClient(httpx.AsyncClient(transport=httpx.ASGITransport(app=create_executor_app(policy=POLICY, docker=self.docker, audit=audit, grants=verifier()))), "http://executor.test")
         self.system = system or multi(safety={"max_recovery_attempts": 2})
         self.llm = llm or ScriptedLLM(planning=[forced_plan("restart", "fake-db"), forced_plan("restart", "fake-api")])
         self.incident_id = self.repo.create("fake", ["api", "worker"], ["api: 5xx", "worker: dependency 'db' unreachable"], OPENED).incident_id
         self.audit = audit
 
     def orchestrator(self) -> Orchestrator:
-        return Orchestrator(SystemRegistry({"fake": self.system}), self.http, self.repo, self.llm, self.executor, approvals=self.approvals, approval_poll_s=0.01)
+        return Orchestrator(SystemRegistry({"fake": self.system}), self.http, self.repo, self.llm, self.executor, approvals=self.approvals, approval_poll_s=0.01, grant_signer=signer())
 
     async def run(self):  # type: ignore[no-untyped-def]
         return await self.orchestrator().analyze(self.incident_id)

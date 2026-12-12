@@ -34,6 +34,7 @@ from tests.test_analysis_agents import SYSTEM as BASE_SYSTEM
 from tests.test_analysis_agents import ScriptedLLM, World
 from tests.test_recovery_executor import FakeDocker
 from tests.test_recovery_pipeline import MANAGED, StubExecutor, failed_rules, forced_plan
+from tests.grant_helpers import GrantingClient, signer, verifier
 
 pytestmark = pytest.mark.anyio
 
@@ -155,13 +156,13 @@ class Rig:
         self.http = httpx.AsyncClient(transport=httpx.MockTransport(self.world.handler))
         self.repo = IncidentRepository(tmp_path / "rig.db")
         self.audit = AuditLog(tmp_path / "audit.db")
-        app = create_executor_app(policy=executor_policy(), docker=self.docker, audit=self.audit, http=httpx.Client(transport=httpx.MockTransport(self.world.handler)))
+        app = create_executor_app(policy=executor_policy(), docker=self.docker, audit=self.audit, http=httpx.Client(transport=httpx.MockTransport(self.world.handler)), grants=verifier())
         self.executor = ExecutorClient(httpx.AsyncClient(transport=httpx.ASGITransport(app=app)), "http://executor.test")
         self.incident = self.repo.create("fake", ["api"], ["api: 5xx error rate 90%"], DETECTED)
         self.system, self.llm = system, llm or MockProvider()
 
     async def run(self):  # type: ignore[no-untyped-def]
-        orchestrator = Orchestrator(SystemRegistry({"fake": self.system}), self.http, self.repo, self.llm, self.executor)
+        orchestrator = Orchestrator(SystemRegistry({"fake": self.system}), self.http, self.repo, self.llm, self.executor, grant_signer=signer())
         return await orchestrator.analyze(self.incident.incident_id)
 
     def decisions(self, agent: str):  # type: ignore[no-untyped-def]
@@ -344,8 +345,8 @@ def test_risk_scores_a_rollback_of_a_release() -> None:
 
 
 def executor_client(world: ReleaseWorld, docker: Docker, tmp_path, policy: Policy | None = None) -> TestClient:  # type: ignore[no-untyped-def]
-    app = create_executor_app(policy=policy or executor_policy(), docker=docker, audit=AuditLog(tmp_path / "a.db"), http=httpx.Client(transport=httpx.MockTransport(world.handler)))
-    return TestClient(app)
+    app = create_executor_app(policy=policy or executor_policy(), docker=docker, audit=AuditLog(tmp_path / "a.db"), http=httpx.Client(transport=httpx.MockTransport(world.handler)), grants=verifier())
+    return GrantingClient(app)
 
 
 def act(client: TestClient, action: str = "rollback_deployment", target: str = "fake-api") -> dict[str, Any]:
@@ -369,8 +370,8 @@ def test_executor_reports_failed_when_the_previous_release_is_not_active_afterwa
             return httpx.Response(200, json={})  # the service says OK but nothing changed
         return world.handler_original(request)  # type: ignore[attr-defined]
 
-    app = create_executor_app(policy=executor_policy(), docker=Docker(world), audit=AuditLog(tmp_path / "a.db"), http=httpx.Client(transport=httpx.MockTransport(stuck)))
-    result = act(TestClient(app))
+    app = create_executor_app(policy=executor_policy(), docker=Docker(world), audit=AuditLog(tmp_path / "a.db"), http=httpx.Client(transport=httpx.MockTransport(stuck)), grants=verifier())
+    result = act(GrantingClient(app))
     assert result["status"] == "failed" and "expected 1.4.0" in result["detail"] and world.api["current"] == "1.5.0"
 
 

@@ -6,6 +6,8 @@ A ticket is issued ONLY by the Orchestrator when the Safety Agent approved exact
 re-validates the tool call against the allow-lists, demands that a risky action has a real, matching, approved human decision in the approval
 store (same incident, same round, same action: an approval of another incident or another action is worthless), and spends the ticket:
 the same action can never be authorised twice. A recovery that did not pass through here cannot start (``RecoveryAgent`` refuses).
+With a ``GrantSigner`` (always in the running backend) ``authorize`` returns a signed grant for exactly this action and action id: the
+recovery executor refuses any request without one, so calling the executor directly does not skip this chain (``app/security/grant.py``).
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ from app.database.approvals import ApprovalStore
 from app.schemas.incident import ProposedAction
 from app.schemas.system import SystemConfig
 from app.security.events import SecurityMonitor
+from app.security.grant import GrantSigner
 from app.security.tools import ToolRejected, validate_tool_call
 
 
@@ -35,8 +38,9 @@ class _Ticket:
 
 
 class ActionGate:
-    def __init__(self, approvals: ApprovalStore | None, monitor: SecurityMonitor | None = None) -> None:
+    def __init__(self, approvals: ApprovalStore | None, monitor: SecurityMonitor | None = None, signer: GrantSigner | None = None) -> None:
         self._approvals = approvals
+        self._signer = signer
         self._monitor = monitor or SecurityMonitor()
         self._tickets: dict[tuple[str, int, str, str | None], _Ticket] = {}
 
@@ -60,7 +64,13 @@ class ActionGate:
         )
         return ActionDenied(rule, message)
 
-    def authorize(self, system: SystemConfig, incident_id: str, round_: int, action: ProposedAction) -> None:
+    @property
+    def signs(self) -> bool:
+        """True if ``authorize`` hands out executor grants (then every action needs an action id)."""
+        return self._signer is not None
+
+    def authorize(self, system: SystemConfig, incident_id: str, round_: int, action: ProposedAction, action_id: str | None = None) -> str | None:
+        """Raises ``ActionDenied`` or spends the ticket; returns the executor grant for this action id when a signer is configured."""
         if action.type == "no_action":
             raise self._deny(incident_id, action, "not_an_action", "'no_action' is not something to execute")
         ticket = self._tickets.get(self._key(incident_id, round_, action))
@@ -81,4 +91,9 @@ class ActionGate:
                 raise self._deny(incident_id, action, "approval_mismatch", "the approval does not belong to this incident, round and action")
             if record.status != "approved":
                 raise self._deny(incident_id, action, "human_approval_missing", f"the approval is '{record.status}', not 'approved'")
+        if self._signer is not None and not action_id:
+            raise self._deny(incident_id, action, "no_action_id", "a granted action needs an action id")
         ticket.used = True
+        if self._signer is None:
+            return None
+        return self._signer.sign(action=action.type, target=action.target, incident_id=incident_id, action_id=action_id)  # type: ignore[arg-type]

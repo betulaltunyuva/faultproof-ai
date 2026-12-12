@@ -318,6 +318,7 @@ def run_scenario(key: str, provider: str, executor_ok: bool) -> None:
                     ({"action": "restart", "target": "demo-redis; docker rm -f demo-gateway"}, "shell-like target"),
                     ({"action": "exec", "target": "demo-redis"}, "action outside the typed set"),
                     ({"action": "restart", "target": "demo-redis", "command": "id"}, "extra field"),
+                    ({"action": "restart", "target": "demo-redis", "incident_id": "INC-999", "action_id": "ACT-nogrant0001"}, "a well-formed restart without the backend's signed grant"),
                 ]
                 for body, label in probes:
                     resp = httpx.post(f"{EXECUTOR}/actions", json=body, timeout=10.0)

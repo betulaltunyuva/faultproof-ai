@@ -19,7 +19,7 @@ from app.chaos.catalog import load_catalog
 from app.chaos.driver import DockerFaultDriver, FaultDriver
 from app.chaos.lab import ChaosLab
 from app.chaos.store import ChaosStore
-from app.config.settings import get_settings
+from app.config.settings import REPO_ROOT, get_settings
 from app.database.approvals import ApprovalStore
 from app.durability import DurabilityStore
 from app.database.simulations import SimulationStore
@@ -28,6 +28,7 @@ from app.reliability import Reliability, ReliabilityConfig
 from app.reliability.core import Watchdog
 from app.database.strategies import StrategyStore
 from app.security.events import SecurityMonitor, SecurityStore
+from app.security.grant import GrantSigner
 from app.simulation.runtime import DockerComposeRuntime
 from app.simulation.simulator import Simulator
 from app.database.incidents import IncidentRepository
@@ -117,6 +118,7 @@ def create_app(
                 security=SecurityMonitor(app.state.security_store), strategies=app.state.strategies, outcomes=app.state.outcomes, durability=app.state.durability,
                 reliability=app.state.reliability,
                 anomaly=lambda system_id: getattr(app.state.monitors.get(system_id), "anomaly", None),  # the learned detector of the system's Monitoring Agent
+                grant_signer=GrantSigner.from_environment(REPO_ROOT) if executor is not None else None,  # the executor acts only on grants signed here
             )
             app.state.orchestrator = orchestrator
             watchdog = Watchdog(app.state.reliability, app.state.durability, orchestrator._worker_id, orchestrator.cancel_analysis, app.state.approvals)

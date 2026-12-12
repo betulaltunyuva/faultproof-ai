@@ -25,9 +25,11 @@ from fastapi import FastAPI
 from app.adapters.system_registry import SystemRegistry
 from app.agents.monitoring_agent import MonitoringAgent
 from app.api.routes import router
+from app.config.settings import REPO_ROOT
 from app.database.incidents import IncidentRepository
 from app.schemas.incident import ProposedAction, RootCauseCandidate
 from app.schemas.system import SystemConfig
+from app.security.grant import GrantSigner, new_action_id
 from app.tools.executor_client import ExecutorClient, ExecutorUnavailable
 from app.tools.metrics import MetricsSnapshot, collect_metrics
 from app.tools.prometheus import PrometheusClient, PrometheusError
@@ -62,11 +64,15 @@ class ThresholdBaseline:
         http: httpx.AsyncClient,
         repo: IncidentRepository,
         executor: ExecutorClient,
+        grants: GrantSigner | None = None,
     ) -> None:
         self.system = system
         self._http = http
         self._repo = repo
         self._executor = executor
+        # The baseline has no Safety step by design (it is what the agents are compared against), so it signs its own grant:
+        # experiments only, never part of the running platform.
+        self._grants = grants
         self._tasks: set[asyncio.Task[Any]] = set()
 
     def choose(self, affected: list[str], metrics: MetricsSnapshot | None) -> tuple[str, str]:
@@ -113,7 +119,12 @@ class ThresholdBaseline:
         else:
             self._repo.set_proposed_action(incident_id, ProposedAction(type="restart", target=container), now())
             try:
-                result = await self._executor.execute("restart", container, incident_id)
+                if self._grants is None:
+                    result = await self._executor.execute("restart", container, incident_id)
+                else:
+                    action_id = new_action_id()
+                    grant = self._grants.sign(action="restart", target=container, incident_id=incident_id, action_id=action_id)
+                    result = await self._executor.execute("restart", container, incident_id, action_id, grant=grant)
                 executed = result.status == "executed"
                 output.update(executor_status=result.status, detail=result.detail)
             except ExecutorUnavailable as exc:
@@ -144,12 +155,13 @@ def create_baseline_app(
         repo = IncidentRepository(db_path)
         app.state.registry, app.state.http, app.state.incidents = registry, http, repo
         executor = ExecutorClient(http, executor_url)
+        grants = GrantSigner.from_environment(REPO_ROOT)
         baselines: list[ThresholdBaseline] = []
         tasks: list[asyncio.Task[None]] = []
         for system in registry.all():
             if system.monitoring is None:
                 continue
-            baseline = baseline_cls(system, http, repo, executor)
+            baseline = baseline_cls(system, http, repo, executor, grants)
             baselines.append(baseline)
             monitor = MonitoringAgent(system, http, repo, on_incident_opened=baseline.schedule)
             tasks.append(asyncio.create_task(monitor.run_forever(), name=f"monitoring-{system.system_id}"))

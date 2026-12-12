@@ -50,6 +50,16 @@ incident round (`recovery_ledger`). The orchestrator's final decision carries a 
 Decisions are recorded (who, when, note). Approving needs the local machine or `FAULTPROOF_APPROVER_TOKEN`.
 All actions still go through the recovery executor; the dashboard has no Docker access.
 
+**The executor checks for itself that the chain was passed.** It carries out an action only with a grant that the backend's
+action gate signs after Safety (and, when needed, a human) approved it: HMAC-SHA256, bound to the incident, the action id, the
+action and the target, valid for 60 s (`backend/app/security/grant.py`, `recovery-executor/executor/grant.py`). A direct
+`POST /actions` without one is refused (HTTP 403) and audited. The action id is reserved atomically in the executor's audit
+database before anything happens (a primary key and one write transaction), so the same action, and so the same grant, runs at
+most once, also when two requests or two executor processes arrive at the same moment. Tests: `backend/tests/test_executor_grants.py`
+(forged, re-targeted, expired, other-key and replayed grants; 8 simultaneous requests and two executor processes on one audit log:
+one restart). The rule-based baseline of the experiments has no Safety step by design and signs its own grants; it is never part of
+the running platform.
+
 *Design decision:* the wait for a human is a node of the existing LangGraph graph that polls the database, not a LangGraph
 `interrupt`: the graph runs in-process without a durable checkpointer, so an `interrupt` could not survive a restart any
 better, and requests left pending by a restart are cancelled explicitly at startup.

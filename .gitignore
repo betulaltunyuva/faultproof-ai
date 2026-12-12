@@ -32,3 +32,7 @@ desktop.ini
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+# Shared key of the backend and the recovery executor (signed action grants)
+.executor_key
+.executor_key.*.tmp

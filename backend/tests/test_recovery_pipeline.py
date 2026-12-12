@@ -24,6 +24,8 @@ from executor.policy import AllowedContainer, Policy
 from tests.test_analysis_agents import SYSTEM as BASE_SYSTEM
 from tests.test_analysis_agents import ScriptedLLM, World
 from tests.test_recovery_executor import FakeDocker
+from tests.grant_helpers import signer, verifier
+from app.security.gate import ActionGate
 
 pytestmark = pytest.mark.anyio
 
@@ -93,7 +95,7 @@ class Rig:
         self.http = httpx.AsyncClient(transport=httpx.MockTransport(self.world.handler))
         self.repo = IncidentRepository(tmp_path / "rig.db")
         self.audit = AuditLog(tmp_path / "audit.db")
-        executor_app = create_executor_app(policy=EXECUTOR_POLICY, docker=self.docker, audit=self.audit)
+        executor_app = create_executor_app(policy=EXECUTOR_POLICY, docker=self.docker, audit=self.audit, grants=verifier())
         self.executor = ExecutorClient(
             httpx.AsyncClient(transport=httpx.ASGITransport(app=executor_app)), "http://executor.test"
         )
@@ -104,7 +106,7 @@ class Rig:
         self.system = system
 
     def orchestrator(self, executor: ExecutorClient | None = None) -> Orchestrator:
-        return Orchestrator(SystemRegistry({"fake": self.system}), self.http, self.repo, self.llm, executor or self.executor)
+        return Orchestrator(SystemRegistry({"fake": self.system}), self.http, self.repo, self.llm, executor or self.executor, grant_signer=signer())
 
     async def run(self):  # type: ignore[no-untyped-def]
         return await self.orchestrator().analyze(self.incident.incident_id)
@@ -245,9 +247,15 @@ async def test_recovery_forwards_only_the_approved_action(tmp_path) -> None:  # 
     assert rig.docker.restarted == []
 
     approved = pending.model_copy(update={"safety_decision": "approved"})
-    run = await agent.run(approved)
+    ungated = await agent.run(approved)  # an approved decision alone is not enough: without the gate there is no signed grant
+    assert ungated.result.status == "rejected" and "no grant" in ungated.result.detail and rig.docker.restarted == []
+
+    gate = ActionGate(None, signer=signer())
+    gate.issue("INC-001", 1, RESTART_DB, needs_human=False)
+    run = await RecoveryAgent(rig.executor, gate, rig.system).run(approved)
     assert run.succeeded and rig.docker.restarted == ["fake-db"]
-    assert [(r.action, r.target, r.incident_id) for r in rig.executor_log()] == [("restart", "fake-db", "INC-001")]
+    assert [(r.action, r.target, r.incident_id, r.status) for r in reversed(rig.executor_log())] == [
+        ("restart", "fake-db", "INC-001", "rejected"), ("restart", "fake-db", "INC-001", "executed")]
 
 
 async def test_recovery_reports_an_executor_refusal(tmp_path) -> None:  # type: ignore[no-untyped-def]

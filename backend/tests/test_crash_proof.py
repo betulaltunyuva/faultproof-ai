@@ -230,11 +230,11 @@ class CrashingExecutor:
     async def action_status(self, action_id: str):  # type: ignore[no-untyped-def]
         return await self.inner.action_status(action_id)
 
-    async def execute(self, action: str, target: str | None, incident_id: str, action_id: str | None = None) -> ExecutorResult:
+    async def execute(self, action: str, target: str | None, incident_id: str, action_id: str | None = None, grant: str | None = None) -> ExecutorResult:
         if self.mode == "before_apply":
             raise SimulatedCrash("before the request left")
         self.sent.append(action_id)
-        result = await self.inner.execute(action, target, incident_id, action_id)
+        result = await self.inner.execute(action, target, incident_id, action_id, grant=grant)
         raise SimulatedCrash("after the executor acted")
 
 
@@ -322,7 +322,8 @@ def test_the_executor_refuses_a_repeated_action_id(tmp_path: Path) -> None:
 
     docker = FakeDocker()
     docker.containers = {"fake-db": {"faultproof.managed": "true"}}
-    client = TestClient(create_executor_app(policy=EXECUTOR_POLICY, docker=docker, audit=AuditLog(tmp_path / "a.db")))
+    from tests.grant_helpers import GrantingClient, verifier
+    client = GrantingClient(create_executor_app(policy=EXECUTOR_POLICY, docker=docker, audit=AuditLog(tmp_path / "a.db"), grants=verifier()))
     body = {"action": "restart", "target": "fake-db", "incident_id": "INC-001", "action_id": "ACT-abcdef123456"}
     assert client.post("/actions", json=body).json()["status"] == "executed"
     again = client.post("/actions", json=body).json()
@@ -446,11 +447,11 @@ async def test_multi_fault_resume_inside_the_execution_step_does_not_repeat_what
     real_execute = rig.executor.execute
     calls = {"n": 0}
 
-    async def die_on_second(action: str, target: str | None, incident_id: str, action_id: str | None = None) -> ExecutorResult:
+    async def die_on_second(action: str, target: str | None, incident_id: str, action_id: str | None = None, grant: str | None = None) -> ExecutorResult:
         calls["n"] += 1
         if calls["n"] == 2:
             raise SimulatedCrash("the second step's request never left")
-        return await real_execute(action, target, incident_id, action_id)
+        return await real_execute(action, target, incident_id, action_id, grant=grant)
 
     rig.executor.execute = die_on_second  # type: ignore[method-assign]
     first = Orchestrator(SystemRegistry({"fake": rig.system}), rig.http, rig.repo, rig.llm, rig.executor, approvals=rig.approvals, approval_poll_s=0.01)

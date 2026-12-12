@@ -369,11 +369,11 @@ class HangingExecutor(ExecutorClient):
         self.__dict__.update(inner.__dict__)
         self.hung = False
 
-    async def execute(self, action, target, incident_id, action_id=None):  # type: ignore[no-untyped-def]
+    async def execute(self, action, target, incident_id, action_id=None, grant=None):  # type: ignore[no-untyped-def]
         if not self.hung:
             self.hung = True
             await asyncio.sleep(120)
-        return await super().execute(action, target, incident_id, action_id)
+        return await super().execute(action, target, incident_id, action_id, grant=grant)
 
 
 async def test_a_recovery_that_hangs_is_never_executed_twice_the_ledger_and_the_executor_decide(tmp_path: Path) -> None:

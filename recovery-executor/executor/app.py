@@ -1,6 +1,10 @@
 """Recovery executor: typed requests in, a few allow-listed Docker/HTTP actions out.
 
 Rules (checked here again even when the Safety Agent already approved):
+* every action needs a grant signed by the backend after its action gate let it through (``executor/grant.py``): a direct call that
+  skipped Safety and approval is refused; the grant names the incident, action id, action and target and expires within a minute;
+* an action id is reserved atomically (``AuditLog.begin_once``): the same id, and so the same grant, is carried out at most once,
+  even when two requests arrive at the same moment;
 * only ``restart``, ``rollback_config``, ``rollback_deployment`` and ``no_action``; the request model forbids extra fields;
 * the target must be a service container in ``systems/*.yaml`` whose ``allowed_actions`` lists the action;
 * the container must exist and carry the label ``faultproof.managed=true``;
@@ -23,6 +27,7 @@ from pydantic import ValidationError
 
 from executor.audit import AuditLog
 from executor.docker_ops import DockerError, DockerOps, DockerSdkOps
+from executor.grant import GRANT_HEADER, GrantVerifier, load_or_create_key
 from executor.models import CONTAINER_NAME, ActionLookup, ActionRequest, ActionResult, AuditRecord, ContainerInfo
 from executor.policy import MANAGED_LABEL, Policy
 
@@ -30,11 +35,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class RecoveryExecutor:
-    def __init__(self, policy: Policy, docker: DockerOps, audit: AuditLog, http: httpx.Client) -> None:
+    def __init__(self, policy: Policy, docker: DockerOps, audit: AuditLog, http: httpx.Client, grants: GrantVerifier) -> None:
         self.policy = policy
         self.docker = docker
         self.audit = audit
         self.http = http
+        self.grants = grants
 
     def container_info(self, name: str) -> ContainerInfo:
         labels = self.docker.labels(name)
@@ -60,9 +66,11 @@ class RecoveryExecutor:
             return None
         return status(name) == "running"
 
-    def handle(self, request: ActionRequest) -> ActionResult:
-        earlier = self.audit.find_by_action_id(request.action_id) if request.action_id else None
-        request_id = self.audit.begin(request.action, request.target, request.incident_id, request.action_id)
+    def handle(self, request: ActionRequest, grant: str | None = None) -> ActionResult:
+        refused = self.grants.check(grant, request)
+        if refused is not None:
+            return self.refuse(request, refused)
+        request_id, earlier = self.audit.begin_once(request.action, request.target, request.incident_id, request.action_id)  # type: ignore[arg-type]  # check() demands an id
         if earlier is not None:
             # the same attempt arrived twice (a retry after a lost answer, a resumed run): it is never carried out a second time
             detail = f"duplicate action_id {request.action_id}: not executed again (the first request ended as '{earlier.status}')"
@@ -76,6 +84,12 @@ class RecoveryExecutor:
             status, detail = "failed", f"unexpected error: {type(exc).__name__}"
         self.audit.finish(request_id, status, detail)
         return ActionResult(request_id=request_id, status=status, action=request.action, target=request.target, detail=detail)  # type: ignore[arg-type]
+
+    def refuse(self, request: ActionRequest, reason: str) -> ActionResult:
+        """Audited, but it does NOT reserve the action id: a request without a valid grant cannot use up the id of a real one."""
+        request_id = self.audit.begin(request.action, request.target, request.incident_id, request.action_id)
+        self.audit.finish(request_id, "rejected", reason)
+        return ActionResult(request_id=request_id, status="rejected", action=request.action, target=request.target, detail=reason)
 
     def _decide_and_act(self, request: ActionRequest) -> tuple[str, str]:
         if request.action == "no_action":
@@ -144,6 +158,7 @@ def create_app(
     docker: DockerOps | None = None,
     audit: AuditLog | None = None,
     http: httpx.Client | None = None,
+    grants: GrantVerifier | None = None,
 ) -> FastAPI:
     systems_dir = Path(os.getenv("EXECUTOR_SYSTEMS_DIR") or REPO_ROOT / "systems")
     executor = RecoveryExecutor(
@@ -151,6 +166,7 @@ def create_app(
         docker or DockerSdkOps(),
         audit or AuditLog(os.getenv("EXECUTOR_AUDIT_DB") or REPO_ROOT / "executor_audit.db"),
         http or httpx.Client(timeout=5.0),
+        grants or GrantVerifier(load_or_create_key(REPO_ROOT / ".executor_key")),
     )
     app = FastAPI(title="FaultProof recovery executor", version="0.1.0")
     app.state.executor = executor
@@ -190,7 +206,11 @@ def create_app(
                 {"request_id": request_id, "status": "rejected", "action": None, "target": None, "detail": detail},
                 status_code=422,
             )
-        return JSONResponse(executor.handle(parsed).model_dump())
+        grant = request.headers.get(GRANT_HEADER)
+        refused = executor.grants.check(grant, parsed)
+        if refused is not None:
+            return JSONResponse(executor.refuse(parsed, refused).model_dump(), status_code=403)
+        return JSONResponse(executor.handle(parsed, grant).model_dump())
 
     @app.get("/actions/{action_id}")
     def action_lookup(action_id: str) -> ActionLookup:

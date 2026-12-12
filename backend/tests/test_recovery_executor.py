@@ -12,6 +12,7 @@ from executor.app import create_app
 from executor.audit import AuditLog
 from executor.docker_ops import DockerError
 from executor.policy import AllowedContainer, Policy
+from tests.grant_helpers import GrantingClient, verifier
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -82,8 +83,9 @@ def client(docker, chaos, tmp_path) -> TestClient:  # type: ignore[no-untyped-de
         docker=docker,
         audit=AuditLog(tmp_path / "audit.db"),
         http=httpx.Client(transport=httpx.MockTransport(chaos.handler)),
+        grants=verifier(),
     )
-    return TestClient(app)
+    return GrantingClient(app)
 
 
 def post(client: TestClient, **body):  # type: ignore[no-untyped-def]

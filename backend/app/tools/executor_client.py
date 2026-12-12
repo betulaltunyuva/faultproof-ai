@@ -11,6 +11,7 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from app.reliability.runtime import DEPS, beat
+from app.security.grant import GRANT_HEADER
 
 
 class ExecutorUnavailable(RuntimeError):
@@ -84,11 +85,13 @@ class ExecutorClient:
             DEPS.failure("executor", type(exc).__name__)
             raise ExecutorUnavailable(f"cannot query the executor: {type(exc).__name__}") from exc
 
-    async def execute(self, action: str, target: str | None, incident_id: str, action_id: str | None = None) -> ExecutorResult:
+    async def execute(self, action: str, target: str | None, incident_id: str, action_id: str | None = None, grant: str | None = None) -> ExecutorResult:
+        """``grant`` is the ActionGate's signed authorisation for exactly this action id; without it the executor refuses (403, "rejected")."""
         body = {"action": action, "target": target, "incident_id": incident_id, **({"action_id": action_id} if action_id else {})}
         try:
-            resp = await self._http.post(f"{self._base_url}/actions", json=body, timeout=self._action_timeout_s)
-            if resp.status_code not in (200, 422):
+            headers = {GRANT_HEADER: grant} if grant else None
+            resp = await self._http.post(f"{self._base_url}/actions", json=body, headers=headers, timeout=self._action_timeout_s)
+            if resp.status_code not in (200, 403, 422):
                 resp.raise_for_status()
             result = ExecutorResult.model_validate(resp.json())
             DEPS.success("executor")

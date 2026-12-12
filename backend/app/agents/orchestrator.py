@@ -39,6 +39,8 @@ from app.agents.simulation_nodes import SimulationMixin
 from app.agents.strategy_nodes import StrategyMixin
 from app.security.events import SecurityMonitor
 from app.security.gate import ActionGate
+from app.security.grant import GrantSigner
+from app.config.settings import REPO_ROOT
 from app.agents.planning_agent import PlanningAgent
 from app.agents.recovery_agent import RecoveryAgent
 from app.agents.safety_agent import Check, SafetyAgent
@@ -131,6 +133,7 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
         reliability: Reliability | None = None,
         cross: CrossSystemEngine | None = None,
         anomaly: Any = None,
+        grant_signer: Any = None,
     ) -> None:
         self._anomaly_lookup = anomaly  # system id -> its learned anomaly detector (AnomalyMonitor) or None
         self._rel = reliability or Reliability(repo.db_path)  # backpressure, recovery slots, the platform's own event log
@@ -143,7 +146,9 @@ class Orchestrator(DurabilityMixin, MultiFaultMixin, SimulationMixin, StrategyMi
         self._outcomes = outcomes or OutcomeStore(repo.db_path)  # verified recovery outcomes: what the decision engine learns from
         self._cross = cross or CrossSystemEngine(TransferStore(repo.db_path), registry, self._outcomes, repo)  # verified experience of OTHER systems (off unless a system opts in)
         self._security = security or SecurityMonitor()
-        self._gate = ActionGate(approvals, self._security)  # the deterministic last check before any real action
+        if grant_signer is None and executor is not None:  # whoever can reach the executor signs through the gate, never around it
+            grant_signer = GrantSigner.from_environment(REPO_ROOT)
+        self._gate = ActionGate(approvals, self._security, grant_signer)  # the deterministic last check before any real action; it signs the executor's grant
         self._memory = memory
         self._simulator = simulator  # Counterfactual Recovery Simulator (optional: without it the pipeline is the earlier one)
         self._simulations = simulations

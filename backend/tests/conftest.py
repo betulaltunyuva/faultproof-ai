@@ -17,3 +17,11 @@ def _fresh_reliability_state():  # type: ignore[no-untyped-def]
     yield
     DEPS.reset()
     PROGRESS.reset()
+
+
+# The executor's grant key in tests: never the developer's key file, never a file written into the repository.
+import os as _os  # noqa: E402
+
+from tests.grant_helpers import TEST_KEY as _TEST_KEY  # noqa: E402
+
+_os.environ["FAULTPROOF_EXECUTOR_KEY"] = _TEST_KEY.decode()
