@@ -39,6 +39,25 @@ def _meta(catalog: list[MetricSpec]) -> dict[str, MetricSpec]:
     return {s.name: s for s in catalog}
 
 
+REQUEST_RATE = "throughput"
+SERVICE_HEALTH = ("error_rate", "p95_latency")
+DEMAND_NOTE = "fewer requests while this service's errors and latency stay normal: a change in demand, not a precursor of a failure"
+
+
+def _demand_change_only(sigs: list[Signal]) -> None:
+    """A falling request rate of a service whose own error rate and latency are measured and normal is a change in demand (a load peak
+    ending, fewer users), not a sign that the service is failing: on its own it raises no warning. Together with another degrading signal
+    of the same service it still counts. Only the request rate: a worker's job rate is judged with its queue (``_group``)."""
+    drops = [s for s in sigs if s.metric == REQUEST_RATE and s.degrading]
+    if not drops or any(s.degrading for s in sigs if s.metric != REQUEST_RATE):
+        return
+    if not any(s.metric in SERVICE_HEALTH and s.quality.usable for s in sigs):
+        return  # errors and latency not measurable: a drop cannot be called harmless
+    for s in drops:
+        s.degrading, s.risk = False, "LOW"
+        s.reasons = [DEMAND_NOTE, *s.reasons]
+
+
 def _service_level(system: SystemConfig, service: str, sigs: list[Signal], cfg: PredictiveConfig, dependents: int) -> ServiceRisk:
     crit = system.service(service).criticality if system.service(service) else "medium"
     sr = ServiceRisk(service=service, criticality=crit, signals=sigs)
@@ -170,6 +189,8 @@ def assess_system(system: SystemConfig, series: list[Series], cfg: PredictiveCon
         m = meta.get(s.metric)
         sig = analyze_series(s, cfg, now, m.label if m else s.metric, m.kind if m else "custom_trend", m.floor if m else 0.0, m.min_level if m else 0.0)
         by_service.setdefault(s.service, []).append(sig)
+    for sigs in by_service.values():
+        _demand_change_only(sigs)
     risks: dict[str, ServiceRisk] = {}
     for svc in system.services:
         sr = _service_level(system, svc.id, by_service.get(svc.id, []), cfg, len(dependents_of(graph, svc.id)))

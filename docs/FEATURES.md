@@ -237,6 +237,24 @@ Systems with a `predictive:` section (`systems/*.yaml`) are watched through the 
 
 **A warning is not an incident.** It has its own statuses (`PREDICTIVE_WARNING`, `CONFIRMED_ANOMALY`, `ACTUAL_INCIDENT`, `RESOLVED_WARNING`, `EXPIRED`, `UNKNOWN`) and table; it needs a confirmation window, is deduplicated, cooled down and closed with hysteresis; and it never starts a recovery. Only read-only things happen (an extra health re-check, a bounded faster evaluation, suggestions for a person). If a real incident follows, the warning is linked to it and the normal Diagnosis → Planning → Safety → Approval → Recovery → Verification chain applies. Dashboard tab *Predictive*; `GET /api/systems/{id}/predictive`. Details: `docs/PREDICTIVE_FAILURE_DETECTION_REPORT.md`.
 
+**Validated against real faults** ([PREDICTIVE_VALIDATION_REPORT.md](PREDICTIVE_VALIDATION_REPORT.md), `scripts/predictive_validation.py`,
+2026-12-13; real Docker, Prometheus and executor, the system definitions unchanged). Gradual faults, three runs each; lead time = the
+incident was opened (by any detector) minus the first warning on the metric the fault moves:
+* memory leak of order (until OOM): warned before the incident **3/3**, 32-40 s ahead. The request metrics stay normal while memory
+  fills, so this is the case where the early warning is the only early signal.
+* error-rate ramp of order: **3/3**, 10-19 s ahead (error-budget burn).
+* latency ramp of inventory: **3/3**, 6-13 s ahead.
+* slowdown ramp of the file-processing worker: **0/3**. The learned anomaly detection opens the incident at about 400 ms per job
+  (normal: 25 ms) before the queue grows, so the trend warning has no room. Not a miss of a failure: the failure is caught earlier by
+  another layer.
+The incidents of the latency and error ramps opened far below the static thresholds (at 150 ms of 1000 ms, at 8 % of 20 %) because the
+learned anomaly detection and the SLO check react early; the lead times are measured against those, not against the thresholds.
+False alarms: transient 15 s spikes gave a warning in 4 of 6 runs (a spike stays in the 30 s rate / p95 window after it ended; the 12 % error spikes also opened incidents through the 5 % SLO check, which is that check doing its job). Healthy
+traffic with a load step gave 3 warnings in 20 min, all "throughput drop" when the load peak ended. **Fixed**: a falling request rate
+while the service's own errors and latency are measured and normal is a change in demand and raises no warning on its own
+(`_demand_change_only` in `backend/app/predictive/assess.py`); the same 20 min run after the fix: 0 throughput warnings, 1 CPU-growth
+warning while the load doubled, 0 incidents.
+
 ## 14. Realistic faults: bad deploy, connection-pool exhaustion, memory leak
 
 Three failures that a restart or a config reset handles very differently. Chaos Lab scenarios: `bad_deploy_order`, `pool_exhaustion_inventory`, `memory_leak_order`, `bad_deploy_with_redis_down` (double fault: one rollback + one restart), all in `experiments/lab_scenarios/`.

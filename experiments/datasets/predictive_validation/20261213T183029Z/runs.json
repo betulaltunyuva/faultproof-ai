@@ -1,0 +1,78 @@
+[
+ {
+  "kind": "healthy",
+  "minutes": 20.0,
+  "t0": 1797186751.5873818,
+  "t_end": 1797187951.6481216,
+  "load_step": [
+   1797187171.5873818,
+   1797187591.5873818
+  ],
+  "incidents": {
+   "commerce-demo": [],
+   "file-processing-demo": []
+  },
+  "warnings": {
+   "commerce-demo": [
+    {
+     "warning_id": "PW-003",
+     "service_id": "order",
+     "metric": "throughput",
+     "kind": "throughput_drop",
+     "status": "EXPIRED",
+     "risk_level": "MEDIUM",
+     "peak_level": "MEDIUM",
+     "horizon_s": 60.0,
+     "created_ts": 1797187664.1332383,
+     "closed_ts": 1797187727.419389,
+     "linked_incident_id": null,
+     "link_relation": null,
+     "outcome": "not_materialized",
+     "outcome_reason": "no incident on order (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+     "forecast": null,
+     "status_reason": "horizon passed without an incident"
+    },
+    {
+     "warning_id": "PW-002",
+     "service_id": "inventory",
+     "metric": "throughput",
+     "kind": "throughput_drop",
+     "status": "EXPIRED",
+     "risk_level": "MEDIUM",
+     "peak_level": "MEDIUM",
+     "horizon_s": 60.0,
+     "created_ts": 1797187658.8544314,
+     "closed_ts": 1797187722.0078323,
+     "linked_incident_id": null,
+     "link_relation": null,
+     "outcome": "not_materialized",
+     "outcome_reason": "no incident on inventory (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+     "forecast": null,
+     "status_reason": "horizon passed without an incident"
+    },
+    {
+     "warning_id": "PW-001",
+     "service_id": "gateway",
+     "metric": "throughput",
+     "kind": "throughput_drop",
+     "status": "EXPIRED",
+     "risk_level": "MEDIUM",
+     "peak_level": "MEDIUM",
+     "horizon_s": 60.0,
+     "created_ts": 1797187658.8544314,
+     "closed_ts": 1797187722.0078323,
+     "linked_incident_id": null,
+     "link_relation": null,
+     "outcome": "not_materialized",
+     "outcome_reason": "no incident on gateway (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+     "forecast": null,
+     "status_reason": "horizon passed without an incident"
+    }
+   ],
+   "file-processing-demo": []
+  },
+  "case": "healthy_soak",
+  "rep": 1,
+  "label": "before the demand-drop rule (code of 5a17d7c)"
+ }
+]

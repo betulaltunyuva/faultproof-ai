@@ -1,0 +1,1405 @@
+[
+ {
+  "kind": "gradual",
+  "system": "commerce-demo",
+  "service": "inventory",
+  "about": "inventory latency +50 ms every 15 s (p95 threshold 1 s)",
+  "t0": 1797179429.4916036,
+  "t_stop": 1797179480.4616277,
+  "t_end": 1797179612.3630567,
+  "schedule": [
+   [
+    1797179429.5356214,
+    50
+   ],
+   [
+    1797179445.7601078,
+    100
+   ],
+   [
+    1797179461.9507298,
+    150
+   ],
+   [
+    1797179478.4411445,
+    200
+   ]
+  ],
+  "threshold_level": 1000,
+  "field": "latency_ms",
+  "settled": true,
+  "incident": {
+   "incident_id": "INC-001",
+   "detected_ts": 1797179478.127,
+   "first_bad_ts": 1797179472.339,
+   "affected_services": [
+    "gateway",
+    "order",
+    "inventory"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [
+   {
+    "warning_id": "PW-005",
+    "service_id": "gateway",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797179481.7921357,
+    "closed_ts": 1797179491.0171309,
+    "linked_incident_id": "INC-001",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-001 opened 9s after the warning, inside its 1 min horizon (direct)",
+    "forecast": {
+     "made_at": 1797179488.8033056,
+     "method": "Theil-Sen linear extrapolation of the recent trend",
+     "fitted_samples": 21,
+     "fitted_span_s": 100.0,
+     "projections": [
+      {
+       "horizon_min": 1.0,
+       "value": 0.381842,
+       "low": 0.314942,
+       "high": 0.448743,
+       "may_reach_threshold": false,
+       "could_reach_threshold": false,
+       "supported": true,
+       "reason": ""
+      },
+      {
+       "horizon_min": 5.0,
+       "value": null,
+       "low": null,
+       "high": null,
+       "may_reach_threshold": null,
+       "could_reach_threshold": null,
+       "supported": false,
+       "reason": "the 1.7 min of fitted history does not support looking 5 min ahead"
+      },
+      {
+       "horizon_min": 15.0,
+       "value": null,
+       "low": null,
+       "high": null,
+       "may_reach_threshold": null,
+       "could_reach_threshold": null,
+       "supported": false,
+       "reason": "the 1.7 min of fitted history does not support looking 15 min ahead"
+      }
+     ],
+     "limits": [
+      "Linear extrapolation of the recent trend: the real behaviour may bend (saturation, a restart, a recovering dependency).",
+      "An expectation about telemetry, not a failure time and not a probability.",
+      "The trend is not linear (accelerating): a straight line underestimates the change."
+     ]
+    },
+    "status_reason": "linked to incident INC-001"
+   },
+   {
+    "warning_id": "PW-004",
+    "service_id": "inventory",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797179465.468914,
+    "closed_ts": 1797179478.1571274,
+    "linked_incident_id": "INC-001",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-001 opened 13s after the warning, inside its 1 min horizon (direct)",
+    "forecast": {
+     "made_at": 1797179476.5203643,
+     "method": "Theil-Sen linear extrapolation of the recent trend",
+     "fitted_samples": 19,
+     "fitted_span_s": 90.0,
+     "projections": [
+      {
+       "horizon_min": 1.0,
+       "value": 0.415531,
+       "low": 0.334129,
+       "high": 0.496933,
+       "may_reach_threshold": false,
+       "could_reach_threshold": false,
+       "supported": true,
+       "reason": ""
+      },
+      {
+       "horizon_min": 5.0,
+       "value": null,
+       "low": null,
+       "high": null,
+       "may_reach_threshold": null,
+       "could_reach_threshold": null,
+       "supported": false,
+       "reason": "the 1.5 min of fitted history does not support looking 5 min ahead"
+      },
+      {
+       "horizon_min": 15.0,
+       "value": null,
+       "low": null,
+       "high": null,
+       "may_reach_threshold": null,
+       "could_reach_threshold": null,
+       "supported": false,
+       "reason": "the 1.5 min of fitted history does not support looking 15 min ahead"
+      }
+     ],
+     "limits": [
+      "Linear extrapolation of the recent trend: the real behaviour may bend (saturation, a restart, a recovering dependency).",
+      "An expectation about telemetry, not a failure time and not a probability.",
+      "The trend is not linear (accelerating): a straight line underestimates the change."
+     ]
+    },
+    "status_reason": "linked to incident INC-001"
+   }
+  ],
+  "case": "latency_ramp_inventory",
+  "rep": 1
+ },
+ {
+  "kind": "gradual",
+  "system": "commerce-demo",
+  "service": "order",
+  "about": "order 5xx share +2 points every 15 s (error-rate threshold 20 %)",
+  "t0": 1797179657.4032137,
+  "t_stop": 1797179721.2073653,
+  "t_end": 1797179843.406729,
+  "schedule": [
+   [
+    1797179657.4345305,
+    0.02
+   ],
+   [
+    1797179674.1303945,
+    0.04
+   ],
+   [
+    1797179690.4917655,
+    0.06
+   ],
+   [
+    1797179706.8521304,
+    0.08
+   ]
+  ],
+  "threshold_level": 0.2,
+  "field": "error_rate",
+  "settled": true,
+  "incident": {
+   "incident_id": "INC-002",
+   "detected_ts": 1797179717.562,
+   "first_bad_ts": 1797179711.333,
+   "affected_services": [
+    "gateway",
+    "order"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [
+   {
+    "warning_id": "PW-012",
+    "service_id": "order",
+    "metric": "error_rate",
+    "kind": "rising_error_rate",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797179715.7339082,
+    "closed_ts": 1797179717.5882957,
+    "linked_incident_id": "INC-002",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-002 opened 2s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-002"
+   },
+   {
+    "warning_id": "PW-011",
+    "service_id": "gateway",
+    "metric": "error_rate",
+    "kind": "rising_error_rate",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797179715.7339082,
+    "closed_ts": 1797179717.5882957,
+    "linked_incident_id": "INC-002",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-002 opened 2s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-002"
+   },
+   {
+    "warning_id": "PW-010",
+    "service_id": "order",
+    "metric": "slo_burn",
+    "kind": "slo_budget_burn",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797179698.5267005,
+    "closed_ts": 1797179717.5882957,
+    "linked_incident_id": "INC-002",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-002 opened 19s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-002"
+   },
+   {
+    "warning_id": "PW-009",
+    "service_id": "order",
+    "metric": "cpu",
+    "kind": "cpu_growth",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797179687.408468,
+    "closed_ts": 1797179717.5882957,
+    "linked_incident_id": "INC-002",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-002 opened 30s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-002"
+   },
+   {
+    "warning_id": "PW-008",
+    "service_id": "gateway",
+    "metric": "slo_burn",
+    "kind": "slo_budget_burn",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797179687.408468,
+    "closed_ts": 1797179717.5882957,
+    "linked_incident_id": "INC-002",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-002 opened 30s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-002"
+   },
+   {
+    "warning_id": "PW-007",
+    "service_id": "gateway",
+    "metric": "cpu",
+    "kind": "cpu_growth",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797179676.3954988,
+    "closed_ts": 1797179717.5882957,
+    "linked_incident_id": "INC-002",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-002 opened 41s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-002"
+   }
+  ],
+  "case": "error_ramp_order",
+  "rep": 1
+ },
+ {
+  "kind": "gradual",
+  "system": "file-processing-demo",
+  "service": "worker",
+  "about": "file-processing worker +100 ms per job every 15 s (the queue grows once a job takes longer than the 0.4 s between arrivals)",
+  "t0": 1797179888.463743,
+  "t_stop": 1797179950.632189,
+  "t_end": 1797180096.774457,
+  "schedule": [
+   [
+    1797179888.4993718,
+    100
+   ],
+   [
+    1797179905.2231703,
+    200
+   ],
+   [
+    1797179921.5175056,
+    300
+   ],
+   [
+    1797179938.1703537,
+    400
+   ]
+  ],
+  "threshold_level": null,
+  "field": "latency_ms",
+  "settled": true,
+  "incident": {
+   "incident_id": "INC-003",
+   "detected_ts": 1797179947.186,
+   "first_bad_ts": 1797179928.553,
+   "affected_services": [
+    "api",
+    "worker"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [],
+  "case": "worker_slowdown_ramp",
+  "rep": 1
+ },
+ {
+  "kind": "gradual",
+  "system": "commerce-demo",
+  "service": "order",
+  "about": "Chaos Lab: order keeps 400 KB per request until its 256 MB container is OOM-killed",
+  "t0": 1797180141.8101568,
+  "t_stop": null,
+  "t_end": 1797180329.9699903,
+  "schedule": [],
+  "threshold_level": null,
+  "field": null,
+  "settled": true,
+  "lab_outcome": "recovered",
+  "incident": {
+   "incident_id": "INC-004",
+   "detected_ts": 1797180221.013,
+   "first_bad_ts": 1797180214.449,
+   "affected_services": [
+    "gateway",
+    "order"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [
+   {
+    "warning_id": "PW-017",
+    "service_id": "inventory",
+    "metric": "throughput",
+    "kind": "throughput_drop",
+    "status": "RESOLVED_WARNING",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797180260.0555704,
+    "closed_ts": 1797180293.0441117,
+    "linked_incident_id": null,
+    "link_relation": null,
+    "outcome": "not_materialized",
+    "outcome_reason": "no incident on inventory (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+    "forecast": null,
+    "status_reason": "the signal no longer holds for 3 consecutive evaluations (hysteresis 3)"
+   },
+   {
+    "warning_id": "PW-016",
+    "service_id": "order",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797180203.9767263,
+    "closed_ts": 1797180221.0378435,
+    "linked_incident_id": "INC-004",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-004 opened 17s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-004"
+   },
+   {
+    "warning_id": "PW-015",
+    "service_id": "order",
+    "metric": "memory",
+    "kind": "memory_growth",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797180181.0020392,
+    "closed_ts": 1797180221.0378435,
+    "linked_incident_id": "INC-004",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-004 opened 40s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-004"
+   },
+   {
+    "warning_id": "PW-014",
+    "service_id": "order",
+    "metric": "memory_usage_ratio",
+    "kind": "memory_growth",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797180181.0020392,
+    "closed_ts": 1797180221.0378435,
+    "linked_incident_id": "INC-004",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-004 opened 40s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-004"
+   },
+   {
+    "warning_id": "PW-013",
+    "service_id": "gateway",
+    "metric": "p95_latency",
+    "kind": "intermittent_degradation",
+    "status": "RESOLVED_WARNING",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797180146.5484896,
+    "closed_ts": 1797180163.7027423,
+    "linked_incident_id": null,
+    "link_relation": null,
+    "outcome": "not_materialized",
+    "outcome_reason": "no incident on gateway (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+    "forecast": null,
+    "status_reason": "the signal no longer holds for 3 consecutive evaluations (hysteresis 3)"
+   }
+  ],
+  "case": "memory_leak_order",
+  "rep": 1
+ },
+ {
+  "kind": "transient",
+  "system": "commerce-demo",
+  "about": "inventory +600 ms for 15 s, then normal",
+  "t0": 1797180375.0397282,
+  "t_clear": 1797180390.0716639,
+  "t_end": 1797180556.9074306,
+  "settled": true,
+  "incidents": [],
+  "warnings": [],
+  "case": "transient_latency_inventory",
+  "rep": 1
+ },
+ {
+  "kind": "transient",
+  "system": "commerce-demo",
+  "about": "order 12 % errors for 15 s, then normal",
+  "t0": 1797180602.029006,
+  "t_clear": 1797180617.0501149,
+  "t_end": 1797180776.1856518,
+  "settled": true,
+  "incidents": [
+   {
+    "incident_id": "INC-005",
+    "detected_ts": 1797180625.817,
+    "first_bad_ts": 1797180620.079,
+    "affected_services": [
+     "gateway",
+     "order"
+    ],
+    "status": "resolved",
+    "title": null
+   }
+  ],
+  "warnings": [
+   {
+    "warning_id": "PW-020",
+    "service_id": "order",
+    "metric": "cpu",
+    "kind": "intermittent_degradation",
+    "status": "RESOLVED_WARNING",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797180695.9198728,
+    "closed_ts": 1797180707.2302523,
+    "linked_incident_id": null,
+    "link_relation": null,
+    "outcome": "not_materialized",
+    "outcome_reason": "no incident on order (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+    "forecast": null,
+    "status_reason": "the signal no longer holds for 3 consecutive evaluations (hysteresis 3)"
+   },
+   {
+    "warning_id": "PW-019",
+    "service_id": "inventory",
+    "metric": "cpu",
+    "kind": "cpu_growth",
+    "status": "RESOLVED_WARNING",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797180684.5058138,
+    "closed_ts": 1797180701.50008,
+    "linked_incident_id": null,
+    "link_relation": null,
+    "outcome": "not_materialized",
+    "outcome_reason": "no incident on inventory (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+    "forecast": null,
+    "status_reason": "the signal no longer holds for 3 consecutive evaluations (hysteresis 3)"
+   },
+   {
+    "warning_id": "PW-018",
+    "service_id": "gateway",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "RESOLVED_WARNING",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797180684.5058138,
+    "closed_ts": 1797180701.50008,
+    "linked_incident_id": null,
+    "link_relation": null,
+    "outcome": "not_materialized",
+    "outcome_reason": "no incident on gateway (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+    "forecast": null,
+    "status_reason": "the signal no longer holds for 3 consecutive evaluations (hysteresis 3)"
+   }
+  ],
+  "case": "transient_errors_order",
+  "rep": 1
+ },
+ {
+  "kind": "gradual",
+  "system": "commerce-demo",
+  "service": "inventory",
+  "about": "inventory latency +50 ms every 15 s (p95 threshold 1 s)",
+  "t0": 1797180821.2298782,
+  "t_stop": 1797180871.9333413,
+  "t_end": 1797180946.391898,
+  "schedule": [
+   [
+    1797180821.2387197,
+    50
+   ],
+   [
+    1797180837.396748,
+    100
+   ],
+   [
+    1797180853.5544646,
+    150
+   ],
+   [
+    1797180869.9190712,
+    200
+   ]
+  ],
+  "threshold_level": 1000,
+  "field": "latency_ms",
+  "settled": true,
+  "incident": {
+   "incident_id": "INC-006",
+   "detected_ts": 1797180868.659,
+   "first_bad_ts": 1797180863.227,
+   "affected_services": [
+    "gateway",
+    "order",
+    "inventory"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [
+   {
+    "warning_id": "PW-022",
+    "service_id": "inventory",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797180861.043665,
+    "closed_ts": 1797180868.6744852,
+    "linked_incident_id": "INC-006",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-006 opened 8s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-006"
+   },
+   {
+    "warning_id": "PW-021",
+    "service_id": "order",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797180861.043665,
+    "closed_ts": 1797180874.2804813,
+    "linked_incident_id": "INC-006",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-006 opened 13s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-006"
+   }
+  ],
+  "case": "latency_ramp_inventory",
+  "rep": 2
+ },
+ {
+  "kind": "gradual",
+  "system": "commerce-demo",
+  "service": "order",
+  "about": "order 5xx share +2 points every 15 s (error-rate threshold 20 %)",
+  "t0": 1797180991.4489346,
+  "t_stop": 1797181048.4806275,
+  "t_end": 1797181127.4125936,
+  "schedule": [
+   [
+    1797180991.471075,
+    0.02
+   ],
+   [
+    1797181007.8657525,
+    0.04
+   ],
+   [
+    1797181024.0585768,
+    0.06
+   ],
+   [
+    1797181040.3160708,
+    0.08
+   ]
+  ],
+  "threshold_level": 0.2,
+  "field": "error_rate",
+  "settled": true,
+  "incident": {
+   "incident_id": "INC-007",
+   "detected_ts": 1797181045.699,
+   "first_bad_ts": 1797181040.381,
+   "affected_services": [
+    "gateway",
+    "order"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [
+   {
+    "warning_id": "PW-026",
+    "service_id": "order",
+    "metric": "error_rate",
+    "kind": "rising_error_rate",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797181040.5082622,
+    "closed_ts": 1797181045.7165823,
+    "linked_incident_id": "INC-007",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-007 opened 5s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-007"
+   },
+   {
+    "warning_id": "PW-025",
+    "service_id": "gateway",
+    "metric": "error_rate",
+    "kind": "rising_error_rate",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797181040.5082622,
+    "closed_ts": 1797181045.7165823,
+    "linked_incident_id": "INC-007",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-007 opened 5s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-007"
+   },
+   {
+    "warning_id": "PW-024",
+    "service_id": "gateway",
+    "metric": "slo_burn",
+    "kind": "slo_budget_burn",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797181040.5082622,
+    "closed_ts": 1797181045.7165823,
+    "linked_incident_id": "INC-007",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-007 opened 5s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-007"
+   },
+   {
+    "warning_id": "PW-023",
+    "service_id": "order",
+    "metric": "slo_burn",
+    "kind": "slo_budget_burn",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797181035.1853898,
+    "closed_ts": 1797181045.7165823,
+    "linked_incident_id": "INC-007",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-007 opened 11s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-007"
+   }
+  ],
+  "case": "error_ramp_order",
+  "rep": 2
+ },
+ {
+  "kind": "gradual",
+  "system": "file-processing-demo",
+  "service": "worker",
+  "about": "file-processing worker +100 ms per job every 15 s (the queue grows once a job takes longer than the 0.4 s between arrivals)",
+  "t0": 1797181172.4579122,
+  "t_stop": 1797181227.0009315,
+  "t_end": 1797181314.7000992,
+  "schedule": [
+   [
+    1797181172.473109,
+    100
+   ],
+   [
+    1797181188.589882,
+    200
+   ],
+   [
+    1797181204.7134898,
+    300
+   ],
+   [
+    1797181220.8057344,
+    400
+   ]
+  ],
+  "threshold_level": null,
+  "field": "latency_ms",
+  "settled": true,
+  "incident": {
+   "incident_id": "INC-008",
+   "detected_ts": 1797181224.93,
+   "first_bad_ts": 1797181213.579,
+   "affected_services": [
+    "api",
+    "worker"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [],
+  "case": "worker_slowdown_ramp",
+  "rep": 2
+ },
+ {
+  "kind": "gradual",
+  "system": "commerce-demo",
+  "service": "order",
+  "about": "Chaos Lab: order keeps 400 KB per request until its 256 MB container is OOM-killed",
+  "t0": 1797181359.7135792,
+  "t_stop": null,
+  "t_end": 1797181503.3644779,
+  "schedule": [],
+  "threshold_level": null,
+  "field": null,
+  "settled": true,
+  "lab_outcome": "recovered",
+  "incident": {
+   "incident_id": "INC-009",
+   "detected_ts": 1797181434.325,
+   "first_bad_ts": 1797181427.933,
+   "affected_services": [
+    "gateway",
+    "order"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [
+   {
+    "warning_id": "PW-030",
+    "service_id": "order",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797181418.4661791,
+    "closed_ts": 1797181434.3418186,
+    "linked_incident_id": "INC-009",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-009 opened 16s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-009"
+   },
+   {
+    "warning_id": "PW-029",
+    "service_id": "gateway",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797181418.4661791,
+    "closed_ts": 1797181434.3418186,
+    "linked_incident_id": "INC-009",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-009 opened 16s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-009"
+   },
+   {
+    "warning_id": "PW-028",
+    "service_id": "order",
+    "metric": "memory",
+    "kind": "memory_growth",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797181402.201129,
+    "closed_ts": 1797181434.3418186,
+    "linked_incident_id": "INC-009",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-009 opened 32s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-009"
+   },
+   {
+    "warning_id": "PW-027",
+    "service_id": "order",
+    "metric": "memory_usage_ratio",
+    "kind": "memory_growth",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797181402.201129,
+    "closed_ts": 1797181434.3418186,
+    "linked_incident_id": "INC-009",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-009 opened 32s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-009"
+   }
+  ],
+  "case": "memory_leak_order",
+  "rep": 2
+ },
+ {
+  "kind": "transient",
+  "system": "commerce-demo",
+  "about": "inventory +600 ms for 15 s, then normal",
+  "t0": 1797181548.4358168,
+  "t_clear": 1797181563.4516544,
+  "t_end": 1797181719.712594,
+  "settled": true,
+  "incidents": [
+   {
+    "incident_id": "INC-010",
+    "detected_ts": 1797181589.867,
+    "first_bad_ts": 1797181584.538,
+    "affected_services": [
+     "gateway",
+     "inventory"
+    ],
+    "status": "resolved",
+    "title": null
+   }
+  ],
+  "warnings": [
+   {
+    "warning_id": "PW-031",
+    "service_id": "inventory",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797181576.4506176,
+    "closed_ts": 1797181589.8822558,
+    "linked_incident_id": "INC-010",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-010 opened 13s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-010"
+   }
+  ],
+  "case": "transient_latency_inventory",
+  "rep": 2
+ },
+ {
+  "kind": "transient",
+  "system": "commerce-demo",
+  "about": "order 12 % errors for 15 s, then normal",
+  "t0": 1797181764.7326813,
+  "t_clear": 1797181779.773121,
+  "t_end": 1797181935.20436,
+  "settled": true,
+  "incidents": [
+   {
+    "incident_id": "INC-011",
+    "detected_ts": 1797181790.545,
+    "first_bad_ts": 1797181785.42,
+    "affected_services": [
+     "gateway"
+    ],
+    "status": "resolved",
+    "title": null
+   }
+  ],
+  "warnings": [
+   {
+    "warning_id": "PW-033",
+    "service_id": "order",
+    "metric": "error_rate",
+    "kind": "rising_error_rate",
+    "status": "RESOLVED_WARNING",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797181803.4907067,
+    "closed_ts": 1797181818.9912677,
+    "linked_incident_id": null,
+    "link_relation": null,
+    "outcome": "not_materialized",
+    "outcome_reason": "no incident on order (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+    "forecast": null,
+    "status_reason": "the signal no longer holds for 3 consecutive evaluations (hysteresis 3)"
+   },
+   {
+    "warning_id": "PW-032",
+    "service_id": "order",
+    "metric": "slo_burn",
+    "kind": "slo_budget_burn",
+    "status": "RESOLVED_WARNING",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797181803.4907067,
+    "closed_ts": 1797181818.9912677,
+    "linked_incident_id": null,
+    "link_relation": null,
+    "outcome": "not_materialized",
+    "outcome_reason": "no incident on order (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+    "forecast": null,
+    "status_reason": "the signal no longer holds for 3 consecutive evaluations (hysteresis 3)"
+   }
+  ],
+  "case": "transient_errors_order",
+  "rep": 2
+ },
+ {
+  "kind": "gradual",
+  "system": "commerce-demo",
+  "service": "inventory",
+  "about": "inventory latency +50 ms every 15 s (p95 threshold 1 s)",
+  "t0": 1797181980.2475393,
+  "t_stop": 1797182026.8545792,
+  "t_end": 1797182092.065255,
+  "schedule": [
+   [
+    1797181980.2763991,
+    50
+   ],
+   [
+    1797181996.5252461,
+    100
+   ],
+   [
+    1797182012.656131,
+    150
+   ]
+  ],
+  "threshold_level": 1000,
+  "field": "latency_ms",
+  "settled": true,
+  "incident": {
+   "incident_id": "INC-012",
+   "detected_ts": 1797182023.295,
+   "first_bad_ts": 1797182017.982,
+   "affected_services": [
+    "gateway",
+    "order",
+    "inventory"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [
+   {
+    "warning_id": "PW-036",
+    "service_id": "order",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797182027.9887383,
+    "closed_ts": 1797182034.0494435,
+    "linked_incident_id": "INC-012",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-012 opened 6s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-012"
+   },
+   {
+    "warning_id": "PW-035",
+    "service_id": "gateway",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797182027.9887383,
+    "closed_ts": 1797182034.0494435,
+    "linked_incident_id": "INC-012",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-012 opened 6s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-012"
+   },
+   {
+    "warning_id": "PW-034",
+    "service_id": "inventory",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797182017.6121564,
+    "closed_ts": 1797182023.3052585,
+    "linked_incident_id": "INC-012",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-012 opened 6s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-012"
+   }
+  ],
+  "case": "latency_ramp_inventory",
+  "rep": 3
+ },
+ {
+  "kind": "gradual",
+  "system": "commerce-demo",
+  "service": "order",
+  "about": "order 5xx share +2 points every 15 s (error-rate threshold 20 %)",
+  "t0": 1797182137.100857,
+  "t_stop": 1797182201.7272365,
+  "t_end": 1797182257.1509485,
+  "schedule": [
+   [
+    1797182137.1297479,
+    0.02
+   ],
+   [
+    1797182153.255848,
+    0.04
+   ],
+   [
+    1797182169.4193544,
+    0.06
+   ],
+   [
+    1797182185.5572822,
+    0.08
+   ]
+  ],
+  "threshold_level": 0.2,
+  "field": "error_rate",
+  "settled": true,
+  "incident": {
+   "incident_id": "INC-013",
+   "detected_ts": 1797182199.317,
+   "first_bad_ts": 1797182194.193,
+   "affected_services": [
+    "gateway",
+    "order"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [
+   {
+    "warning_id": "PW-038",
+    "service_id": "order",
+    "metric": "slo_burn",
+    "kind": "slo_budget_burn",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797182181.087059,
+    "closed_ts": 1797182199.3253279,
+    "linked_incident_id": "INC-013",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-013 opened 18s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-013"
+   },
+   {
+    "warning_id": "PW-037",
+    "service_id": "gateway",
+    "metric": "slo_burn",
+    "kind": "slo_budget_burn",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797182181.087059,
+    "closed_ts": 1797182214.954418,
+    "linked_incident_id": "INC-013",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-013 opened 34s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-013"
+   }
+  ],
+  "case": "error_ramp_order",
+  "rep": 3
+ },
+ {
+  "kind": "gradual",
+  "system": "file-processing-demo",
+  "service": "worker",
+  "about": "file-processing worker +100 ms per job every 15 s (the queue grows once a job takes longer than the 0.4 s between arrivals)",
+  "t0": 1797182302.1723845,
+  "t_stop": 1797182358.4188678,
+  "t_end": 1797182434.5520813,
+  "schedule": [
+   [
+    1797182302.192529,
+    100
+   ],
+   [
+    1797182318.2626507,
+    200
+   ],
+   [
+    1797182334.3239799,
+    300
+   ],
+   [
+    1797182350.3938713,
+    400
+   ]
+  ],
+  "threshold_level": null,
+  "field": "latency_ms",
+  "settled": true,
+  "incident": {
+   "incident_id": "INC-014",
+   "detected_ts": 1797182355.926,
+   "first_bad_ts": 1797182345.322,
+   "affected_services": [
+    "api",
+    "worker"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [],
+  "case": "worker_slowdown_ramp",
+  "rep": 3
+ },
+ {
+  "kind": "gradual",
+  "system": "commerce-demo",
+  "service": "order",
+  "about": "Chaos Lab: order keeps 400 KB per request until its 256 MB container is OOM-killed",
+  "t0": 1797182479.5594215,
+  "t_stop": null,
+  "t_end": 1797182608.3253434,
+  "schedule": [],
+  "threshold_level": null,
+  "field": null,
+  "settled": true,
+  "lab_outcome": "recovered",
+  "incident": {
+   "incident_id": "INC-015",
+   "detected_ts": 1797182549.428,
+   "first_bad_ts": 1797182543.366,
+   "affected_services": [
+    "gateway",
+    "order"
+   ],
+   "status": "resolved",
+   "title": null
+  },
+  "warnings": [
+   {
+    "warning_id": "PW-042",
+    "service_id": "order",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797182542.930698,
+    "closed_ts": 1797182549.437109,
+    "linked_incident_id": "INC-015",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-015 opened 7s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-015"
+   },
+   {
+    "warning_id": "PW-041",
+    "service_id": "gateway",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797182542.930698,
+    "closed_ts": 1797182549.437109,
+    "linked_incident_id": "INC-015",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-015 opened 7s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-015"
+   },
+   {
+    "warning_id": "PW-040",
+    "service_id": "order",
+    "metric": "memory",
+    "kind": "memory_growth",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797182517.074521,
+    "closed_ts": 1797182549.437109,
+    "linked_incident_id": "INC-015",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-015 opened 32s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-015"
+   },
+   {
+    "warning_id": "PW-039",
+    "service_id": "order",
+    "metric": "memory_usage_ratio",
+    "kind": "memory_growth",
+    "status": "ACTUAL_INCIDENT",
+    "risk_level": "HIGH",
+    "peak_level": "HIGH",
+    "horizon_s": 60.0,
+    "created_ts": 1797182517.074521,
+    "closed_ts": 1797182549.437109,
+    "linked_incident_id": "INC-015",
+    "link_relation": "direct",
+    "outcome": "materialized",
+    "outcome_reason": "incident INC-015 opened 32s after the warning, inside its 1 min horizon (direct)",
+    "forecast": null,
+    "status_reason": "linked to incident INC-015"
+   }
+  ],
+  "case": "memory_leak_order",
+  "rep": 3
+ },
+ {
+  "kind": "transient",
+  "system": "commerce-demo",
+  "about": "inventory +600 ms for 15 s, then normal",
+  "t0": 1797182653.3806453,
+  "t_clear": 1797182668.4100084,
+  "t_end": 1797182824.0349505,
+  "settled": true,
+  "incidents": [],
+  "warnings": [
+   {
+    "warning_id": "PW-043",
+    "service_id": "inventory",
+    "metric": "p95_latency",
+    "kind": "rising_latency",
+    "status": "RESOLVED_WARNING",
+    "risk_level": "MEDIUM",
+    "peak_level": "MEDIUM",
+    "horizon_s": 60.0,
+    "created_ts": 1797182686.426424,
+    "closed_ts": 1797182706.8968792,
+    "linked_incident_id": null,
+    "link_relation": null,
+    "outcome": "not_materialized",
+    "outcome_reason": "no incident on inventory (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+    "forecast": null,
+    "status_reason": "the signal no longer holds for 3 consecutive evaluations (hysteresis 3)"
+   }
+  ],
+  "case": "transient_latency_inventory",
+  "rep": 3
+ },
+ {
+  "kind": "transient",
+  "system": "commerce-demo",
+  "about": "order 12 % errors for 15 s, then normal",
+  "t0": 1797182869.0811968,
+  "t_clear": 1797182884.094862,
+  "t_end": 1797183039.3654168,
+  "settled": true,
+  "incidents": [
+   {
+    "incident_id": "INC-016",
+    "detected_ts": 1797182890.978,
+    "first_bad_ts": 1797182885.848,
+    "affected_services": [
+     "gateway",
+     "order"
+    ],
+    "status": "resolved",
+    "title": null
+   }
+  ],
+  "warnings": [],
+  "case": "transient_errors_order",
+  "rep": 3
+ }
+]

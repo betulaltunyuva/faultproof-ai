@@ -110,3 +110,11 @@ the inputs of the hypothesis validator's final ranking, labelled with the true r
 (`--resume` continues an interrupted collection). `evaluate` replays the ranking offline with any weights and writes
 `docs/RCA_CALIBRATION_REPORT.md` (accuracy, +-50 % sensitivity, one weight at a time, learned weights by leave-one-scenario-out
 cross-validation). The weights in the code are changed only by a person, after reading the report.
+
+## Predictive early-warning validation
+
+`scripts/predictive_validation.py collect` runs gradual faults (latency, error-rate and worker-slowdown ramps; the memory-leak Chaos Lab
+scenario), transient spikes and healthy traffic with a load step on the real stacks and records every early warning and incident
+(`datasets/predictive_validation/`; `--resume` continues, `--soak-rep` / `--label` add a further healthy run after a change).
+`evaluate` writes `docs/PREDICTIVE_VALIDATION_REPORT.md`: whether a warning came before the incident and how much earlier, and the
+false alarms of transients and healthy traffic.

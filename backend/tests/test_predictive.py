@@ -613,3 +613,26 @@ def test_the_api_reports_live_risk_history_and_incident_links(tmp_path: Path) ->
         view = client.get(f"/api/incidents/{inc.incident_id}/predictive").json()
         assert view["warnings"][0]["status"] == "ACTUAL_INCIDENT"
         assert client.get("/api/cross-system/precursors").json() == []  # no verified recovery: nothing shareable
+
+
+# --- a drop in demand is not a precursor (found on the real stack: docs/PREDICTIVE_VALIDATION_REPORT.md) -----------------------------------
+
+
+def test_fewer_requests_with_normal_errors_and_latency_is_a_change_in_demand_and_raises_no_warning() -> None:
+    """A load step ends: the request rate falls back from 20/s to 10/s while every service stays healthy."""
+    series = healthy_commerce()
+    for svc in ("gateway", "order", "inventory"):
+        series = replace(series, mk(COMMERCE, svc, "throughput", ramp(20, 10, flat_first=40, noise=0.5), NOW))
+    a = judge(series)
+    for svc in ("gateway", "order", "inventory"):
+        sig = next(s for s in a.service(svc).signals if s.metric == "throughput")
+        assert not sig.degrading and "change in demand" in sig.reasons[0]
+        assert a.service(svc).level == "LOW"
+
+
+def test_fewer_requests_together_with_rising_errors_still_counts() -> None:
+    series = replace(healthy_commerce(), mk(COMMERCE, "order", "throughput", ramp(20, 10, flat_first=40, noise=0.5), NOW))
+    series = replace(series, mk(COMMERCE, "order", "error_rate", ramp(0.0, 0.04), NOW))
+    order = judge(series).service("order")
+    assert next(s for s in order.signals if s.metric == "throughput").degrading
+    assert order.level in ("MEDIUM", "HIGH")

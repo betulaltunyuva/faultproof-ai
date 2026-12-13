@@ -1,0 +1,42 @@
+[
+ {
+  "kind": "healthy",
+  "minutes": 20.0,
+  "t0": 1797188181.4118688,
+  "t_end": 1797189381.4885876,
+  "load_step": [
+   1797188601.4118688,
+   1797189021.4118688
+  ],
+  "incidents": {
+   "commerce-demo": [],
+   "file-processing-demo": []
+  },
+  "warnings": {
+   "commerce-demo": [
+    {
+     "warning_id": "PW-004",
+     "service_id": "order",
+     "metric": "cpu",
+     "kind": "cpu_growth",
+     "status": "RESOLVED_WARNING",
+     "risk_level": "MEDIUM",
+     "peak_level": "MEDIUM",
+     "horizon_s": 60.0,
+     "created_ts": 1797188681.693434,
+     "closed_ts": 1797188702.3682492,
+     "linked_incident_id": null,
+     "link_relation": null,
+     "outcome": "not_materialized",
+     "outcome_reason": "no incident on order (or the services it could affect) within the 1 min horizon; unconfirmed - not proof that the warning was wrong",
+     "forecast": null,
+     "status_reason": "the signal no longer holds for 3 consecutive evaluations (hysteresis 3)"
+    }
+   ],
+   "file-processing-demo": []
+  },
+  "case": "healthy_soak",
+  "rep": 2,
+  "label": "after the demand-drop rule"
+ }
+]

@@ -1,0 +1,409 @@
+{
+ "date": "2026-12-13T19:16:32+00:00",
+ "runs": 20,
+ "gradual": {
+  "runs": 12,
+  "with_incident": 12,
+  "warned_before_incident": 9,
+  "median_lead_s": 18.2,
+  "per_case": [
+   {
+    "case": "latency_ramp_inventory",
+    "runs": 3,
+    "incidents": 3,
+    "warned_before_incident": 3,
+    "warned_at_all": 3,
+    "median_lead_s": 7.6,
+    "symptom_before_incident": 3,
+    "median_symptom_lead_s": 7.6,
+    "leads_s": [
+     12.7,
+     7.6,
+     5.7
+    ],
+    "rows": [
+     {
+      "case": "latency_ramp_inventory",
+      "rep": 1,
+      "incident": true,
+      "warned": true,
+      "incident_after_s": 48.6,
+      "incident_level": 150,
+      "incident_title": null,
+      "warning_after_s": 36.0,
+      "warning_level": 150,
+      "warning_metric": "inventory:p95_latency",
+      "warning_peak": "MEDIUM",
+      "lead_s": 12.7,
+      "warned_first": true,
+      "symptom_metric": "inventory:p95_latency",
+      "symptom_level": 150,
+      "symptom_lead_s": 12.7,
+      "warnings_total": 2,
+      "outcomes": [
+       "materialized"
+      ]
+     },
+     {
+      "case": "latency_ramp_inventory",
+      "rep": 2,
+      "incident": true,
+      "warned": true,
+      "incident_after_s": 47.4,
+      "incident_level": 150,
+      "incident_title": null,
+      "warning_after_s": 39.8,
+      "warning_level": 150,
+      "warning_metric": "inventory:p95_latency",
+      "warning_peak": "MEDIUM",
+      "lead_s": 7.6,
+      "warned_first": true,
+      "symptom_metric": "inventory:p95_latency",
+      "symptom_level": 150,
+      "symptom_lead_s": 7.6,
+      "warnings_total": 2,
+      "outcomes": [
+       "materialized"
+      ]
+     },
+     {
+      "case": "latency_ramp_inventory",
+      "rep": 3,
+      "incident": true,
+      "warned": true,
+      "incident_after_s": 43.0,
+      "incident_level": 150,
+      "incident_title": null,
+      "warning_after_s": 37.4,
+      "warning_level": 150,
+      "warning_metric": "inventory:p95_latency",
+      "warning_peak": "MEDIUM",
+      "lead_s": 5.7,
+      "warned_first": true,
+      "symptom_metric": "inventory:p95_latency",
+      "symptom_level": 150,
+      "symptom_lead_s": 5.7,
+      "warnings_total": 3,
+      "outcomes": [
+       "materialized"
+      ]
+     }
+    ]
+   },
+   {
+    "case": "error_ramp_order",
+    "runs": 3,
+    "incidents": 3,
+    "warned_before_incident": 3,
+    "warned_at_all": 3,
+    "median_lead_s": 18.2,
+    "symptom_before_incident": 3,
+    "median_symptom_lead_s": 18.2,
+    "leads_s": [
+     41.2,
+     10.5,
+     18.2
+    ],
+    "rows": [
+     {
+      "case": "error_ramp_order",
+      "rep": 1,
+      "incident": true,
+      "warned": true,
+      "incident_after_s": 60.2,
+      "incident_level": 0.08,
+      "incident_title": null,
+      "warning_after_s": 19.0,
+      "warning_level": 0.04,
+      "warning_metric": "gateway:cpu",
+      "warning_peak": "HIGH",
+      "lead_s": 41.2,
+      "warned_first": true,
+      "symptom_metric": "order:slo_burn",
+      "symptom_level": 0.06,
+      "symptom_lead_s": 19.0,
+      "warnings_total": 6,
+      "outcomes": [
+       "materialized"
+      ]
+     },
+     {
+      "case": "error_ramp_order",
+      "rep": 2,
+      "incident": true,
+      "warned": true,
+      "incident_after_s": 54.3,
+      "incident_level": 0.08,
+      "incident_title": null,
+      "warning_after_s": 43.7,
+      "warning_level": 0.06,
+      "warning_metric": "order:slo_burn",
+      "warning_peak": "MEDIUM",
+      "lead_s": 10.5,
+      "warned_first": true,
+      "symptom_metric": "order:slo_burn",
+      "symptom_level": 0.06,
+      "symptom_lead_s": 10.5,
+      "warnings_total": 4,
+      "outcomes": [
+       "materialized"
+      ]
+     },
+     {
+      "case": "error_ramp_order",
+      "rep": 3,
+      "incident": true,
+      "warned": true,
+      "incident_after_s": 62.2,
+      "incident_level": 0.08,
+      "incident_title": null,
+      "warning_after_s": 44.0,
+      "warning_level": 0.06,
+      "warning_metric": "order:slo_burn",
+      "warning_peak": "MEDIUM",
+      "lead_s": 18.2,
+      "warned_first": true,
+      "symptom_metric": "order:slo_burn",
+      "symptom_level": 0.06,
+      "symptom_lead_s": 18.2,
+      "warnings_total": 2,
+      "outcomes": [
+       "materialized"
+      ]
+     }
+    ]
+   },
+   {
+    "case": "worker_slowdown_ramp",
+    "runs": 3,
+    "incidents": 3,
+    "warned_before_incident": 0,
+    "warned_at_all": 0,
+    "median_lead_s": null,
+    "symptom_before_incident": 0,
+    "median_symptom_lead_s": null,
+    "leads_s": [],
+    "rows": [
+     {
+      "case": "worker_slowdown_ramp",
+      "rep": 1,
+      "incident": true,
+      "warned": false,
+      "incident_after_s": 58.7,
+      "incident_level": 400,
+      "incident_title": null,
+      "warnings_total": 0,
+      "outcomes": []
+     },
+     {
+      "case": "worker_slowdown_ramp",
+      "rep": 2,
+      "incident": true,
+      "warned": false,
+      "incident_after_s": 52.5,
+      "incident_level": 400,
+      "incident_title": null,
+      "warnings_total": 0,
+      "outcomes": []
+     },
+     {
+      "case": "worker_slowdown_ramp",
+      "rep": 3,
+      "incident": true,
+      "warned": false,
+      "incident_after_s": 53.8,
+      "incident_level": 400,
+      "incident_title": null,
+      "warnings_total": 0,
+      "outcomes": []
+     }
+    ]
+   },
+   {
+    "case": "memory_leak_order",
+    "runs": 3,
+    "incidents": 3,
+    "warned_before_incident": 3,
+    "warned_at_all": 3,
+    "median_lead_s": 32.4,
+    "symptom_before_incident": 3,
+    "median_symptom_lead_s": 32.4,
+    "leads_s": [
+     74.5,
+     32.1,
+     32.4
+    ],
+    "rows": [
+     {
+      "case": "memory_leak_order",
+      "rep": 1,
+      "incident": true,
+      "warned": true,
+      "incident_after_s": 79.2,
+      "incident_level": null,
+      "incident_title": null,
+      "warning_after_s": 4.7,
+      "warning_level": null,
+      "warning_metric": "gateway:p95_latency",
+      "warning_peak": "MEDIUM",
+      "lead_s": 74.5,
+      "warned_first": true,
+      "symptom_metric": "order:memory",
+      "symptom_level": null,
+      "symptom_lead_s": 40.0,
+      "warnings_total": 5,
+      "outcomes": [
+       "materialized",
+       "not_materialized"
+      ]
+     },
+     {
+      "case": "memory_leak_order",
+      "rep": 2,
+      "incident": true,
+      "warned": true,
+      "incident_after_s": 74.6,
+      "incident_level": null,
+      "incident_title": null,
+      "warning_after_s": 42.5,
+      "warning_level": null,
+      "warning_metric": "order:memory",
+      "warning_peak": "HIGH",
+      "lead_s": 32.1,
+      "warned_first": true,
+      "symptom_metric": "order:memory",
+      "symptom_level": null,
+      "symptom_lead_s": 32.1,
+      "warnings_total": 4,
+      "outcomes": [
+       "materialized"
+      ]
+     },
+     {
+      "case": "memory_leak_order",
+      "rep": 3,
+      "incident": true,
+      "warned": true,
+      "incident_after_s": 69.9,
+      "incident_level": null,
+      "incident_title": null,
+      "warning_after_s": 37.5,
+      "warning_level": null,
+      "warning_metric": "order:memory",
+      "warning_peak": "HIGH",
+      "lead_s": 32.4,
+      "warned_first": true,
+      "symptom_metric": "order:memory",
+      "symptom_level": null,
+      "symptom_lead_s": 32.4,
+      "warnings_total": 4,
+      "outcomes": [
+       "materialized"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "transients": [
+  {
+   "case": "transient_latency_inventory",
+   "rep": 1,
+   "warnings": 0,
+   "incidents": 0,
+   "warning_metrics": []
+  },
+  {
+   "case": "transient_errors_order",
+   "rep": 1,
+   "warnings": 3,
+   "incidents": 1,
+   "warning_metrics": [
+    "order:cpu",
+    "inventory:cpu",
+    "gateway:p95_latency"
+   ]
+  },
+  {
+   "case": "transient_latency_inventory",
+   "rep": 2,
+   "warnings": 1,
+   "incidents": 1,
+   "warning_metrics": [
+    "inventory:p95_latency"
+   ]
+  },
+  {
+   "case": "transient_errors_order",
+   "rep": 2,
+   "warnings": 2,
+   "incidents": 1,
+   "warning_metrics": [
+    "order:error_rate",
+    "order:slo_burn"
+   ]
+  },
+  {
+   "case": "transient_latency_inventory",
+   "rep": 3,
+   "warnings": 1,
+   "incidents": 0,
+   "warning_metrics": [
+    "inventory:p95_latency"
+   ]
+  },
+  {
+   "case": "transient_errors_order",
+   "rep": 3,
+   "warnings": 0,
+   "incidents": 1,
+   "warning_metrics": []
+  }
+ ],
+ "healthy": {
+  "minutes": 40.0,
+  "warnings": 4,
+  "incidents": 0,
+  "warnings_per_hour": 6.0,
+  "warning_metrics": [
+   "order:throughput",
+   "inventory:throughput",
+   "gateway:throughput",
+   "order:cpu"
+  ],
+  "runs": [
+   {
+    "rep": 1,
+    "label": "before the demand-drop rule (code of 5a17d7c)",
+    "minutes": 20.0,
+    "incidents": 0,
+    "warnings": [
+     "order:throughput (throughput_drop, 913 s after the start)",
+     "inventory:throughput (throughput_drop, 907 s after the start)",
+     "gateway:throughput (throughput_drop, 907 s after the start)"
+    ]
+   },
+   {
+    "rep": 2,
+    "label": "after the demand-drop rule",
+    "minutes": 20.0,
+    "incidents": 0,
+    "warnings": [
+     "order:cpu (cpu_growth, 500 s after the start)"
+    ]
+   }
+  ]
+ },
+ "warning_outcomes": {
+  "materialized": 31,
+  "not_materialized": 12
+ },
+ "about": {
+  "latency_ramp_inventory": "inventory latency +50 ms every 15 s (p95 threshold 1 s)",
+  "error_ramp_order": "order 5xx share +2 points every 15 s (error-rate threshold 20 %)",
+  "worker_slowdown_ramp": "file-processing worker +100 ms per job every 15 s (the queue grows once a job takes longer than the 0.4 s between arrivals)",
+  "memory_leak_order": "Chaos Lab: order keeps 400 KB per request until its 256 MB container is OOM-killed",
+  "transient_latency_inventory": "inventory +600 ms for 15 s, then normal",
+  "transient_errors_order": "order 12 % errors for 15 s, then normal"
+ }
+}
