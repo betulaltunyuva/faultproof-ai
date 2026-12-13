@@ -172,6 +172,16 @@ class DurabilityMixin:
             settled = await self._settle_unresolved(incident_id, round_, notes)
             if settled:
                 return await self._reconcile_or_hold(incident_id, system, run, state, notes)
+        if checkpoint is not None and checkpoint.stage == "recovery" and state.get("reconcile"):
+            # The run stopped on an action with an unknown outcome and nothing is unresolved any more: a person (or the executor's own
+            # audit log) has said what happened. Go on from THAT, not from the stale "reconciliation required" of the checkpoint (found
+            # on the live system: after a person's reconciliation the resumed run ended at once and asked the person again).
+            last = next((a for a in self._dur.list_actions(incident_id) if a.round == round_), None)  # newest first
+            if last is not None and last.status in ("executed", "not_applied"):
+                for key in ("reconcile", "outcome"):
+                    state.pop(key, None)
+                final, nxt = False, "recovery"  # "executed" goes straight to verification below; "not_applied" back to Safety
+                notes.append(f"action {last.action_id} is settled as '{last.status}' (by a person or the executor's audit log): the run goes on from that")
         live = self._live_action_of_incident(incident_id, round_)
         if not final and nxt in ("approval", "recovery"):
             if live is not None and live.status == "executed":

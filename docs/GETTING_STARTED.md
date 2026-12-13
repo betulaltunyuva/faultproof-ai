@@ -172,11 +172,14 @@ backend\.venv\Scripts\python.exe scripts\acceptance.py --list     # what would r
 backend\.venv\Scripts\python.exe scripts\acceptance.py --quick    # one case per group, about 15-20 minutes
 backend\.venv\Scripts\python.exe scripts\acceptance.py            # everything, about 2 hours
 backend\.venv\Scripts\python.exe scripts\acceptance.py --suite resilience
+backend\.venv\Scripts\python.exe scripts\acceptance.py --resume           # continue an interrupted run where it stopped
+backend\.venv\Scripts\python.exe scripts\acceptance.py --cases bad_deploy_order --no-report  # single cases, report untouched
 ```
 
 Groups: **commerce** (every Chaos Lab scenario, including the realistic faults), **fileproc** (6 scenarios; a scripted operator
-approves the high-risk steps, as a person would), **resilience** (backend killed while the executor acts, executor down, Prometheus
-down, a whole system stopped, no-fault control), **approval** (a request that expires; approve one step and reject the next),
+approves the high-risk steps, as a person would), **resilience** (backend killed while the executor acts, executor killed mid-action and
+reconciled by the scripted operator, executor down, backend database locked, Prometheus down, a whole system stopped, no-fault
+control), **approval** (a request that expires; approve one step and reject the next),
 **safety** (phase 4: forbidden plan refused, a recovery that does not help is reported as failed, retry limit), **notification**.
 
 ### Continuous integration

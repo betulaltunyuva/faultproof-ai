@@ -46,7 +46,12 @@ async def lifespan(app: FastAPI):  # type: ignore[no-untyped-def]
     )
     app.state.redis = redis.Redis(connection_pool=app.state.pool)
     # /health pings Redis over its OWN small pool: a full business pool must not make a healthy Redis look dead.
-    app.state.health_redis = redis.from_url(REDIS_URL, socket_connect_timeout=1.0, socket_timeout=1.0, max_connections=2)
+    # A BLOCKING pool: when several probes arrive at once (Prometheus, the monitor, the simulator), a probe waits briefly for a
+    # free connection instead of failing with "Too many connections", which would report a healthy service as unhealthy.
+    app.state.health_pool = redis.BlockingConnectionPool.from_url(
+        REDIS_URL, max_connections=4, timeout=1.0, socket_connect_timeout=1.0, socket_timeout=1.0
+    )
+    app.state.health_redis = redis.Redis(connection_pool=app.state.health_pool)
     app.state.leaked = []  # connections the leaking code path took and never gave back
     DB_POOL_IN_USE.labels(SERVICE).set_function(lambda: pool_in_use(app.state.pool))
     try:

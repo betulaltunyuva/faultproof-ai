@@ -12,6 +12,7 @@ Needs the demo stacks (the script checks and says what is missing):
     python scripts/acceptance.py                     # everything (about 2 hours)
     python scripts/acceptance.py --suite resilience  # one group: commerce, fileproc, resilience, approval, safety, notification
     python scripts/acceptance.py --cases executor_killed_mid_action --no-report  # single cases (keeps the full report)
+    python scripts/acceptance.py --resume            # continue an interrupted run where it stopped
 
 (On Windows use ``backend\\.venv\\Scripts\\python.exe``; in CI the virtual environment's python.)
 """
@@ -39,6 +40,7 @@ from app.experiments import stack  # noqa: E402
 
 REPORT_MD = ROOT / "docs" / "ACCEPTANCE_REPORT.md"
 REPORT_JSON = ROOT / "experiments" / "reports" / "acceptance_report.json"
+PROGRESS = ROOT / "experiments" / "results" / "acceptance_progress.json"  # git-ignored: finished cases of a run that may be continued with --resume
 GAP_S = 45  # old errors must leave the metric window before the next case
 
 COMMERCE = list(LAB_EXPECTED) + ["network_timeout_inventory"]
@@ -80,10 +82,19 @@ class Case:
 
 
 RESULTS: list[Case] = []
+PREVIOUS_S = 0.0  # time already spent in earlier sessions of a resumed run
+SESSION_STARTED = time.time()
+
+
+def save_progress() -> None:
+    PROGRESS.parent.mkdir(parents=True, exist_ok=True)
+    data = {"elapsed_s": PREVIOUS_S + time.time() - SESSION_STARTED, "cases": [asdict(c) for c in RESULTS]}
+    PROGRESS.write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
 def record(case: Case) -> Case:
     RESULTS.append(case)
+    save_progress()  # a run interrupted after this case can be continued with --resume
     mark = "SKIP" if case.skipped else ("PASS" if case.passed else "FAIL")
     log(f"{mark} {case.suite}/{case.name}: expected {case.expected}, got {case.actual}; actions={case.actions} mttd={case.mttd_s} total={case.total_s} clean={case.clean} {case.notes}")
     return case
@@ -199,8 +210,11 @@ def executor_killed_mid_action(svc: Services, client: httpx.Client) -> Case:
     Docker call is running.) The outcome of that action is unknown, so by design it is NEVER repeated: the system is checked
     read-only, and if it is still broken the incident is handed to a person (reconciliation required) instead of guessing.
     Started again on the same audit database. The outcome of that action is unknown to the backend: it must never carry the same action
-    out twice, never call the incident recovered without a passed verification, and leave the system clean."""
-    case = Case("resilience", "executor_killed_mid_action", "nothing carried out twice; either recovered with a passed verification or honestly handed to a person; clean afterwards")
+    out twice, never call the incident recovered without a passed verification, and leave the system clean. When it hands the incident
+    to a person, the scripted operator does what a person would: it looks at the container, states what really happened
+    (POST /api/orchestration/runs/{run}/reconcile), and the resumed run must then finish the repair with a passed verification.
+    (Without this the unresolved action keeps its lock on the service and blocks every later case on it, by design.)"""
+    case = Case("resilience", "executor_killed_mid_action", "nothing carried out twice; recovered with a passed verification, directly or after a person reconciled the unknown action; clean afterwards")
     known = known_incidents(svc, client)
     started = time.time()
     stack.docker("stop", "demo-redis")
@@ -230,8 +244,23 @@ def executor_killed_mid_action(svc: Services, client: httpx.Client) -> Case:
         executed_ids = [r["action_id"] for r in rows if r["status"] == "executed"]
         twice = sorted({a for a in executed_ids if a and executed_ids.count(a) > 1})
         outcome = (result or {}).get("result")
-        honest = (outcome == "recovered" and inc.get("verification_status") == "passed") or outcome in ("reconciliation_required", "needs_attention")
-        case.actual = f"{outcome or 'no final result'}, verification {inc.get('verification_status')}, recovery {inc.get('recovery_status')}"
+        case.actual = f"{outcome or 'no final result'}"
+        if outcome == "reconciliation_required":
+            running = stack.docker("inspect", "-f", "{{.State.Running}}", "demo-redis", check=False) == "true"
+            resolution = "action_applied" if running else "action_not_applied"
+            finals = len([d for d in client.get(f"{svc.api}/api/incidents/{iid}/decisions").json() if d["agent"] == "orchestrator"])
+            resp = client.post(f"{svc.api}/api/orchestration/runs/{result['run_id']}/reconcile",
+                               json={"resolution": resolution, "decided_by": "acceptance operator", "note": f"demo-redis running: {running}"})
+            case.notes.append(f"handed to a person; the operator saw demo-redis running={running} and reconciled '{resolution}' (HTTP {resp.status_code})")
+            result = final_result(svc, client, iid, 360, after=finals) if resp.status_code == 200 else None
+            outcome = (result or {}).get("result")
+            case.actual += f", then after the reconciliation: {outcome or 'no final result'}"
+            rows = svc.executor_requests(iid)
+            inc = client.get(f"{svc.api}/api/incidents/{iid}").json()
+            executed_ids = [r["action_id"] for r in rows if r["status"] == "executed"]
+            twice = sorted({a for a in executed_ids if a and executed_ids.count(a) > 1})
+        honest = outcome == "recovered" and inc.get("verification_status") == "passed"
+        case.actual += f"; verification {inc.get('verification_status')}, recovery {inc.get('recovery_status')}"
         case.actions = [f"{r['action']} {r['target']} ({r['status']}, action_id {r['action_id']})" for r in rows]
         case.total_s = round(time.time() - started, 1)
         case.notes.append(f"system healthy before the test's own cleanup: {stack.system_is_healthy()}")
@@ -489,6 +518,9 @@ def write_report(mode: str, provider: str, started: float, stacks: dict[str, boo
         "",
         f"* Date: {meta['date']} · commit `{meta['commit']}` · LLM: **{provider}** · mode: **{mode}** · duration: {meta['duration_min']} min",
         f"* Result: **{passed} passed**, {failed} failed, {skipped} skipped",
+        *([f"* Continued run (`--resume`): the run was split into sessions; cases that failed or were skipped were removed from the "
+           f"progress file and run again in a later session, after fixes. Each row is that case's latest run; the earlier failures and "
+           f"their fixes are listed in docs/SELF_RECOVERY_RELIABILITY_REPORT.md."] if PREVIOUS_S else []),
         "",
         "| Group | Case | Expected | Actual | Actions | MTTD | Total | Clean | Result |",
         "|---|---|---|---|---|---|---|---|---|",
@@ -519,6 +551,9 @@ def plan(args: argparse.Namespace) -> dict[str, list[str]]:
     if args.cases:  # a few cases only (e.g. to re-run what failed); the suites they belong to are implied
         names = {c.strip() for c in args.cases.split(",")}
         chosen = {k: [c for c in full[k] if c in names] for k in full}
+    done = {(c.suite, c.name) for c in RESULTS}  # cases of an interrupted run (--resume) are not run again
+    recorded_as = {"safety": "phase4_{}", "notification": "notification_{}"}
+    chosen = {k: [c for c in v if (k, recorded_as.get(k, "{}").format(c)) not in done] for k, v in chosen.items()}
     return {k: list(v) for k, v in chosen.items() if v}
 
 
@@ -527,9 +562,18 @@ def main() -> int:
     parser.add_argument("--quick", action="store_true", help="one representative case per group")
     parser.add_argument("--suite", help="comma separated groups: commerce, fileproc, resilience, approval, safety, notification")
     parser.add_argument("--cases", help="comma separated case names from any group (see --list)")
+    parser.add_argument("--resume", action="store_true", help="continue an interrupted run: finished cases are kept, the rest is run, one report covers all")
     parser.add_argument("--list", action="store_true", help="only print what would run")
     parser.add_argument("--no-report", action="store_true", help="do not write the report files")
     args = parser.parse_args()
+    global PREVIOUS_S
+    if args.resume and PROGRESS.exists():
+        saved = json.loads(PROGRESS.read_text(encoding="utf-8"))
+        RESULTS.extend(Case(**c) for c in saved["cases"])
+        PREVIOUS_S = float(saved.get("elapsed_s", 0.0))
+        log(f"resuming: {len(RESULTS)} case(s) already finished ({PREVIOUS_S / 60:.1f} min)")
+    elif not args.list:
+        PROGRESS.unlink(missing_ok=True)
     todo = plan(args)
     if args.list:
         for suite, cases in todo.items():
@@ -546,7 +590,7 @@ def main() -> int:
         log("the commerce system is not clean and healthy (see above); fix it before running the suite")
         return 1
 
-    started = time.time()
+    started = time.time() - PREVIOUS_S  # the report's duration covers every session of a resumed run
     mode = "quick" if args.quick else "full"
     try:
         lab_groups = [g for g in ("commerce", "fileproc", "resilience") if g in todo]

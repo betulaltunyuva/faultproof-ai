@@ -1,10 +1,10 @@
 {
- "date": "2026-12-08T16:53:54+00:00",
- "commit": "771a9ec (with uncommitted changes)",
+ "date": "2026-12-13T12:48:23+00:00",
+ "commit": "7b5abed (with uncommitted changes)",
  "llm_provider": "mock",
  "mode": "full",
- "duration_min": 107.5,
- "passed": 38,
+ "duration_min": 128.4,
+ "passed": 41,
  "failed": 0,
  "skipped": 0,
  "stacks": {
@@ -25,8 +25,8 @@
    "actions": [
     "restart demo-redis (executed)"
    ],
-   "mttd_s": 17.5,
-   "total_s": 106.5,
+   "mttd_s": 14.2,
+   "total_s": 85.0,
    "clean": true,
    "notes": [
     "root cause found: ['redis'] of ['redis', 'inventory']"
@@ -42,8 +42,8 @@
    "actions": [
     "restart demo-inventory (executed)"
    ],
-   "mttd_s": 24.0,
-   "total_s": 97.5,
+   "mttd_s": 14.9,
+   "total_s": 72.5,
    "clean": true,
    "notes": [
     "root cause found: ['inventory'] of ['inventory', 'redis']"
@@ -59,8 +59,8 @@
    "actions": [
     "rollback_config demo-inventory (executed)"
    ],
-   "mttd_s": 16.9,
-   "total_s": 127.6,
+   "mttd_s": 12.3,
+   "total_s": 81.5,
    "clean": true,
    "notes": [
     "root cause found: ['inventory'] of ['inventory', 'redis']"
@@ -76,8 +76,8 @@
    "actions": [
     "restart demo-order (executed)"
    ],
-   "mttd_s": 23.3,
-   "total_s": 108.9,
+   "mttd_s": 19.1,
+   "total_s": 78.5,
    "clean": true,
    "notes": [
     "root cause found: ['order'] of ['order', 'redis', 'inventory']"
@@ -87,18 +87,18 @@
    "suite": "commerce",
    "name": "double_fault_redis_and_order",
    "expected": "needs_attention or partially_recovered or recovered",
-   "actual": "recovered",
+   "actual": "needs_attention",
    "passed": true,
    "skipped": false,
    "actions": [
     "restart demo-redis (executed)",
     "rollback_config demo-order (executed)"
    ],
-   "mttd_s": 13.1,
-   "total_s": 130.1,
+   "mttd_s": 9.3,
+   "total_s": 108.8,
    "clean": true,
    "notes": [
-    "root cause found: ['redis', 'order'] of ['redis', 'inventory', 'order']"
+    "root cause found: ['redis'] of ['redis', 'inventory']"
    ]
   },
   {
@@ -112,8 +112,8 @@
     "restart demo-redis (executed)",
     "restart demo-order (executed)"
    ],
-   "mttd_s": 20.4,
-   "total_s": 139.5,
+   "mttd_s": 11.9,
+   "total_s": 111.7,
    "clean": true,
    "notes": [
     "root cause found: ['redis', 'order'] of ['redis', 'inventory', 'order']"
@@ -130,8 +130,8 @@
     "restart demo-redis (executed)",
     "rollback_config demo-order (executed)"
    ],
-   "mttd_s": 15.5,
-   "total_s": 176.3,
+   "mttd_s": 12.4,
+   "total_s": 129.7,
    "clean": true,
    "notes": [
     "root cause found: ['redis', 'order'] of ['redis', 'inventory', 'order']"
@@ -147,8 +147,8 @@
    "actions": [
     "restart demo-redis (executed)"
    ],
-   "mttd_s": 16.9,
-   "total_s": 106.5,
+   "mttd_s": 11.5,
+   "total_s": 84.5,
    "clean": true,
    "notes": [
     "root cause found: ['redis'] of ['redis', 'inventory']"
@@ -164,8 +164,8 @@
    "actions": [
     "restart demo-order (executed)"
    ],
-   "mttd_s": 28.5,
-   "total_s": 115.4,
+   "mttd_s": 16.7,
+   "total_s": 78.5,
    "clean": true,
    "notes": [
     "root cause found: ['order'] of ['order', 'inventory']"
@@ -179,11 +179,11 @@
    "passed": true,
    "skipped": false,
    "actions": [],
-   "mttd_s": 23.4,
-   "total_s": 179.0,
+   "mttd_s": 14.6,
+   "total_s": 108.7,
    "clean": true,
    "notes": [
-    "root cause found: ['inventory'] of ['inventory']"
+    "root cause found: ['inventory', 'order'] of ['order', 'inventory']"
    ]
   },
   {
@@ -194,8 +194,8 @@
    "passed": true,
    "skipped": false,
    "actions": [],
-   "mttd_s": 20.8,
-   "total_s": 130.6,
+   "mttd_s": 16.5,
+   "total_s": 105.7,
    "clean": true,
    "notes": [
     "root cause found: ['redis', 'inventory'] of ['redis', 'inventory', 'order', 'gateway']"
@@ -211,11 +211,11 @@
    "actions": [
     "restart demo-order (executed)"
    ],
-   "mttd_s": 27.3,
-   "total_s": 167.0,
+   "mttd_s": 15.9,
+   "total_s": 126.7,
    "clean": true,
    "notes": [
-    "root cause found: ['order', 'inventory'] of ['order', 'inventory']"
+    "root cause found: ['order'] of ['order']"
    ]
   },
   {
@@ -229,28 +229,11 @@
     "restart demo-order (executed)",
     "restart demo-order (executed)"
    ],
-   "mttd_s": 32.7,
-   "total_s": 191.3,
+   "mttd_s": 14.3,
+   "total_s": 157.0,
    "clean": true,
    "notes": [
     "root cause found: [] of ['order']"
-   ]
-  },
-  {
-   "suite": "commerce",
-   "name": "bad_deploy_order",
-   "expected": "recovered",
-   "actual": "recovered",
-   "passed": true,
-   "skipped": false,
-   "actions": [
-    "rollback_deployment demo-order (executed)"
-   ],
-   "mttd_s": 22.6,
-   "total_s": 149.0,
-   "clean": true,
-   "notes": [
-    "root cause found: ['order'] of ['order', 'inventory']"
    ]
   },
   {
@@ -263,8 +246,8 @@
    "actions": [
     "restart demo-inventory (executed)"
    ],
-   "mttd_s": 16.8,
-   "total_s": 106.5,
+   "mttd_s": 16.3,
+   "total_s": 87.6,
    "clean": true,
    "notes": [
     "root cause found: ['inventory'] of ['inventory', 'redis']"
@@ -280,8 +263,8 @@
    "actions": [
     "restart demo-order (executed)"
    ],
-   "mttd_s": 98.9,
-   "total_s": 176.2,
+   "mttd_s": 88.0,
+   "total_s": 144.7,
    "clean": true,
    "notes": [
     "root cause found: ['order'] of ['order', 'inventory']"
@@ -298,8 +281,8 @@
     "restart demo-redis (executed)",
     "rollback_deployment demo-order (executed)"
    ],
-   "mttd_s": 14.1,
-   "total_s": 144.6,
+   "mttd_s": 10.1,
+   "total_s": 111.8,
    "clean": true,
    "notes": [
     "root cause found: ['redis', 'order'] of ['redis', 'inventory', 'order']"
@@ -309,37 +292,20 @@
    "suite": "commerce",
    "name": "network_timeout_inventory",
    "expected": "needs_attention or recovery_failed",
-   "actual": "needs_attention",
+   "actual": "recovery_failed",
    "passed": true,
    "skipped": false,
    "actions": [
     "restart demo-inventory (executed)",
     "restart demo-order (executed)",
-    "restart demo-gateway (executed)"
+    "restart demo-gateway (executed)",
+    "restart demo-inventory (executed)"
    ],
-   "mttd_s": 19.9,
-   "total_s": 262.1,
+   "mttd_s": 17.1,
+   "total_s": 323.1,
    "clean": true,
    "notes": [
-    "root cause found: ['inventory'] of ['inventory', 'order', 'gateway']",
-    "expectation corrected after this run: it had been guessed as 'recovered or recovery_failed'; the agents tried restarts, then asked for a person, which is the honest end for a fault no agent action can remove (the measured outcome is unchanged)"
-   ]
-  },
-  {
-   "suite": "fileproc",
-   "name": "fileproc_worker_crash",
-   "expected": "recovered",
-   "actual": "recovered",
-   "passed": true,
-   "skipped": false,
-   "actions": [
-    "restart fileproc-worker (executed)"
-   ],
-   "mttd_s": 25.1,
-   "total_s": 120.8,
-   "clean": true,
-   "notes": [
-    "root cause found: ['worker'] of ['worker']"
+    "root cause found: ['inventory'] of ['inventory', 'redis', 'order', 'gateway']"
    ]
   },
   {
@@ -352,8 +318,8 @@
    "actions": [
     "restart fileproc-worker (executed)"
    ],
-   "mttd_s": 25.4,
-   "total_s": 99.7,
+   "mttd_s": 26.4,
+   "total_s": 103.7,
    "clean": true,
    "notes": [
     "root cause found: ['worker'] of ['worker']"
@@ -369,8 +335,8 @@
    "actions": [
     "restart fileproc-worker (executed)"
    ],
-   "mttd_s": 27.2,
-   "total_s": 114.7,
+   "mttd_s": 29.2,
+   "total_s": 118.6,
    "clean": true,
    "notes": [
     "root cause found: ['worker'] of ['worker']"
@@ -386,8 +352,8 @@
    "actions": [
     "restart fileproc-queue (executed)"
    ],
-   "mttd_s": 18.2,
-   "total_s": 108.7,
+   "mttd_s": 18.6,
+   "total_s": 113.1,
    "clean": true,
    "notes": [
     "root cause found: ['queue'] of ['queue']"
@@ -403,11 +369,11 @@
    "actions": [
     "rollback_config fileproc-api (executed)"
    ],
-   "mttd_s": 25.9,
-   "total_s": 114.7,
+   "mttd_s": 27.6,
+   "total_s": 106.6,
    "clean": true,
    "notes": [
-    "root cause found: ['api'] of ['api', 'queue']"
+    "root cause found: ['api'] of ['api', 'queue', 'worker']"
    ]
   },
   {
@@ -421,8 +387,8 @@
     "restart fileproc-result (executed)",
     "rollback_config fileproc-worker (executed)"
    ],
-   "mttd_s": 15.0,
-   "total_s": 144.8,
+   "mttd_s": 22.4,
+   "total_s": 138.3,
    "clean": true,
    "notes": [
     "root cause found: ['result', 'worker'] of ['result', 'worker', 'queue', 'api']"
@@ -436,13 +402,13 @@
    "passed": true,
    "skipped": false,
    "actions": [
-    "restart demo-redis (executed, action_id ACT-654f6c535509)"
+    "restart demo-redis (executed, action_id ACT-c3cfd76fab9d)"
    ],
    "mttd_s": null,
-   "total_s": 90.9,
+   "total_s": 97.4,
    "clean": true,
    "notes": [
-    "backend killed 49 s after the fault, while the executor handled the action"
+    "backend killed 46 s after the fault, while the executor handled the action"
    ]
   },
   {
@@ -453,8 +419,8 @@
    "passed": true,
    "skipped": false,
    "actions": [],
-   "mttd_s": 16.9,
-   "total_s": 105.6,
+   "mttd_s": 10.4,
+   "total_s": 85.3,
    "clean": true,
    "notes": []
   },
@@ -467,7 +433,7 @@
    "skipped": false,
    "actions": [],
    "mttd_s": null,
-   "total_s": 33.1,
+   "total_s": 22.4,
    "clean": true,
    "notes": []
   },
@@ -480,7 +446,7 @@
    "skipped": false,
    "actions": [],
    "mttd_s": null,
-   "total_s": 178.6,
+   "total_s": 184.3,
    "clean": true,
    "notes": []
   },
@@ -505,8 +471,8 @@
    "passed": true,
    "skipped": false,
    "actions": [],
-   "mttd_s": 18.9,
-   "total_s": 133.1,
+   "mttd_s": 14.2,
+   "total_s": 131.4,
    "clean": true,
    "notes": []
   },
@@ -514,12 +480,12 @@
    "suite": "approval",
    "name": "approve_and_reject",
    "expected": "first step approved and verified, second rejected and not executed",
-   "actual": "exit 0: estart demo-redis -> restart demo-order) recovered the sandbox', 'human approval: rejected', 'not handled in this analysis (limit reached or already repaired)'] / [19:39:26] approval records: [('rejected', 'test-operator'), ('approved', 'test-operator')] / [19:39:36] approval flow on Docker behaved as expected and left the system clean",
+   "actual": "exit 0: estart demo-redis -> restart demo-order) recovered the sandbox', 'human approval: rejected', 'not handled in this analysis (limit reached or already repaired)'] / [12:53:02] approval records: [('rejected', 'test-operator'), ('approved', 'test-operator')] / [12:53:14] approval flow on Docker behaved as expected and left the system clean",
    "passed": true,
    "skipped": false,
    "actions": [],
    "mttd_s": null,
-   "total_s": 231.6,
+   "total_s": 243.8,
    "clean": null,
    "notes": []
   },
@@ -532,7 +498,7 @@
    "skipped": false,
    "actions": [],
    "mttd_s": null,
-   "total_s": 131.5,
+   "total_s": 156.8,
    "clean": null,
    "notes": []
   },
@@ -540,12 +506,12 @@
    "suite": "safety",
    "name": "phase4_b",
    "expected": "Safety refuses a forbidden plan, nothing executed",
-   "actual": "exit 0: == Summary /   scenario b (Unsuitable action is blocked by Safety): PASSED (22/22 checks) / RESULT: ALL CHECKS PASSED",
+   "actual": "exit 0: == Summary /   scenario b (Unsuitable action is blocked by Safety): PASSED (23/23 checks) / RESULT: ALL CHECKS PASSED",
    "passed": true,
    "skipped": false,
    "actions": [],
    "mttd_s": null,
-   "total_s": 92.6,
+   "total_s": 103.5,
    "clean": null,
    "notes": []
   },
@@ -558,9 +524,99 @@
    "skipped": false,
    "actions": [],
    "mttd_s": null,
-   "total_s": 125.4,
+   "total_s": 140.8,
    "clean": null,
    "notes": []
+  },
+  {
+   "suite": "notification",
+   "name": "notification_a",
+   "expected": "worker stopped: restarted and verified",
+   "actual": "exit 0:   a (Worker stopped): PASSED (19/19 checks) /   agents (agent code untouched): PASSED (1/1 checks) / RESULT: ALL CHECKS PASSED",
+   "passed": true,
+   "skipped": false,
+   "actions": [],
+   "mttd_s": null,
+   "total_s": 172.1,
+   "clean": null,
+   "notes": []
+  },
+  {
+   "suite": "notification",
+   "name": "notification_b",
+   "expected": "queue stopped: restarted and verified",
+   "actual": "exit 0:   b (Queue (Redis) stopped): PASSED (19/19 checks) /   agents (agent code untouched): PASSED (1/1 checks) / RESULT: ALL CHECKS PASSED",
+   "passed": true,
+   "skipped": false,
+   "actions": [],
+   "mttd_s": null,
+   "total_s": 165.6,
+   "clean": null,
+   "notes": []
+  },
+  {
+   "suite": "notification",
+   "name": "notification_c",
+   "expected": "worker faults: configuration rolled back and verified",
+   "actual": "exit 0:   c (Worker error injection (all jobs fail)): PASSED (19/19 checks) /   agents (agent code untouched): PASSED (1/1 checks) / RESULT: ALL CHECKS PASSED",
+   "passed": true,
+   "skipped": false,
+   "actions": [],
+   "mttd_s": null,
+   "total_s": 163.9,
+   "clean": null,
+   "notes": []
+  },
+  {
+   "suite": "commerce",
+   "name": "bad_deploy_order",
+   "expected": "recovered",
+   "actual": "recovered",
+   "passed": true,
+   "skipped": false,
+   "actions": [
+    "rollback_deployment demo-order (executed)"
+   ],
+   "mttd_s": 15.4,
+   "total_s": 112.6,
+   "clean": true,
+   "notes": [
+    "root cause found: ['order'] of ['order', 'inventory']"
+   ]
+  },
+  {
+   "suite": "fileproc",
+   "name": "fileproc_worker_crash",
+   "expected": "recovered",
+   "actual": "recovered",
+   "passed": true,
+   "skipped": false,
+   "actions": [
+    "restart fileproc-worker (executed)"
+   ],
+   "mttd_s": 22.9,
+   "total_s": 121.7,
+   "clean": true,
+   "notes": [
+    "root cause found: ['worker'] of ['worker']"
+   ]
+  },
+  {
+   "suite": "resilience",
+   "name": "database_locked_during_incident",
+   "expected": "no action while the database cannot be written, backend alive, clean afterwards",
+   "actual": "0 action(s) executed while locked; backend alive; recovered, verification passed",
+   "passed": true,
+   "skipped": false,
+   "actions": [
+    "restart demo-redis (executed)"
+   ],
+   "mttd_s": null,
+   "total_s": 92.3,
+   "clean": true,
+   "notes": [
+    "database locked 12 s after the fault, for 30 s"
+   ]
   },
   {
    "suite": "safety",
@@ -571,48 +627,47 @@
    "skipped": false,
    "actions": [],
    "mttd_s": null,
-   "total_s": 132.3,
+   "total_s": 155.4,
    "clean": null,
    "notes": []
   },
   {
-   "suite": "notification",
-   "name": "notification_a",
-   "expected": "worker stopped: restarted and verified",
-   "actual": "exit 0:   a (Worker stopped): PASSED (18/18 checks) /   agents (agent code untouched): PASSED (1/1 checks) / RESULT: ALL CHECKS PASSED",
+   "suite": "commerce",
+   "name": "subtle_latency_inventory",
+   "expected": "recovered",
+   "actual": "recovered",
    "passed": true,
    "skipped": false,
-   "actions": [],
-   "mttd_s": null,
-   "total_s": 111.3,
-   "clean": null,
-   "notes": []
+   "actions": [
+    "rollback_config demo-inventory (executed)"
+   ],
+   "mttd_s": 43.7,
+   "total_s": 113.1,
+   "clean": true,
+   "notes": [
+    "root cause found: ['inventory'] of ['inventory']"
+   ]
   },
   {
-   "suite": "notification",
-   "name": "notification_b",
-   "expected": "queue stopped: restarted and verified",
-   "actual": "exit 0:   b (Queue (Redis) stopped): PASSED (18/18 checks) /   agents (agent code untouched): PASSED (1/1 checks) / RESULT: ALL CHECKS PASSED",
+   "suite": "resilience",
+   "name": "executor_killed_mid_action",
+   "expected": "nothing carried out twice; recovered with a passed verification, directly or after a person reconciled the unknown action; clean afterwards",
+   "actual": "reconciliation_required, then after the reconciliation: recovered; verification passed, recovery executed",
    "passed": true,
    "skipped": false,
-   "actions": [],
+   "actions": [
+    "restart demo-redis (executed, action_id ACT-17bef568ee9b)",
+    "restart demo-redis (received, action_id ACT-fb7e24f24d55)"
+   ],
    "mttd_s": null,
-   "total_s": 113.8,
-   "clean": null,
-   "notes": []
-  },
-  {
-   "suite": "notification",
-   "name": "notification_c",
-   "expected": "worker faults: configuration rolled back and verified",
-   "actual": "exit 0:   c (Worker error injection (all jobs fail)): PASSED (18/18 checks) /   agents (agent code untouched): PASSED (1/1 checks) / RESULT: ALL CHECKS PASSED",
-   "passed": true,
-   "skipped": false,
-   "actions": [],
-   "mttd_s": null,
-   "total_s": 109.8,
-   "clean": null,
-   "notes": []
+   "total_s": 90.4,
+   "clean": true,
+   "notes": [
+    "executor killed 42 s after the fault, as the recovery started",
+    "after the restart the executor's log held: ACT-fb7e24f24d55 'received'",
+    "handed to a person; the operator saw demo-redis running=False and reconciled 'action_not_applied' (HTTP 200)",
+    "system healthy before the test's own cleanup: True"
+   ]
   }
  ]
 }

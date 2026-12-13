@@ -137,3 +137,26 @@ gördüğü için (servisler ısınıyordu) çok-arızalı yeniden analiz turu b
 önceki doğrulanmış onarımı "failed" yapmaz; başarısız bir onarım ise önceki bir başarının arkasına saklanmaz
 (`multi_fault_nodes.py`, test: `test_a_round_that_carries_nothing_out_does_not_turn_an_earlier_repair_into_failed`, düzeltme olmadan
 başarısız olduğu doğrulandı).
+
+## Güncelleme 2026-12-13: tam gerçek Docker kabul koşusu ve bulduğu dört hata
+
+`scripts/acceptance.py` (41 durum, gerçek Docker, gerçek executor, mock LLM) baştan sona çalıştırıldı: ilk geçişte 37 PASS, 3 FAIL,
+1 SKIP (108 dk). Betik artık `--resume` ile kesintiden sonra kaldığı yerden devam edebiliyor (dizüstü bilgisayar oturumları için);
+başarısız ve atlanan durumlar düzeltmelerden sonra yeniden çalıştırıldı. Son durum: **41/41 PASS** (`docs/ACCEPTANCE_REPORT.md`).
+Bulunan ve düzeltilen hatalar:
+
+| Durum | Neden | Düzeltme | Test |
+|---|---|---|---|
+| `fileproc_worker_crash` (blocked_by_safety) | Çökmüş worker istek almadığı için hata oranı %0 görünüyordu; kanıt tutarlılık kontrolü bunu "metrikler sağlıklı" sayıp teşhisi "kesin değil" yaptı, Safety onarımı durdurdu. | `security/integrity.py`: durmuş/eksik konteyner veya ölçülmüş arka plan iş koşulu (durmuş worker, ulaşılamayan kuyruk) "sağlıklı değil" sayılır. | `test_a_stopped_container_or_worker_is_not_healthy_although_its_error_rate_reads_zero` (düzeltmesiz başarısız) |
+| `executor_killed_mid_action` (insan uzlaştırmasından sonra yine "reconciliation_required") | Executor cevap vermeden öldüğünde çalıştırma `recovery` çıkışında "uzlaştırma gerekli" durumuyla kontrol noktası yazıyordu. Bir insan "uygulanmadı" dedikten sonra devam eden çalıştırma bu eski durumu okuyup hemen bitiyor ve yine insana soruyordu: onarım hiç ilerleyemiyordu. | `agents/durable_nodes.py`: eylem artık çözülmüşse (insan ya da executor denetim kaydı), çalıştırma o cevaptan devam eder: "uygulandı" → doğrulama (tekrar yok), "uygulanmadı" → Safety yeniden değerlendirir. Kabul betiği bir operatörün yapacağını yapar (konteynere bakar, `POST /api/orchestration/runs/{run}/reconcile`). | İki yeni test `test_crash_proof.py` (ikisi de düzeltmesiz başarısız). Gerçek Docker: insan "uygulanmadı" dedi, yeni bir eylem kimliğiyle Redis onarıldı, doğrulama geçti, hiçbir eylem iki kez yapılmadı. |
+| `bad_deploy_order` (needs_attention) | Demo inventory servisinin `/health` Redis havuzu 2 bağlantılık ve beklemeyen türdeydi: aynı anda gelen sağlık sorgularında "Too many connections" verip bir anlığına "unhealthy" görünüyordu. Simülasyon gerçek durumu tam o anda okudu, sandbox'ta yeniden üretemediği bu "arıza" yüzünden (doğru biçimde) otomatik eylemden kaçındı. | `demo-apps/commerce/inventory-service/app.py`: bekleyen (`BlockingConnectionPool`, en çok 4) havuz. | Konteyner içinde 12 eşzamanlı ping: eski ayar 10 hata ("Too many connections"), yeni ayar 0. Gerçek `/health` üzerinden 60/60 HTTP 200. |
+| `database_locked_during_incident` (kurtarılamadı) | Bir önceki durumun (executor öldürme) çözülmemiş eylemi demo-redis üzerindeki kilidi tutuyordu; tasarım gereği o servis için yeni eylem reddedildi. Ürün hatası değil, testler arası sızıntı. | Kabul betiğinde operatör uzlaştırması (yukarıda). | Yeniden koşu: kilit boyunca 0 eylem, kilit kalkınca kurtarıldı ve doğrulandı. |
+
+Diğer notlar:
+- `phase4_d` bir kez "sağlıklıyken olay açılmamalı" kontrolünde başarısız oldu (12/13), yeniden koşuda 13/13 geçti. Neden kesin
+  bulunamadı (daha önce soğuk yığında da görülmüştü); test artık ısınma sırasında açılan bir olayın belirtilerini yazdırır.
+- `subtle_latency_inventory` Docker yeni başlatıldığında atlanır: öğrenen dedektörün inventory için en az 60 sağlıklı örneği yoktur.
+  Veri biriktikten sonra geçti (+250 ms yakalandı, yapılandırma geri alındı).
+- Veritabanı kilitliyken onay listesi uç noktası ve tahmin döngüsü günlüğe "database is locked" yazar; backend çökmez.
+- Çok-arızalı yolda (`multi_execute`) insan uzlaştırmasından sonra devam bu güncellemede ayrıca test edilmedi; düzeltme tek eylemli
+  yolun `recovery` aşamasına aittir.

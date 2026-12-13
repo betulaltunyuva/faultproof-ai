@@ -157,3 +157,22 @@ def test_a_service_outside_its_learned_normal_does_not_contradict_the_diagnosis(
     learned = Evidence(id="metric:worker:learned_anomaly", kind="metric", service="worker", refers_to=["worker"],
                        summary="outside its learned normal: p95 latency 290 ms (usual 40 ms)")
     assert not any("is named a cause" in c for c in find_conflicts(system, [*measured, learned], cand))
+
+
+def test_a_stopped_container_or_worker_is_not_healthy_although_its_error_rate_reads_zero() -> None:
+    """Found on the live system (fileproc_worker_crash): a crashed worker serves nothing, so its 5xx rate reads 0 %. The conflict check
+    called the diagnosis "contradicted by measurements", it became inconclusive and Safety stopped the repair."""
+    from app.schemas.analysis import DiagnosisCandidate, Evidence
+    from app.security.integrity import find_conflicts
+
+    system = fast_system()
+    cand = [DiagnosisCandidate(service="worker", reason="r", evidence_ids=["metric:worker:error_rate"], confidence=0.8)]
+    quiet = [Evidence(id="metric:worker:p95_latency_s", kind="metric", service="worker", summary="p95 0.01s", value=0.01),
+             Evidence(id="metric:worker:error_rate", kind="metric", service="worker", summary="5xx 0%", value=0.0)]
+    assert any("'worker' is named a cause" in c for c in find_conflicts(system, quiet, cand))  # quiet metrics alone still contradict
+    stopped = Evidence(id="container:worker:not_running", kind="container", service="worker", refers_to=["worker"], summary="container exists but is not running")
+    assert not any("is named a cause" in c for c in find_conflicts(system, [*quiet, stopped], cand))
+    async_down = Evidence(id="metric:worker:async:worker_stopped", kind="metric", service="worker", summary="worker 'worker' is not running")
+    assert not any("is named a cause" in c for c in find_conflicts(system, [*quiet, async_down], cand))
+    other = Evidence(id="container:api:not_running", kind="container", service="api", refers_to=["api"], summary="container exists but is not running")
+    assert any("'worker' is named a cause" in c for c in find_conflicts(system, [*quiet, other], cand))  # another service's state proves nothing about worker

@@ -311,6 +311,67 @@ async def test_an_unknown_outcome_followed_by_a_healthy_system_is_closed_but_fla
     assert "closed by reconciliation" in run_of(rig).note
 
 
+
+class LostAnswerExecutor(CrashingExecutor):
+    """The request is sent and the answer is lost (the executor died mid-call); afterwards nobody can say what happened. ``applied``:
+    whether the executor really carried the action out before it died."""
+
+    def __init__(self, inner: ExecutorClient, applied: bool) -> None:
+        super().__init__(inner, "lost_answer")
+        self.applied = applied
+
+    async def execute(self, action: str, target: str | None, incident_id: str, action_id: str | None = None, grant: str | None = None) -> ExecutorResult:
+        self.sent.append(action_id)
+        if self.applied:
+            await self.inner.execute(action, target, incident_id, action_id, grant=grant)
+        raise ExecutorUnavailable("ReadError: the executor closed the connection")
+
+    async def action_status(self, action_id: str):  # type: ignore[no-untyped-def]
+        raise ExecutorUnavailable("executor is down")
+
+
+def person_reconciles(rig: Rig, resolution: str) -> str:
+    """What POST /api/orchestration/runs/{run}/reconcile does: the unknown action gets the person's answer, the hold is released."""
+    store = DurabilityStore(rig.repo.db_path)
+    run = run_of(rig)
+    assert run.status == "reconciliation_required"
+    (action,) = store.unresolved_actions(rig.incident.incident_id)
+    store.finish_action(action.action_id, "executed" if resolution == "action_applied" else "not_applied", f"reconciled by a person: {resolution}")
+    assert store.release_hold(run.run_id)
+    return action.action_id
+
+
+async def test_after_a_person_says_the_unknown_action_did_not_happen_the_resumed_run_repairs_the_system(tmp_path: Path) -> None:
+    """Found on the live system (executor_killed_mid_action): the answer was lost in the SAME process, the run stopped at the exit of
+    'recovery' with "reconciliation required". After a person's reconciliation the resumed run read that stale checkpoint, ended at
+    once and asked the person again: the repair could never go on."""
+    rig = Rig(tmp_path, durable(make_system()))
+    lost = LostAnswerExecutor(rig.executor, applied=False)
+    outcome = await build(rig, Orchestrator, lost).analyze(rig.incident.incident_id)
+    assert outcome.status == "reconciliation_required" and rig.docker.restarted == []
+    first_id = person_reconciles(rig, "action_not_applied")
+    await asyncio.sleep(LEASE_S * 2)
+    outcome = await build(rig).analyze(rig.incident.incident_id)
+    store = DurabilityStore(rig.repo.db_path)
+    assert outcome.status == "recovered" and run_of(rig).status == "recovered"
+    assert rig.docker.restarted == ["fake-db"]  # the repair is carried out now, once
+    statuses = {a.action_id: a.status for a in store.list_actions(rig.incident.incident_id)}
+    assert statuses[first_id] == "not_applied" and sorted(statuses.values()) == ["executed", "not_applied"]  # a NEW action id did it
+
+
+async def test_after_a_person_says_the_unknown_action_did_happen_it_is_verified_and_never_repeated(tmp_path: Path) -> None:
+    rig = Rig(tmp_path, durable(make_system(), reconcile_unknown="hold"))
+    lost = LostAnswerExecutor(rig.executor, applied=True)
+    outcome = await build(rig, Orchestrator, lost).analyze(rig.incident.incident_id)
+    assert outcome.status == "reconciliation_required" and rig.docker.restarted == ["fake-db"]  # it did happen; the backend cannot know
+    person_reconciles(rig, "action_applied")
+    await asyncio.sleep(LEASE_S * 2)
+    outcome = await build(rig).analyze(rig.incident.incident_id)
+    assert outcome.status == "recovered" and run_of(rig).status == "recovered"
+    assert rig.docker.restarted == ["fake-db"]  # straight to verification: NOT restarted a second time
+    assert [a.status for a in DurabilityStore(rig.repo.db_path).list_actions(rig.incident.incident_id)] == ["executed"]
+
+
 # --- idempotency and concurrency ------------------------------------------------------------
 
 

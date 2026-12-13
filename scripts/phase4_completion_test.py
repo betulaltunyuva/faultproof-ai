@@ -245,7 +245,10 @@ def run_scenario(key: str, provider: str, executor_ok: bool) -> None:
             if not check(bool(wait_until(lambda: http_ok(f"{API}/api/health"), 30)), "backend started"):
                 return
             time.sleep(WARMUP_S)
-            check(api("/api/incidents", system_id=SYSTEM_ID) == [], "no incident while everything is healthy")
+            early = api("/api/incidents", system_id=SYSTEM_ID)
+            if not check(early == [], "no incident while everything is healthy"):
+                for inc in early:  # say what opened it: a failed check must be diagnosable from this output alone
+                    print(f"      opened during warm-up: {inc['incident_id']} services={inc['affected_services']} symptoms={str(inc.get('symptoms'))[:600]}", flush=True)
 
             print("  -- stopping demo-redis", flush=True)
             docker("stop", "demo-redis")

@@ -127,9 +127,13 @@ def find_conflicts(system: SystemConfig, evidence: list[Evidence], candidates: l
     # A service the learned detector judges outside its learned normal is not healthy, although it is below the static thresholds. Found on
     # the live system: a +250 ms fault was called "contradicted by measurements", the diagnosis became inconclusive and Safety stopped the repair.
     learned_anomalous = {e.service for e in evidence if e.kind == "metric" and e.id.endswith(":learned_anomaly")}
+    # A stopped, missing or OOM-killed container, or a measured background-work condition (a stopped or stalled worker, an unreachable
+    # queue), is a measurement that the service is NOT healthy. A stopped worker serves no requests, so its error rate reads 0 %: found
+    # on the live system, a crashed worker was called "contradicted by measurements" and Safety stopped the restart.
+    measured_down = {e.service for e in evidence if e.kind == "container"} | {e.service for e in evidence if e.kind == "metric" and ":async:" in e.id}
 
     def metrics_healthy(service: str) -> bool | None:
-        if service in learned_anomalous:
+        if service in learned_anomalous or service in measured_down:
             return False
         rate, p95 = metrics.get((service, "error_rate")), metrics.get((service, "p95_latency_s"))
         if rate is None and p95 is None:

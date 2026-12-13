@@ -152,7 +152,7 @@ An incident can hold **several independent root causes** ("faults"). `analysis.m
 |---|---|---|---|
 | Chaos Lab | ✅ outcomes, cleanup, conflicts, auth/origin | ✅ Redis down, inventory errors/latency, double fault, Toxiproxy network latency, via the dashboard API | not run |
 | Hypothesis testing | ✅ re-ranking, tests, inconclusive | ✅ ≥2 hypotheses and read-only tests on every real incident | not run |
-| Risk and approval | ✅ levels, approve/reject/expire, exactly-once | ✅ acceptance suite ([ACCEPTANCE_REPORT.md](ACCEPTANCE_REPORT.md), 2026-12-08): a request that expires (nothing executed), one step approved and verified while the next is rejected and not executed, and the HIGH-risk queue restart of the file-processing system approved by a scripted operator, then executed and verified | not run |
+| Risk and approval | ✅ levels, approve/reject/expire, exactly-once | ✅ acceptance suite ([ACCEPTANCE_REPORT.md](ACCEPTANCE_REPORT.md), 41/41 on 2026-12-13): a request that expires (nothing executed), one step approved and verified while the next is rejected and not executed, and the HIGH-risk queue restart of the file-processing system approved by a scripted operator, then executed and verified | not run |
 | Tracing | ✅ Jaeger JSON, evidence, API | ✅ real traces gateway → order → inventory → Redis, used as evidence | n/a |
 | Incident memory | ✅ | ✅ a second incident found the first as *PRIOR* evidence | not run |
 | Ablation | ✅ plan, graph RCA, reports | ✅ 31 runs, 1 repetition, 2026-12-12 (§6): the baseline claimed 4 recoveries that did not happen; graph RCA and the agents 0; no supported difference between graph RCA and the agents with a mock | not run |
