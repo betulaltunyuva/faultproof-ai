@@ -1,0 +1,292 @@
+{
+ "incident_id": "INC-004",
+ "system_id": "commerce-demo",
+ "detected_at": "2026-12-13T13:30:30.906+00:00",
+ "validation": 1,
+ "names": [
+  "inventory",
+  "redis"
+ ],
+ "llm_conf": {
+  "inventory": 0.8
+ },
+ "affected": [
+  "gateway",
+  "inventory",
+  "order"
+ ],
+ "origins": [
+  "inventory",
+  "redis"
+ ],
+ "evidence": [
+  {
+   "id": "inventory-LOG-2296",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "WARNING chaos_enabled",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T13:29:47.231+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:error_rate",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "5xx error rate 0% over 30s (0/156 requests)",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:gateway:p95_latency_s",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "p95 latency 0.49s over 30s",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": 0.4875
+  },
+  {
+   "id": "metric:order:error_rate",
+   "kind": "metric",
+   "service": "order",
+   "summary": "5xx error rate 0% over 30s (0/157 requests)",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:order:p95_latency_s",
+   "kind": "metric",
+   "service": "order",
+   "summary": "p95 latency 0.49s over 30s",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": 0.48749999999999993
+  },
+  {
+   "id": "metric:inventory:error_rate",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "5xx error rate 0% over 30s (0/157 requests)",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:inventory:p95_latency_s",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "p95 latency 0.49s over 30s",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": 0.48749999999999993
+  },
+  {
+   "id": "metric:inventory:learned_anomaly",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "outside its learned normal (learned from this system's own healthy history): p95 latency 487 ms (usual 5 ms, normal up to 5 ms at this load); at 5.2/s",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:order:learned_anomaly",
+   "kind": "metric",
+   "service": "order",
+   "summary": "outside its learned normal (learned from this system's own healthy history): p95 latency 487 ms (usual 18 ms, normal up to 50 ms at this load); at 5.2/s",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:learned_anomaly",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "outside its learned normal (learned from this system's own healthy history): p95 latency 488 ms (usual 24 ms, normal up to 26 ms at this load); at 5.2/s",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "trace:911d55f0298f8f2d",
+   "kind": "trace",
+   "service": "gateway",
+   "summary": "trace 911d55f0 gateway > order > inventory (278 ms, 7 spans): no error; slowest span POST /checkout in 'gateway' took 277.96 ms",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:30:26.961+00:00",
+   "trust": "untrusted",
+   "origin": "jaeger",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-003",
+   "kind": "memory",
+   "service": "inventory",
+   "summary": "PRIOR (not proof): similar incident INC-003, similarity 1.00 (affected: gateway/inventory/order, error_kinds: chaos_enabled/high_latency/http_5xx); root cause 'inventory' (confirmed by a verified recovery); outcome recovered.",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-002",
+   "kind": "memory",
+   "service": "inventory",
+   "summary": "PRIOR (not proof): similar incident INC-002, similarity 0.45 (affected: gateway/inventory/order, error_kinds: high_latency/http_5xx); root cause 'inventory' (confirmed by a verified recovery); outcome recovered.",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-001",
+   "kind": "memory",
+   "service": "redis",
+   "summary": "PRIOR (not proof): similar incident INC-001, similarity 0.43 (affected: gateway/inventory/order, error_kinds: high_latency/http_5xx); root cause 'redis' (confirmed by a verified recovery); outcome recovered.",
+   "refers_to": [
+    "redis"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-004",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:health",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "health probe of 'inventory': health endpoint answered HTTP 200 in 5 ms",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:error_logs",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "error-log probe of 'inventory': 0 ERROR log record(s) in the latest 5",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  }
+ ],
+ "tests": [
+  {
+   "test": "health_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "health endpoint answered HTTP 200 in 5 ms",
+   "evidence_id": "probe:inventory:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "0 ERROR log record(s) in the latest 5",
+   "evidence_id": "probe:inventory:error_logs"
+  }
+ ],
+ "ranking": [
+  {
+   "service": "inventory",
+   "score": 0.8,
+   "final": 0.8
+  },
+  {
+   "service": "redis",
+   "score": 0.35,
+   "final": 0.28
+  }
+ ]
+}

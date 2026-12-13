@@ -1,0 +1,86 @@
+[
+ {
+  "scenario": "redis_down",
+  "rep": 1,
+  "incident_id": "INC-001",
+  "root_causes": [
+   "redis"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "inventory_error_injection",
+  "rep": 1,
+  "incident_id": "INC-002",
+  "root_causes": [
+   "inventory"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "inventory_latency_injection",
+  "rep": 1,
+  "incident_id": "INC-003",
+  "root_causes": [
+   "inventory"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "subtle_latency_inventory",
+  "rep": 1,
+  "incident_id": "INC-004",
+  "root_causes": [
+   "inventory"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "order_error_injection",
+  "rep": 1,
+  "incident_id": "INC-005",
+  "root_causes": [
+   "order"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "double_fault_redis_and_order",
+  "rep": 1,
+  "incident_id": "INC-006",
+  "root_causes": [
+   "redis",
+   "order"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "multi_two_service_crashes",
+  "rep": 1,
+  "incident_id": "INC-007",
+  "root_causes": [
+   "redis",
+   "order"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "multi_staggered_redis_then_order",
+  "rep": 1,
+  "incident_id": "INC-008",
+  "root_causes": [
+   "redis",
+   "order"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "multi_cascade_single_root",
+  "rep": 1,
+  "incident_id": "INC-009",
+  "root_causes": [
+   "redis"
+  ],
+  "outcome": "recovered"
+ }
+]

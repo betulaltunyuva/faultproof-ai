@@ -1,0 +1,554 @@
+{
+ "incident_id": "INC-013",
+ "system_id": "file-processing-demo",
+ "detected_at": "2026-12-13T15:52:54.058+00:00",
+ "validation": 1,
+ "names": [
+  "worker",
+  "api",
+  "queue",
+  "result"
+ ],
+ "llm_conf": {
+  "worker": 0.8,
+  "api": 0.4
+ },
+ "affected": [
+  "api"
+ ],
+ "origins": [
+  "api",
+  "queue",
+  "result",
+  "worker"
+ ],
+ "evidence": [
+  {
+   "id": "api-LOG-5076",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1536.6",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:53.824+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5075",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:53.824+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5074",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1512.1",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:53.549+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5073",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:53.547+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5072",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1501.4",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:51.882+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5071",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:51.882+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5070",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1541.5",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:49.974+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5069",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:49.973+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5068",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1529.2",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:48.026+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5067",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:48.026+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5066",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1545.1",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:46.090+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5065",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:46.090+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5064",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1523.6",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:44.138+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5063",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:44.138+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5062",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1544.7",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:42.209+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5061",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:42.208+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5060",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1556.9",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:41.545+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5059",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:41.543+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5058",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=504 duration_ms=1553.4",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:52:40.258+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5057",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=worker error=job still 'queued' after 1.5s",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:40.258+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:api:error_rate",
+   "kind": "metric",
+   "service": "api",
+   "summary": "5xx error rate 65% over 30s (16/24 requests)",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": 0.65
+  },
+  {
+   "id": "metric:api:p95_latency_s",
+   "kind": "metric",
+   "service": "api",
+   "summary": "p95 latency 2.38s over 30s",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": 2.384615384615384
+  },
+  {
+   "id": "metric:api:slo",
+   "kind": "metric",
+   "service": "api",
+   "summary": "SLO breach of 'api': error rate 100.0% > 1.0%; p95 2.42s > 0.50s; error budget 833% used",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": 1.0
+  },
+  {
+   "id": "metric:worker:async:worker_stalled",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "worker 'worker' is alive but takes almost no work: 17 job(s) waiting, the oldest for 26 s, 1 finished in 30 s, last success 3.77 s ago",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T15:52:28.652+00:00",
+   "trust": "measured",
+   "origin": "prometheus:async",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:worker:async:signals",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "async signals: worker healthy; queue depth 17.00; oldest pending 26.35 s; heartbeat age 0.53 s; last success 3.77 s ago; completed 1.20; failed not measured; retried not measured; p95 job duration 10.00 s; backlog growth 34.97/min",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:async",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-011",
+   "kind": "memory",
+   "service": "worker",
+   "summary": "PRIOR (not proof): similar incident INC-011, similarity 0.71 (affected: api, error_kinds: dependency_unreachable/high_latency/http_5xx/request_completed, edges: api->worker); root cause 'worker' (confirmed by a verified recovery); outcome r",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-012",
+   "kind": "memory",
+   "service": "worker",
+   "summary": "PRIOR (not proof): similar incident INC-012, similarity 0.62 (affected: api, error_kinds: high_latency/http_5xx/request_completed, edges: api->worker); root cause 'worker' (confirmed by a verified recovery); outcome recovered.",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-013",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:worker:health",
+   "kind": "probe",
+   "service": "worker",
+   "summary": "health probe of 'worker': health endpoint answered HTTP 200 in 6 ms",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:worker:error_logs",
+   "kind": "probe",
+   "service": "worker",
+   "summary": "error-log probe of 'worker': 0 ERROR log record(s) in the latest 5",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:api:health",
+   "kind": "probe",
+   "service": "api",
+   "summary": "health probe of 'api': health endpoint answered HTTP 200 in 10 ms",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:api:error_logs",
+   "kind": "probe",
+   "service": "api",
+   "summary": "error-log probe of 'api': 5 ERROR log record(s) in the latest 5; newest: request_completed",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  }
+ ],
+ "tests": [
+  {
+   "test": "health_probe",
+   "service": "worker",
+   "ok": true,
+   "finding": "health endpoint answered HTTP 200 in 6 ms",
+   "evidence_id": "probe:worker:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "worker",
+   "ok": true,
+   "finding": "0 ERROR log record(s) in the latest 5",
+   "evidence_id": "probe:worker:error_logs"
+  },
+  {
+   "test": "health_probe",
+   "service": "api",
+   "ok": true,
+   "finding": "health endpoint answered HTTP 200 in 10 ms",
+   "evidence_id": "probe:api:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "api",
+   "ok": true,
+   "finding": "5 ERROR log record(s) in the latest 5; newest: request_completed",
+   "evidence_id": "probe:api:error_logs"
+  }
+ ],
+ "ranking": [
+  {
+   "service": "worker",
+   "score": 0.89,
+   "final": 0.872
+  },
+  {
+   "service": "api",
+   "score": 0.7,
+   "final": 0.64
+  },
+  {
+   "service": "queue",
+   "score": 0.25,
+   "final": 0.2
+  },
+  {
+   "service": "result",
+   "score": 0.25,
+   "final": 0.2
+  }
+ ]
+}

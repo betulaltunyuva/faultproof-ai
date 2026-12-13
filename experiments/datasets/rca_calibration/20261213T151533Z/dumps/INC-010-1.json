@@ -1,0 +1,953 @@
+{
+ "incident_id": "INC-010",
+ "system_id": "commerce-demo",
+ "detected_at": "2026-12-13T15:41:16.178+00:00",
+ "validation": 1,
+ "names": [
+  "inventory",
+  "order",
+  "redis"
+ ],
+ "llm_conf": {
+  "inventory": 0.8,
+  "order": 0.4
+ },
+ "affected": [
+  "gateway",
+  "order"
+ ],
+ "origins": [
+  "inventory",
+  "order",
+  "redis"
+ ],
+ "evidence": [
+  {
+   "id": "gateway-LOG-8814",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR health_check_failed dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:15.095+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8813",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3006.2",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:14.710+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8812",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:14.709+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8811",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3007.6",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:14.645+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8810",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:14.644+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8809",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3007.0",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:14.596+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8808",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:14.595+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8807",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3008.9",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:14.578+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8806",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:14.578+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8805",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3006.6",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:11.699+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8804",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:11.699+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8803",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3005.5",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:11.633+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8802",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:11.633+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8801",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3004.8",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:11.576+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8800",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:11.576+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8799",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3005.8",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:11.551+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8798",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:11.551+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8797",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3008.4",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:08.686+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8796",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ReadTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:08.686+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-8795",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3008.4",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:08.621+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2814",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR health_check_failed dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:15.100+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2813",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR health_check_failed dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:15.095+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2812",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=503 duration_ms=3009.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:14.716+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2811",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR dependency_unreachable dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:14.716+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2810",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=503 duration_ms=3013.6",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:14.655+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2809",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR dependency_unreachable dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:14.653+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2808",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=503 duration_ms=3056.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:14.650+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2807",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR dependency_unreachable dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:14.648+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2806",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=503 duration_ms=3007.0",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:14.581+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2805",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR dependency_unreachable dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:14.580+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2804",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=503 duration_ms=3007.0",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:11.704+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2803",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR dependency_unreachable dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:11.704+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2802",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=503 duration_ms=3004.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:11.636+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2801",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR dependency_unreachable dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:11.636+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2800",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=503 duration_ms=3005.2",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:11.580+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2799",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR dependency_unreachable dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:11.580+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2798",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=503 duration_ms=3004.6",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:11.553+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2797",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR dependency_unreachable dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:11.552+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2796",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=503 duration_ms=3008.9",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:41:08.691+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-2795",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR dependency_unreachable dependency=inventory error=ReadTimeout('')",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:08.691+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:error_rate",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "5xx error rate 30% over 30s (25/84 requests)",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": 0.30000000000000004
+  },
+  {
+   "id": "metric:gateway:p95_latency_s",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "p95 latency 4.58s over 30s",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": 4.583333333333333
+  },
+  {
+   "id": "metric:order:error_rate",
+   "kind": "metric",
+   "service": "order",
+   "summary": "5xx error rate 22% over 30s (19/88 requests)",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": 0.21969286375308666
+  },
+  {
+   "id": "metric:order:p95_latency_s",
+   "kind": "metric",
+   "service": "order",
+   "summary": "p95 latency 4.46s over 30s",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": 4.455882352941177
+  },
+  {
+   "id": "metric:order:dependency_up:inventory",
+   "kind": "metric",
+   "service": "order",
+   "summary": "dependency_up{service=order,dependency=inventory} = 0",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:dependency_up:order",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "dependency_up{service=gateway,dependency=order} = 0",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:slo",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "SLO breach of 'gateway': error rate 52.0% > 5.0%; p95 4.76s > 1.00s; error budget 406% used (probably inherited from order)",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": 0.5199999999999999
+  },
+  {
+   "id": "metric:order:slo",
+   "kind": "metric",
+   "service": "order",
+   "summary": "SLO breach of 'order': error rate 43.5% > 5.0%; p95 4.73s > 1.00s; error budget 386% used",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": 0.43502206666776194
+  },
+  {
+   "id": "trace:379ede5196f2829a",
+   "kind": "trace",
+   "service": "gateway",
+   "summary": "trace 379ede51 gateway (3003 ms, 1 spans): first error raised in 'gateway' by GET",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:41:16.310+00:00",
+   "trust": "untrusted",
+   "origin": "jaeger",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "trace:cba3fbb866452255",
+   "kind": "trace",
+   "service": "gateway",
+   "summary": "trace cba3fbb8 gateway > inventory (3012 ms, 5 spans): first error raised in 'gateway' by POST",
+   "refers_to": [
+    "gateway",
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:41:14.715+00:00",
+   "trust": "untrusted",
+   "origin": "jaeger",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-006",
+   "kind": "memory",
+   "service": "order",
+   "summary": "PRIOR (not proof): similar incident INC-006, similarity 0.79 (affected: gateway/order, error_kinds: high_latency/http_5xx/request_completed/trace_error, edges: gateway->order/order->inventory); root cause 'order' (confirmed by a verified re",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-007",
+   "kind": "memory",
+   "service": "inventory",
+   "summary": "PRIOR (not proof): similar incident INC-007, similarity 0.77 (affected: gateway/order, error_kinds: dependency_unreachable/health_check_failed/high_latency/http_5xx/request_completed/trace_error, edges: gateway->order/order->inventory); roo",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-005",
+   "kind": "memory",
+   "service": "order",
+   "summary": "PRIOR (not proof): similar incident INC-005, similarity 0.75 (affected: gateway/order, error_kinds: dependency_unreachable/health_check_failed/high_latency/http_5xx/request_completed, edges: gateway->order); root cause 'order' (the first di",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-010",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:health",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "health probe of 'inventory': health endpoint answered HTTP 200 in 13 ms",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:error_logs",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "error-log probe of 'inventory': 0 ERROR log record(s) in the latest 5",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:order:health",
+   "kind": "probe",
+   "service": "order",
+   "summary": "health probe of 'order': health endpoint unreachable (ReadTimeout)",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:order:error_logs",
+   "kind": "probe",
+   "service": "order",
+   "summary": "error-log probe of 'order': 5 ERROR log record(s) in the latest 5; newest: request_completed",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  }
+ ],
+ "tests": [
+  {
+   "test": "health_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "health endpoint answered HTTP 200 in 13 ms",
+   "evidence_id": "probe:inventory:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "0 ERROR log record(s) in the latest 5",
+   "evidence_id": "probe:inventory:error_logs"
+  },
+  {
+   "test": "health_probe",
+   "service": "order",
+   "ok": true,
+   "finding": "health endpoint unreachable (ReadTimeout)",
+   "evidence_id": "probe:order:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "order",
+   "ok": true,
+   "finding": "5 ERROR log record(s) in the latest 5; newest: request_completed",
+   "evidence_id": "probe:order:error_logs"
+  }
+ ],
+ "ranking": [
+  {
+   "service": "inventory",
+   "score": 0.99,
+   "final": 0.952
+  },
+  {
+   "service": "order",
+   "score": 0.62,
+   "final": 0.576
+  },
+  {
+   "service": "redis",
+   "score": 0.25,
+   "final": 0.2
+  }
+ ]
+}

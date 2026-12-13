@@ -102,3 +102,11 @@ runs are counted and listed, not dropped. Incident memory accumulates across the
 the ground truth is never given to an agent (a test checks that no agent/tool code reads scenarios).
 
 The dashboard's *Experiments* tab shows a finished study under the phase 5 results; until one has been run it says so.
+
+## Root-cause weight calibration
+
+`scripts/rca_calibration.py collect` runs every commerce and file-processing Chaos Lab scenario on real Docker (mock LLM) and records
+the inputs of the hypothesis validator's final ranking, labelled with the true root cause, in `datasets/rca_calibration/`
+(`--resume` continues an interrupted collection). `evaluate` replays the ranking offline with any weights and writes
+`docs/RCA_CALIBRATION_REPORT.md` (accuracy, +-50 % sensitivity, one weight at a time, learned weights by leave-one-scenario-out
+cross-validation). The weights in the code are changed only by a person, after reading the report.

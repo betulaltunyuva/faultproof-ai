@@ -12,8 +12,11 @@ the result is deterministic and testable. Every evidence id it cites was collect
 
 from __future__ import annotations
 
+import json
 import logging
+import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -59,6 +62,33 @@ LLM_WEIGHT = 0.2  # share of the model's own confidence in the final ranking val
 STRONG_SCORE = 0.7
 MAX_HYPOTHESES = 5
 MAX_PROBES_PER_ROUND = 4
+
+
+DUMP_ENV = "FAULTPROOF_EVIDENCE_DUMP"  # experiments only: a directory; every validation writes the inputs of its final ranking there
+
+
+def _dump_inputs(incident: IncidentRecord, names: list[str], llm_conf: dict[str, float], evidence: list[Evidence], tests: list[ProbeResult],
+                 affected: set[str], origins: set[str], ranked: list["_Scored"]) -> None:
+    """Write what the final ranking was computed from, so the weights above can be re-evaluated offline against known root causes
+    (experiments/rca_calibration.py). Off unless the environment variable is set; a failure here never affects the diagnosis."""
+    target = os.environ.get(DUMP_ENV)
+    if not target:
+        return
+    try:
+        folder = Path(target)
+        folder.mkdir(parents=True, exist_ok=True)
+        n = 1
+        while (folder / f"{incident.incident_id}-{n}.json").exists():
+            n += 1
+        doc = {
+            "incident_id": incident.incident_id, "system_id": incident.system_id, "detected_at": incident.detected_at, "validation": n,
+            "names": names, "llm_conf": llm_conf, "affected": sorted(affected), "origins": sorted(origins),
+            "evidence": [e.model_dump(mode="json") for e in evidence], "tests": [t.model_dump(mode="json") for t in tests],
+            "ranking": [{"service": s.service, "score": s.score, "final": s.final} for s in ranked],
+        }
+        (folder / f"{incident.incident_id}-{n}.json").write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        log.warning("evidence dump failed", exc_info=True)
 
 
 @dataclass
@@ -347,6 +377,7 @@ class HypothesisValidator:
             initial_top=first_guess, final_top=new_order[0] if new_order else None, revisions=revisions, quality_gate=gate,
             change_reason=next((r.get("reason") for r in reversed(revisions) if r.get("changed") and r.get("reason")), None) if changed else None,
         )
+        _dump_inputs(incident, names, llm_conf, all_evidence, tests, affected, origins, ranked)
         return Validation(report, all_evidence[len(evidence):], self._reranked(result, ranked, assessments))
 
     @staticmethod

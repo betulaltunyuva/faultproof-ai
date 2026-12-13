@@ -1,0 +1,608 @@
+{
+ "incident_id": "INC-005",
+ "system_id": "commerce-demo",
+ "detected_at": "2026-12-13T15:27:09.175+00:00",
+ "validation": 2,
+ "names": [
+  "order",
+  "inventory",
+  "redis"
+ ],
+ "llm_conf": {
+  "order": 0.8
+ },
+ "affected": [
+  "gateway",
+  "order"
+ ],
+ "origins": [
+  "inventory",
+  "order",
+  "redis"
+ ],
+ "evidence": [
+  {
+   "id": "gateway-LOG-3960",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=7.0",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:23.300+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3959",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=6.2",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:23.300+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3958",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:23.299+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3957",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:23.298+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3956",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3.7",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:23.202+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3955",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:23.201+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3954",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=2.6",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:23.185+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3953",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:23.185+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3952",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout-test status=503 duration_ms=2.5",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:22.894+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3951",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:22.894+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3950",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=2.9",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:22.486+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3949",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:22.486+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3948",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=3.5",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:22.472+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3947",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:22.472+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3946",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=5.9",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:22.398+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3945",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:22.398+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3944",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=4.8",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:22.396+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3943",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:22.396+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3942",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR health_check_failed dependency=order error=ConnectError('All connection attempts failed')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:27:22.385+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-3941",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=9.9",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:21.694+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:error_rate",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "5xx error rate 0% over 30s (0/86 requests)",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:gateway:p95_latency_s",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "p95 latency 2.42s over 30s",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": 2.425
+  },
+  {
+   "id": "metric:order:error_rate",
+   "kind": "metric",
+   "service": "order",
+   "summary": "5xx error rate 0% over 30s (0/88 requests)",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:order:p95_latency_s",
+   "kind": "metric",
+   "service": "order",
+   "summary": "p95 latency 2.42s over 30s",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": 2.425
+  },
+  {
+   "id": "metric:gateway:slo",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "SLO breach of 'gateway': p95 2.42s > 1.00s; error budget 478% used (probably inherited from order)",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:order:slo",
+   "kind": "metric",
+   "service": "order",
+   "summary": "SLO breach of 'order': p95 2.42s > 1.00s; error budget 448% used",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "trace:bfaac600d7602d6d",
+   "kind": "trace",
+   "service": "gateway",
+   "summary": "trace bfaac600 gateway > order > inventory (1520 ms, 7 spans): no error; slowest span POST /checkout in 'gateway' took 1519.51 ms",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:27:52.915+00:00",
+   "trust": "untrusted",
+   "origin": "jaeger",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-004",
+   "kind": "memory",
+   "service": "order",
+   "summary": "PRIOR (not proof): similar incident INC-004, similarity 0.93 (affected: gateway/order, error_kinds: dependency_unreachable/high_latency/http_5xx/request_completed, edges: gateway->order); root cause 'order' (the first diagnosis, not confirm",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-001",
+   "kind": "memory",
+   "service": "order",
+   "summary": "PRIOR (not proof): similar incident INC-001, similarity 0.78 (affected: gateway/order, error_kinds: high_latency/http_5xx/request_completed, edges: gateway->order); root cause 'order' (confirmed by a verified recovery); outcome recovered.",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-002",
+   "kind": "memory",
+   "service": "inventory",
+   "summary": "PRIOR (not proof): similar incident INC-002, similarity 0.65 (affected: gateway/order, error_kinds: high_latency/http_5xx/request_completed, edges: gateway->order); root cause 'inventory' (the first diagnosis, not confirmed); outcome needs_",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "feedback:order:r1:not_fixed",
+   "kind": "feedback",
+   "service": "order",
+   "summary": "round 1: restart demo-order - verification did not pass (FAILED)",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": "verification",
+   "incident_id": "INC-005",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:order:health",
+   "kind": "probe",
+   "service": "order",
+   "summary": "health probe of 'order': health endpoint answered HTTP 200 in 1512 ms",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:order:error_logs",
+   "kind": "probe",
+   "service": "order",
+   "summary": "error-log probe of 'order': 0 ERROR log record(s) in the latest 5",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:health",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "health probe of 'inventory': health endpoint answered HTTP 200 in 7 ms",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:error_logs",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "error-log probe of 'inventory': 0 ERROR log record(s) in the latest 5",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  }
+ ],
+ "tests": [
+  {
+   "test": "health_probe",
+   "service": "order",
+   "ok": true,
+   "finding": "health endpoint answered HTTP 200 in 1512 ms",
+   "evidence_id": "probe:order:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "order",
+   "ok": true,
+   "finding": "0 ERROR log record(s) in the latest 5",
+   "evidence_id": "probe:order:error_logs"
+  },
+  {
+   "test": "health_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "health endpoint answered HTTP 200 in 7 ms",
+   "evidence_id": "probe:inventory:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "0 ERROR log record(s) in the latest 5",
+   "evidence_id": "probe:inventory:error_logs"
+  }
+ ],
+ "ranking": [
+  {
+   "service": "order",
+   "score": 0.84,
+   "final": 0.832
+  },
+  {
+   "service": "redis",
+   "score": 0.25,
+   "final": 0.2
+  },
+  {
+   "service": "inventory",
+   "score": 0.1,
+   "final": 0.08
+  }
+ ]
+}

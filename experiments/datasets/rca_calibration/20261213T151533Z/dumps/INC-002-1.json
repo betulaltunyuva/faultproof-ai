@@ -1,0 +1,892 @@
+{
+ "incident_id": "INC-002",
+ "system_id": "commerce-demo",
+ "detected_at": "2026-12-13T15:18:51.089+00:00",
+ "validation": 1,
+ "names": [
+  "inventory",
+  "redis"
+ ],
+ "llm_conf": {
+  "inventory": 0.8
+ },
+ "affected": [
+  "gateway",
+  "inventory",
+  "order"
+ ],
+ "origins": [
+  "inventory",
+  "redis"
+ ],
+ "evidence": [
+  {
+   "id": "gateway-LOG-1040",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout-test status=502 duration_ms=3.0",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:50.995+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1039",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.995+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1038",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=502 duration_ms=2.7",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:50.834+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1037",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.834+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1036",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=502 duration_ms=3.8",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:50.539+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1035",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.539+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1034",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=502 duration_ms=4.3",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:50.463+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1033",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.463+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1032",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=502 duration_ms=3.0",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:50.430+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1031",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.430+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1030",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=502 duration_ms=3.8",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:50.043+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1029",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.043+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1028",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=502 duration_ms=3.0",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:49.749+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1027",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.749+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1026",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=502 duration_ms=3.0",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:49.670+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1025",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.670+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1024",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=502 duration_ms=2.7",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:49.639+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1023",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.639+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1022",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=502 duration_ms=3.6",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:49.236+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-1021",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR upstream_error dependency=order upstream_status=500",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.235+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1101",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.2",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.994+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1100",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.994+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1099",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.833+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1098",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.833+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1097",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.538+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1096",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.538+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1095",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.462+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1094",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.462+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1093",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.429+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1092",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.429+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1091",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.042+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1090",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:50.041+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1089",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.748+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1088",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.748+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1087",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.669+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1086",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.669+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1085",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.638+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1084",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.638+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1083",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR request_completed path=/orders status=500 duration_ms=0.1",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.235+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "order-LOG-1082",
+   "kind": "log",
+   "service": "order",
+   "summary": "ERROR injected_fault path=/orders",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": "2026-12-13T15:18:49.234+00:00",
+   "trust": "untrusted",
+   "origin": "log:order",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-1399",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "WARNING chaos_enabled",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T15:18:38.504+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:error_rate",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "5xx error rate 41% over 30s (64/155 requests)",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": 0.4108527131782946
+  },
+  {
+   "id": "metric:gateway:p95_latency_s",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "p95 latency 0.02s over 30s",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": 0.023402173913043483
+  },
+  {
+   "id": "metric:order:error_rate",
+   "kind": "metric",
+   "service": "order",
+   "summary": "5xx error rate 34% over 30s (50/150 requests)",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": 0.33523658334285533
+  },
+  {
+   "id": "metric:order:p95_latency_s",
+   "kind": "metric",
+   "service": "order",
+   "summary": "p95 latency 0.01s over 30s",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": 0.012249999999999983
+  },
+  {
+   "id": "metric:inventory:error_rate",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "5xx error rate 0% over 30s (0/85 requests)",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:inventory:p95_latency_s",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "p95 latency 1.17s over 30s",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": 1.1687499999999968
+  },
+  {
+   "id": "metric:gateway:slo",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "SLO breach of 'gateway': error rate 41.1% > 5.0%; error budget 339% used (probably inherited from order, inventory)",
+   "refers_to": [
+    "gateway",
+    "order",
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": 0.4108527131782946
+  },
+  {
+   "id": "metric:order:slo",
+   "kind": "metric",
+   "service": "order",
+   "summary": "SLO breach of 'order': error rate 33.7% > 5.0%; error budget 313% used (probably inherited from inventory)",
+   "refers_to": [
+    "order",
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": 0.33671045532528227
+  },
+  {
+   "id": "metric:inventory:slo",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "SLO breach of 'inventory': p95 1.17s > 1.00s; error budget 0% used",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "trace:0eab8273a734d41b",
+   "kind": "trace",
+   "service": "order",
+   "summary": "trace 0eab8273 gateway > order (4 ms, 3 spans): first error raised in 'order' by POST /orders",
+   "refers_to": [
+    "order",
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:47.630+00:00",
+   "trust": "untrusted",
+   "origin": "jaeger",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "trace:053c21421181c914",
+   "kind": "trace",
+   "service": "order",
+   "summary": "trace 053c2142 gateway > order (4 ms, 3 spans): first error raised in 'order' by POST /orders",
+   "refers_to": [
+    "order",
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T15:18:47.334+00:00",
+   "trust": "untrusted",
+   "origin": "jaeger",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-001",
+   "kind": "memory",
+   "service": "order",
+   "summary": "PRIOR (not proof): similar incident INC-001, similarity 0.83 (affected: gateway/order, error_kinds: high_latency/http_5xx/injected_fault/request_completed/trace_error/upstream_error, edges: gateway->order); root cause 'order' (confirmed by ",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-002",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:health",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "health probe of 'inventory': health endpoint answered HTTP 200 in 8 ms",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:error_logs",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "error-log probe of 'inventory': 0 ERROR log record(s) in the latest 5",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  }
+ ],
+ "tests": [
+  {
+   "test": "health_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "health endpoint answered HTTP 200 in 8 ms",
+   "evidence_id": "probe:inventory:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "0 ERROR log record(s) in the latest 5",
+   "evidence_id": "probe:inventory:error_logs"
+  }
+ ],
+ "ranking": [
+  {
+   "service": "inventory",
+   "score": 0.7,
+   "final": 0.72
+  },
+  {
+   "service": "redis",
+   "score": 0.25,
+   "final": 0.2
+  }
+ ]
+}

@@ -1,0 +1,807 @@
+{
+ "incident_id": "INC-007",
+ "system_id": "commerce-demo",
+ "detected_at": "2026-12-13T13:37:25.963+00:00",
+ "validation": 1,
+ "names": [
+  "redis",
+  "inventory"
+ ],
+ "llm_conf": {
+  "redis": 0.8,
+  "inventory": 0.4
+ },
+ "affected": [
+  "gateway",
+  "inventory",
+  "order"
+ ],
+ "origins": [
+  "inventory",
+  "redis"
+ ],
+ "evidence": [
+  {
+   "id": "gateway-LOG-13514",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout-test status=503 duration_ms=1004.4",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:25.715+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13513",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:25.715+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13512",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=1012.9",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:25.560+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13511",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=1012.0",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:25.558+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13510",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:25.557+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13509",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:25.553+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13508",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=1005.2",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:25.262+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13507",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:25.262+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13506",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=1004.8",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:25.207+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13505",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:25.206+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13504",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=1008.2",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:24.538+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13503",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=1009.2",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:24.537+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13502",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:24.537+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13501",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:24.534+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13500",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=1003.6",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:24.252+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13499",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:24.252+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13498",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=1002.7",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:24.198+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13497",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR dependency_unreachable dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:24.197+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13496",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR health_check_failed dependency=order error=ConnectTimeout('')",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": "2026-12-13T13:37:23.706+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "gateway-LOG-13495",
+   "kind": "log",
+   "service": "gateway",
+   "summary": "ERROR request_completed path=/checkout status=503 duration_ms=1005.2",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:23.524+00:00",
+   "trust": "untrusted",
+   "origin": "log:gateway",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6148",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR health_check_failed dependency=redis error=Timeout connecting to server",
+   "refers_to": [
+    "inventory",
+    "redis"
+   ],
+   "observed_at": "2026-12-13T13:37:23.703+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6147",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR health_check_failed dependency=redis error=Timeout connecting to server",
+   "refers_to": [
+    "inventory",
+    "redis"
+   ],
+   "observed_at": "2026-12-13T13:37:15.148+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6146",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR request_completed path=/reserve status=503 duration_ms=1002.9",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T13:37:11.414+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6145",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR redis_error dependency=redis error=Timeout connecting to server",
+   "refers_to": [
+    "inventory",
+    "redis"
+   ],
+   "observed_at": "2026-12-13T13:37:11.414+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6144",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR request_completed path=/reserve status=503 duration_ms=1004.4",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T13:37:11.404+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6143",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR redis_error dependency=redis error=Timeout connecting to server",
+   "refers_to": [
+    "inventory",
+    "redis"
+   ],
+   "observed_at": "2026-12-13T13:37:11.404+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6142",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR request_completed path=/reserve status=503 duration_ms=1004.1",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T13:37:11.332+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6141",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR redis_error dependency=redis error=Timeout connecting to server",
+   "refers_to": [
+    "inventory",
+    "redis"
+   ],
+   "observed_at": "2026-12-13T13:37:11.332+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6140",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR request_completed path=/reserve status=503 duration_ms=1002.9",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": "2026-12-13T13:37:11.297+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "inventory-LOG-6139",
+   "kind": "log",
+   "service": "inventory",
+   "summary": "ERROR redis_error dependency=redis error=Timeout connecting to server",
+   "refers_to": [
+    "inventory",
+    "redis"
+   ],
+   "observed_at": "2026-12-13T13:37:11.296+00:00",
+   "trust": "untrusted",
+   "origin": "log:inventory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:error_rate",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "5xx error rate 50% over 30s (67/133 requests)",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": 0.5045045045045045
+  },
+  {
+   "id": "metric:gateway:p95_latency_s",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "p95 latency 2.34s over 30s",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": 2.3415094339622637
+  },
+  {
+   "id": "metric:order:error_rate",
+   "kind": "metric",
+   "service": "order",
+   "summary": "5xx error rate 0% over 30s (0/67 requests)",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:order:p95_latency_s",
+   "kind": "metric",
+   "service": "order",
+   "summary": "p95 latency 0.02s over 30s",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": 0.024410714285714286
+  },
+  {
+   "id": "metric:inventory:error_rate",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "5xx error rate 7% over 30s (5/67 requests)",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": 0.07142857142857144
+  },
+  {
+   "id": "metric:inventory:p95_latency_s",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "p95 latency 1.45s over 30s",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": 1.4499999999999988
+  },
+  {
+   "id": "metric:inventory:dependency_up:redis",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "dependency_up{service=inventory,dependency=redis} = 0",
+   "refers_to": [
+    "inventory",
+    "redis"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:dependency_up:order",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "dependency_up{service=gateway,dependency=order} = 0",
+   "refers_to": [
+    "gateway",
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:gateway:slo",
+   "kind": "metric",
+   "service": "gateway",
+   "summary": "SLO breach of 'gateway': error rate 73.4% > 5.0%; p95 2.39s > 1.00s; error budget 411% used (probably inherited from inventory)",
+   "refers_to": [
+    "gateway",
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": 0.7337011662142301
+  },
+  {
+   "id": "metric:inventory:slo",
+   "kind": "metric",
+   "service": "inventory",
+   "summary": "SLO breach of 'inventory': error rate 14.3% > 5.0%; p95 1.97s > 1.00s; error budget 182% used",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": 0.14285714285714282
+  },
+  {
+   "id": "container:order:not_running",
+   "kind": "container",
+   "service": "order",
+   "summary": "container 'demo-order' of 'order' exists but is not running (exit code 137)",
+   "refers_to": [
+    "order"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "executor (read-only container state)",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "container:redis:not_running",
+   "kind": "container",
+   "service": "redis",
+   "summary": "container 'demo-redis' of 'redis' exists but is not running (exit code 0)",
+   "refers_to": [
+    "redis"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "executor (read-only container state)",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "trace:4a9fedf97ee1caf7",
+   "kind": "trace",
+   "service": "gateway",
+   "summary": "trace 4a9fedf9 gateway (1012 ms, 2 spans): first error raised in 'gateway' by POST",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:29.681+00:00",
+   "trust": "untrusted",
+   "origin": "jaeger",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "trace:b6f47c2952f085d6",
+   "kind": "trace",
+   "service": "gateway",
+   "summary": "trace b6f47c29 gateway (1013 ms, 2 spans): first error raised in 'gateway' by POST",
+   "refers_to": [
+    "gateway"
+   ],
+   "observed_at": "2026-12-13T13:37:29.680+00:00",
+   "trust": "untrusted",
+   "origin": "jaeger",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-006",
+   "kind": "memory",
+   "service": "redis",
+   "summary": "PRIOR (not proof): similar incident INC-006, similarity 0.90 (affected: gateway/inventory/order, error_kinds: dependency_down/health_check_failed/high_latency/http_5xx/redis_error/request_completed/trace_error, edges: gateway->order/invento",
+   "refers_to": [
+    "redis"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-001",
+   "kind": "memory",
+   "service": "redis",
+   "summary": "PRIOR (not proof): similar incident INC-001, similarity 0.82 (affected: gateway/inventory/order, error_kinds: dependency_down/health_check_failed/high_latency/http_5xx/redis_error/request_completed/trace_error, edges: gateway->order/invento",
+   "refers_to": [
+    "redis"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-002",
+   "kind": "memory",
+   "service": "inventory",
+   "summary": "PRIOR (not proof): similar incident INC-002, similarity 0.59 (affected: gateway/inventory/order, error_kinds: high_latency/http_5xx/request_completed/trace_error, edges: gateway->order); root cause 'inventory' (confirmed by a verified recov",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-007",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:health",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "health probe of 'inventory': health endpoint answered HTTP 503 in 1009 ms",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:inventory:error_logs",
+   "kind": "probe",
+   "service": "inventory",
+   "summary": "error-log probe of 'inventory': 5 ERROR log record(s) in the latest 5; newest: health_check_failed",
+   "refers_to": [
+    "inventory"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  }
+ ],
+ "tests": [
+  {
+   "test": "health_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "health endpoint answered HTTP 503 in 1009 ms",
+   "evidence_id": "probe:inventory:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "inventory",
+   "ok": true,
+   "finding": "5 ERROR log record(s) in the latest 5; newest: health_check_failed",
+   "evidence_id": "probe:inventory:error_logs"
+  }
+ ],
+ "ranking": [
+  {
+   "service": "redis",
+   "score": 0.89,
+   "final": 0.872
+  },
+  {
+   "service": "inventory",
+   "score": 0.2,
+   "final": 0.24
+  }
+ ]
+}

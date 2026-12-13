@@ -1,0 +1,1001 @@
+{
+ "incident_id": "INC-016",
+ "system_id": "file-processing-demo",
+ "detected_at": "2026-12-13T16:00:40.344+00:00",
+ "validation": 1,
+ "names": [
+  "api",
+  "result",
+  "worker",
+  "queue"
+ ],
+ "llm_conf": {
+  "api": 0.8,
+  "result": 0.4,
+  "worker": 0.2
+ },
+ "affected": [
+  "api",
+  "result",
+  "worker"
+ ],
+ "origins": [
+  "queue"
+ ],
+ "evidence": [
+  {
+   "id": "api-LOG-6112",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1001.6",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:40.097+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6111",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:40.096+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6110",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1003.6",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:39.390+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6109",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:39.390+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6108",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1002.8",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:37.982+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6107",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:37.981+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6106",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR health_check_failed dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:37.906+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6105",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1003.0",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:36.574+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6104",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:36.573+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6103",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1003.1",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:35.167+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6102",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:35.166+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6101",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1002.4",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:33.762+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6100",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:33.762+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6099",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1017.9",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:32.352+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6098",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:32.349+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6097",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1002.3",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:30.930+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6096",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:30.929+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6095",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1003.4",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:29.522+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6094",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR dependency_unreachable dependency=result error=ConnectTimeout",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": "2026-12-13T16:00:29.521+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-6093",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1005.3",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T16:00:28.114+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-921",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=24.0",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:39.823+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-920",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:39.821+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-919",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=21.6",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:39.118+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-918",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:39.117+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-917",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=22.1",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:38.410+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-916",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:38.409+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-915",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=22.2",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:37.003+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-914",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:37.001+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-913",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=22.0",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:35.594+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-912",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:35.593+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-911",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=22.7",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:34.190+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-910",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:34.189+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-909",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=22.1",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:32.783+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-908",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:32.782+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-907",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=21.8",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:31.357+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-906",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:31.356+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-905",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=21.7",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:29.950+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-904",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:29.949+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-903",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR job_processed path=<unsafe path withheld> status=500 duration_ms=21.8",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:28.542+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-902",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR injected_fault path=<unsafe path withheld>",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": "2026-12-13T16:00:28.540+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-016",
+   "signals": [
+    "fields_withheld"
+   ],
+   "value": null
+  },
+  {
+   "id": "metric:api:error_rate",
+   "kind": "metric",
+   "service": "api",
+   "summary": "5xx error rate 45% over 30s (18/40 requests)",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": 0.4545454545454546
+  },
+  {
+   "id": "metric:api:p95_latency_s",
+   "kind": "metric",
+   "service": "api",
+   "summary": "p95 latency 2.31s over 30s",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": 2.309615384615384
+  },
+  {
+   "id": "metric:worker:error_rate",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "5xx error rate 40% over 30s (16/40 requests)",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": 0.3971938766885727
+  },
+  {
+   "id": "metric:worker:p95_latency_s",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "p95 latency 0.02s over 30s",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": 0.024681818181818183
+  },
+  {
+   "id": "metric:result:error_rate",
+   "kind": "metric",
+   "service": "result",
+   "summary": "5xx error rate 0% over 30s (0/54 requests)",
+   "refers_to": [
+    "result"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:result:p95_latency_s",
+   "kind": "metric",
+   "service": "result",
+   "summary": "p95 latency 0.00s over 30s",
+   "refers_to": [
+    "result"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": 0.00475
+  },
+  {
+   "id": "metric:api:dependency_up:result",
+   "kind": "metric",
+   "service": "api",
+   "summary": "dependency_up{service=api,dependency=result} = 0",
+   "refers_to": [
+    "api",
+    "result"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:api:slo",
+   "kind": "metric",
+   "service": "api",
+   "summary": "SLO breach of 'api': error rate 73.1% > 1.0%; p95 2.39s > 0.50s; error budget 1341% used (probably inherited from worker)",
+   "refers_to": [
+    "api",
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": 0.7307692307692308
+  },
+  {
+   "id": "metric:worker:slo",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "SLO breach of 'worker': error rate 62.7% > 1.0%; error budget 664% used",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": 0.6268655192012311
+  },
+  {
+   "id": "metric:worker:async:jobs_failing",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "18 of 29 finished jobs failed (63%); the worker itself is up",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:async",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:worker:async:signals",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "async signals: worker healthy; queue depth 0.00; oldest pending 0.00 s; heartbeat age 0.62 s; last success 22.74 s ago; completed 10.80; failed 18.22; retried not measured; p95 job duration 0.02 s; backlog growth 0.00/min",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:async",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "container:result:not_running",
+   "kind": "container",
+   "service": "result",
+   "summary": "container 'fileproc-result' of 'result' exists but is not running (exit code 0)",
+   "refers_to": [
+    "result"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "executor (read-only container state)",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-011",
+   "kind": "memory",
+   "service": "worker",
+   "summary": "PRIOR (not proof): similar incident INC-011, similarity 0.50 (affected: api/worker, error_kinds: dependency_down/dependency_unreachable/health_check_failed/high_latency/http_5xx/request_completed); root cause 'worker' (confirmed by a verifi",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-014",
+   "kind": "memory",
+   "service": "queue",
+   "summary": "PRIOR (not proof): similar incident INC-014, similarity 0.46 (affected: api/result/worker, error_kinds: dependency_down/health_check_failed/high_latency/http_5xx/request_completed); root cause 'queue' (confirmed by a verified recovery); out",
+   "refers_to": [
+    "queue"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-012",
+   "kind": "memory",
+   "service": "worker",
+   "summary": "PRIOR (not proof): similar incident INC-012, similarity 0.43 (affected: api/worker, error_kinds: high_latency/http_5xx/injected_fault/job_processed/request_completed); root cause 'worker' (confirmed by a verified recovery); outcome recovere",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-016",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:worker:health",
+   "kind": "probe",
+   "service": "worker",
+   "summary": "health probe of 'worker': health endpoint answered HTTP 200 in 6 ms",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:worker:error_logs",
+   "kind": "probe",
+   "service": "worker",
+   "summary": "error-log probe of 'worker': 5 ERROR log record(s) in the latest 5; newest: job_processed",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "probe:result:health",
+   "kind": "probe",
+   "service": "result",
+   "summary": "health probe of 'result': health endpoint unreachable (ConnectTimeout)",
+   "refers_to": [
+    "result"
+   ],
+   "observed_at": null,
+   "trust": "untrusted",
+   "origin": null,
+   "incident_id": null,
+   "signals": [],
+   "value": null
+  }
+ ],
+ "tests": [
+  {
+   "test": "health_probe",
+   "service": "worker",
+   "ok": true,
+   "finding": "health endpoint answered HTTP 200 in 6 ms",
+   "evidence_id": "probe:worker:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "worker",
+   "ok": true,
+   "finding": "5 ERROR log record(s) in the latest 5; newest: job_processed",
+   "evidence_id": "probe:worker:error_logs"
+  },
+  {
+   "test": "health_probe",
+   "service": "result",
+   "ok": true,
+   "finding": "health endpoint unreachable (ConnectTimeout)",
+   "evidence_id": "probe:result:health"
+  },
+  {
+   "test": "error_logs_probe",
+   "service": "result",
+   "ok": false,
+   "finding": "logs could not be read (ConnectTimeout)",
+   "evidence_id": null
+  }
+ ],
+ "ranking": [
+  {
+   "service": "result",
+   "score": 1.0,
+   "final": 0.88
+  },
+  {
+   "service": "worker",
+   "score": 0.85,
+   "final": 0.72
+  },
+  {
+   "service": "queue",
+   "score": 0.35,
+   "final": 0.28
+  },
+  {
+   "service": "api",
+   "score": 0.0,
+   "final": 0.16
+  }
+ ]
+}

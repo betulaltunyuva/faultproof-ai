@@ -38,6 +38,25 @@ re-ranks. A first guess that is demoted is shown as such. If the evidence does n
 weights, **not probabilities** (the UI says so). The evidence-id check is unchanged: every cited id must have been
 collected (or produced by a test) in that run.
 
+**Are the hand-set weights right? Checked against known root causes** ([RCA_CALIBRATION_REPORT.md](RCA_CALIBRATION_REPORT.md),
+`scripts/rca_calibration.py`, 2026-12-13). All 25 commerce and file-processing Chaos Lab scenarios ran once on real Docker with the
+real executor and the mock LLM; the validator's inputs were recorded (`FAULTPROOF_EVIDENCE_DUMP`, off by default) and the ranking is
+replayed offline with any weights (the replay reproduces the live ranking in 25/25 incidents). Results:
+* hand-set weights: the leading hypothesis is a true cause in **24/25** incidents (MRR 0.97). The miss is `network_latency_inventory`,
+  the known limit: the delay sits on the network in front of inventory, inventory itself measures healthy, and no repair action
+  removes it (the incident ends honestly as "recovery failed").
+* **learned weights** (a ranking model linear in the same features, leave-one-scenario-out cross-validation): **19/25 (76 %)**
+  on held-out scenarios. Fitting the weights to this little data does worse than the hand-set ones, so they stay.
+* sensitivity (500 draws, every weight at random within +-50 %): 22 of the 24 correct incidents stay correct in every draw;
+  `fileproc_worker_stalled` (margin 0.23) turns wrong in 2 % of the draws.
+  The weak spot is `fileproc_api_latency`: api (0.70 from its own errors, latency and position) leads queue by only 0.008, and
+  queue's 0.59 is **all indirect** (it has no health endpoint and no logs): the api logs that name it (+0.24), its place in the
+  graph (+0.25) and a memory prior from the preceding `fileproc_queue_down` incident of the same run (+0.10), plus the model's 0.8.
+  In about half of the draws queue wins. Not changed on the strength of one incident; it is the reason the validator marks
+  "no health endpoint / no logs" as missing evidence, and the case a real deployment should label first.
+* 16 of the 25 weights changed no answer on this data, set to 0 or doubled (deploy, OOM, resource, traces, feedback...): the scenarios
+  hold no evidence they act on, which is not evidence that they are useless (they are covered by unit tests of their own).
+
 ## 3. Risk-aware recovery and human approval
 
 `backend/app/agents/risk.py` classifies every proposed action as `low / medium / high / unacceptable` from facts only:

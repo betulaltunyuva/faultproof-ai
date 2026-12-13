@@ -1,0 +1,151 @@
+[
+ {
+  "scenario": "multi_duplicate_alarm_order",
+  "rep": 1,
+  "incident_id": "INC-001",
+  "root_causes": [
+   "order"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "multi_inventory_latency_order_errors",
+  "rep": 1,
+  "incident_id": "INC-002",
+  "root_causes": [
+   "inventory",
+   "order"
+  ],
+  "outcome": "needs_attention"
+ },
+ {
+  "scenario": "multi_partial_redis_and_network",
+  "rep": 1,
+  "incident_id": "INC-003",
+  "root_causes": [
+   "redis",
+   "inventory"
+  ],
+  "outcome": "needs_attention"
+ },
+ {
+  "scenario": "multi_success_and_failed_action",
+  "rep": 1,
+  "incident_id": "INC-004",
+  "root_causes": [
+   "order",
+   "inventory"
+  ],
+  "outcome": "needs_attention"
+ },
+ {
+  "scenario": "network_latency_inventory",
+  "rep": 1,
+  "incident_id": "INC-005",
+  "root_causes": [
+   "inventory"
+  ],
+  "outcome": "recovery_failed"
+ },
+ {
+  "scenario": "bad_deploy_order",
+  "rep": 1,
+  "incident_id": "INC-006",
+  "root_causes": [
+   "order"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "pool_exhaustion_inventory",
+  "rep": 1,
+  "incident_id": "INC-007",
+  "root_causes": [
+   "inventory"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "memory_leak_order",
+  "rep": 1,
+  "incident_id": "INC-008",
+  "root_causes": [
+   "order"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "bad_deploy_with_redis_down",
+  "rep": 1,
+  "incident_id": "INC-009",
+  "root_causes": [
+   "redis",
+   "order"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "network_timeout_inventory",
+  "rep": 1,
+  "incident_id": "INC-010",
+  "root_causes": [
+   "inventory"
+  ],
+  "outcome": "recovery_failed"
+ },
+ {
+  "scenario": "fileproc_worker_crash",
+  "rep": 1,
+  "incident_id": "INC-011",
+  "root_causes": [
+   "worker"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "fileproc_worker_stuck",
+  "rep": 1,
+  "incident_id": "INC-012",
+  "root_causes": [
+   "worker"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "fileproc_worker_stalled",
+  "rep": 1,
+  "incident_id": "INC-013",
+  "root_causes": [
+   "worker"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "fileproc_queue_down",
+  "rep": 1,
+  "incident_id": "INC-014",
+  "root_causes": [
+   "queue"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "fileproc_api_latency",
+  "rep": 1,
+  "incident_id": "INC-015",
+  "root_causes": [
+   "api"
+  ],
+  "outcome": "recovered"
+ },
+ {
+  "scenario": "fileproc_two_faults",
+  "rep": 1,
+  "incident_id": "INC-016",
+  "root_causes": [
+   "result",
+   "worker"
+  ],
+  "outcome": "recovered"
+ }
+]

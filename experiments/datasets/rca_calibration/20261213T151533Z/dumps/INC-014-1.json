@@ -1,0 +1,667 @@
+{
+ "incident_id": "INC-014",
+ "system_id": "file-processing-demo",
+ "detected_at": "2026-12-13T15:55:29.662+00:00",
+ "validation": 1,
+ "names": [
+  "queue"
+ ],
+ "llm_conf": {
+  "queue": 0.8
+ },
+ "affected": [
+  "api",
+  "queue",
+  "result",
+  "worker"
+ ],
+ "origins": [
+  "queue"
+ ],
+ "evidence": [
+  {
+   "id": "api-LOG-5444",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1000.7",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:28.405+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5443",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR queue_error dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:28.404+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5442",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1001.9",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:28.294+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5441",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR queue_error dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:28.294+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5440",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR health_check_failed dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:27.283+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5439",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1001.7",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:26.999+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5438",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR queue_error dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:26.998+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5437",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1001.3",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:25.591+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5436",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR queue_error dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:25.590+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5435",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1001.2",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:24.184+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5434",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR queue_error dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:24.184+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5433",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1001.6",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:22.776+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5432",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR queue_error dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:22.776+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5431",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1001.7",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:21.369+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5430",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR queue_error dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:21.369+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5429",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1001.9",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:19.962+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5428",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR queue_error dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:19.962+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5427",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1002.3",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:18.554+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5426",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR queue_error dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:18.554+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "api-LOG-5425",
+   "kind": "log",
+   "service": "api",
+   "summary": "ERROR request_completed path=/process-test status=503 duration_ms=1001.4",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": "2026-12-13T15:55:17.148+00:00",
+   "trust": "untrusted",
+   "origin": "log:api",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-322",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR health_check_failed dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "worker",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:29.405+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-321",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR health_check_failed dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "worker",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:27.286+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-320",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR health_check_failed dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "worker",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:16.063+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-319",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR health_check_failed dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "worker",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:13.965+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "worker-LOG-318",
+   "kind": "log",
+   "service": "worker",
+   "summary": "ERROR queue_error dependency=queue error=Connection closed by server.",
+   "refers_to": [
+    "worker",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:10.145+00:00",
+   "trust": "untrusted",
+   "origin": "log:worker",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "result-LOG-12609",
+   "kind": "log",
+   "service": "result",
+   "summary": "ERROR health_check_failed dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "result",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:27.285+00:00",
+   "trust": "untrusted",
+   "origin": "log:result",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "result-LOG-12608",
+   "kind": "log",
+   "service": "result",
+   "summary": "ERROR health_check_failed dependency=queue error=Timeout connecting to server",
+   "refers_to": [
+    "result",
+    "queue"
+   ],
+   "observed_at": "2026-12-13T15:55:13.968+00:00",
+   "trust": "untrusted",
+   "origin": "log:result",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:api:error_rate",
+   "kind": "metric",
+   "service": "api",
+   "summary": "5xx error rate 31% over 30s (14/45 requests)",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": 0.3091719107204439
+  },
+  {
+   "id": "metric:api:p95_latency_s",
+   "kind": "metric",
+   "service": "api",
+   "summary": "p95 latency 2.25s over 30s",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": 2.247727272727272
+  },
+  {
+   "id": "metric:worker:error_rate",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "5xx error rate 0% over 30s (0/30 requests)",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:worker:p95_latency_s",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "p95 latency 0.02s over 30s",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": 0.024843749999999998
+  },
+  {
+   "id": "metric:result:error_rate",
+   "kind": "metric",
+   "service": "result",
+   "summary": "5xx error rate 0% over 30s (0/53 requests)",
+   "refers_to": [
+    "result"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": 0.0
+  },
+  {
+   "id": "metric:result:p95_latency_s",
+   "kind": "metric",
+   "service": "result",
+   "summary": "p95 latency 0.00s over 30s",
+   "refers_to": [
+    "result"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": 0.004749999999999999
+  },
+  {
+   "id": "metric:api:dependency_up:queue",
+   "kind": "metric",
+   "service": "api",
+   "summary": "dependency_up{service=api,dependency=queue} = 0",
+   "refers_to": [
+    "api",
+    "queue"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:result:dependency_up:queue",
+   "kind": "metric",
+   "service": "result",
+   "summary": "dependency_up{service=result,dependency=queue} = 0",
+   "refers_to": [
+    "result",
+    "queue"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:worker:dependency_up:queue",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "dependency_up{service=worker,dependency=queue} = 0",
+   "refers_to": [
+    "worker",
+    "queue"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:api:slo",
+   "kind": "metric",
+   "service": "api",
+   "summary": "SLO breach of 'api': error rate 48.5% > 1.0%; p95 2.35s > 0.50s; error budget 1052% used",
+   "refers_to": [
+    "api"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:slo",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": 0.4845073892488015
+  },
+  {
+   "id": "metric:queue:async:queue_unreachable",
+   "kind": "metric",
+   "service": "queue",
+   "summary": "'queue' is reported unreachable (dependency_up = 0); jobs cannot be queued or taken",
+   "refers_to": [
+    "queue",
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:async",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "metric:worker:async:signals",
+   "kind": "metric",
+   "service": "worker",
+   "summary": "async signals: worker unhealthy; queue depth 0.00; oldest pending 0.00 s; heartbeat age 23.62 s; last success 22.99 s ago; completed 15.60; failed not measured; retried not measured; p95 job duration 0.02 s; backlog growth 0.00/min",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "prometheus:async",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "container:queue:not_running",
+   "kind": "container",
+   "service": "queue",
+   "summary": "container 'fileproc-queue' of 'queue' exists but is not running (exit code 0)",
+   "refers_to": [
+    "queue"
+   ],
+   "observed_at": null,
+   "trust": "measured",
+   "origin": "executor (read-only container state)",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  },
+  {
+   "id": "memory:INC-011",
+   "kind": "memory",
+   "service": "worker",
+   "summary": "PRIOR (not proof): similar incident INC-011, similarity 0.42 (affected: api/worker, error_kinds: dependency_down/health_check_failed/high_latency/http_5xx/request_completed); root cause 'worker' (confirmed by a verified recovery); outcome r",
+   "refers_to": [
+    "worker"
+   ],
+   "observed_at": null,
+   "trust": "prior_unverified",
+   "origin": "incident memory",
+   "incident_id": "INC-014",
+   "signals": [],
+   "value": null
+  }
+ ],
+ "tests": [],
+ "ranking": [
+  {
+   "service": "queue",
+   "score": 1.0,
+   "final": 0.96
+  }
+ ]
+}
