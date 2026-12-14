@@ -68,6 +68,10 @@ claim. Multi-Agent with Gemini (`gemini-3.6-flash`, 3 repetitions per scenario),
 > [advanced features](docs/FEATURES.md) were added; those have been run with the mock LLM on Docker but not yet
 > re-measured with the real model. Full report with every run and its limits:
 > [`experiments/reports/phase5_report.md`](experiments/reports/phase5_report.md).
+> A re-measurement with the current code on 2026-12-14 was cut short: Gemini answered with HTTP 503 and timeouts for most of
+> the afternoon and the retries used up the free-tier daily quota. 2 of 7 runs completed (no false alarm in the control run;
+> in the failed-recovery run the root cause was found and the failed repair was reported as *needs attention*, not as
+> recovered); a third run did not finish within its 10 min analysis limit and is counted as unfinished.
 
 **Checked against the real system, not only in unit tests** (real Docker, Prometheus and executor; mock LLM):
 

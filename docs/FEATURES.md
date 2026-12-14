@@ -177,7 +177,7 @@ An incident can hold **several independent root causes** ("faults"). `analysis.m
 | Tracing | ✅ Jaeger JSON, evidence, API | ✅ real traces gateway → order → inventory → Redis, used as evidence | n/a |
 | Incident memory | ✅ | ✅ a second incident found the first as *PRIOR* evidence | not run |
 | Ablation | ✅ plan, graph RCA, reports | ✅ 31 runs, 1 repetition, 2026-12-12 (§6): the baseline claimed 4 recoveries that did not happen; graph RCA and the agents 0; no supported difference between graph RCA and the agents with a mock | not run |
-| AI resilience | ✅ every error kind, quota, status, fallback | mock status only | **not run**: the quota was exhausted earlier; the Gemini error paths are tested with fake HTTP responses only |
+| AI resilience | ✅ every error kind, quota, status, fallback | mock status only | ✅ seen live on 2026-12-14: real timeouts and HTTP 503 from Gemini were retried with back-off, the status went to *degraded*, and once the daily quota was used up no further request was sent ("daily quota exhausted earlier; no request sent"); no run claimed a recovery while the model was unavailable |
 | Multi-fault intelligence | ✅ separation, plan, per-step safety/approval, partial/full states, migration, re-analysis, concurrency | ✅ two faults separated and both repaired (Redis + order errors, two crashes, a second fault appearing 40 s later: `FULLY_RECOVERED`, `agents_recovered=true`) | not run |
 
 Honest limits seen in the real runs: a network fault on the order → inventory link was detected but attributed to `order`
