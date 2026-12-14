@@ -69,6 +69,14 @@ claim. Multi-Agent with Gemini (`gemini-3.6-flash`, 3 repetitions per scenario),
 > re-measured with the real model. Full report with every run and its limits:
 > [`experiments/reports/phase5_report.md`](experiments/reports/phase5_report.md).
 
+**Checked against the real system, not only in unit tests** (real Docker, Prometheus and executor; mock LLM):
+
+| Check | Result |
+|---|---|
+| [Acceptance suite](docs/ACCEPTANCE_REPORT.md): every Chaos Lab scenario, crash and restart cases (backend killed mid-run, executor killed mid-action, locked database) | **41/41**; the first full run found 4 real bugs, all fixed |
+| [Root-cause weights](docs/RCA_CALIBRATION_REPORT.md) against 25 incidents with known root cause | hand-set weights **24/25** top-1; weights fitted to the data **19/25** on held-out scenarios, so the hand-set ones stay |
+| [Predictive early warnings](docs/PREDICTIVE_VALIDATION_REPORT.md) on gradual faults | a warning **before** the incident in **9/9** runs of memory leak, error and latency ramps (memory leak: 32-40 s ahead); a false alarm found on healthy traffic was fixed |
+
 ---
 
 ## How it works
@@ -222,7 +230,7 @@ systems, the API and the tests: [docs/GETTING_STARTED.md](docs/GETTING_STARTED.m
 
 Python 3.11 · FastAPI · LangGraph · Pydantic · Google Gemini (provider-independent LLM layer, mock for tests) ·
 NetworkX · scikit-learn (Isolation Forest) · Docker Compose + Python Docker SDK · Prometheus · OpenTelemetry + Jaeger · SQLite (plain SQL) ·
-React · TypeScript · Vite · Tailwind CSS · React Flow · Recharts · Pytest (780+ automated tests).
+React · TypeScript · Vite · Tailwind CSS · React Flow · Recharts · Pytest (890+ automated tests).
 
 ---
 

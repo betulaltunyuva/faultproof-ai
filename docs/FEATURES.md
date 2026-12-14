@@ -108,17 +108,19 @@ redacted before anything is stored. Incident details show similar incidents with
 without memory, with hypothesis verification, and the full system, with k/n, 95% intervals, mean and median times, LLM
 calls/latency/estimated cost, unfinished-run rate and failed calls, in separate sections for mock and real LLM. The report states for each
 step whether the data supports a difference. Phase 5 results are never touched. See [`experiments/README.md`](../experiments/README.md).
-**Mock-LLM run, 2026-12-12** ([report](../experiments/reports/ablation_ablation-mock.md)): 1 repetition, 31 runs, all completed
-(two runs were started again because an alarm opened during warm-up, before any fault). The rule-based baseline detected all 4
-faults but restarted the wrong service every time (root cause 0/4), the system stayed broken (0/4) and it **declared success
-4 times out of 4**. Graph-based RCA found the root cause 4/4 and really recovered 4/4 with no false claim, in 13.8 s median from
-fault to verified health. The three multi-agent systems found the root cause 6/6, really recovered 4/4, never claimed a
-recovery that did not happen (0/6), ended the failed-recovery scenario as *needs attention* instead of *recovered*, and Safety
-decided correctly on all 4 plans labelled safe or unsafe; the agents' analysis made them slower (56-58 s median). No false alarm in the control runs.
-With a mock LLM and one repetition the report finds **no supported difference** between graph RCA and the multi-agent systems,
-or between the multi-agent variants: a mock answers the same way in all of them, and these numbers say nothing about a real model.
+**Mock-LLM run, 2026-12-12 and 2026-12-14** ([report](../experiments/reports/ablation_ablation-mock.md)): 3 repetitions, 93 runs, all
+completed (the first repetition on 2026-12-12, the second and third on 2026-12-14 with the code of `153cbb7`; two runs of the first
+repetition were started again because an alarm opened during warm-up, before any fault). The rule-based baseline detected all 12
+faults but restarted the wrong service in 9 of 12 (root cause 3/12, 25 %), the system stayed broken in 9 of 12 and it **declared
+success 9 times out of 12**. Graph-based RCA found the root cause 12/12, really recovered 12/12 with no false claim, in 14.6 s median
+from fault to verified health. With three repetitions these three differences are **supported** (the 95 % intervals do not overlap).
+The three multi-agent systems found the root cause 18/18, really recovered 12/12, never claimed a recovery that did not happen (0/18),
+ended the failed-recovery scenario as *needs attention* instead of *recovered*, and Safety decided correctly on all 12 plans labelled
+safe or unsafe; the agents' analysis made them slower (60-62 s median). No false alarm in the control runs.
+With a mock LLM the report finds **no supported difference** between graph RCA and the multi-agent systems, or between the
+multi-agent variants: a mock answers the same way in all of them, and these numbers say nothing about a real model.
 The failed-recovery and safety scenarios are run only for the systems that have a Safety and a Verification step.
-**No real-LLM ablation has been run yet**, so the dashboard shows no ablation numbers until one is.
+**No real-LLM ablation has been run** (the free-tier quota does not cover the ~110 calls), so the dashboard shows no ablation numbers.
 
 ## 7. AI failure resilience
 
