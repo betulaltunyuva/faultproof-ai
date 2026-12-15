@@ -1,4 +1,16 @@
-import { Background, Handle, MarkerType, Position, ReactFlow, type Edge, type Node, type NodeProps } from '@xyflow/react'
+import {
+  Background,
+  Handle,
+  MarkerType,
+  Position,
+  ReactFlow,
+  useNodesInitialized,
+  useReactFlow,
+  useUpdateNodeInternals,
+  type Edge,
+  type Node,
+  type NodeProps,
+} from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useEffect, useMemo, useState } from 'react'
 import type { HealthState, Incident, ServiceConfig, ServiceHealth } from './api'
@@ -59,6 +71,26 @@ function layers(services: ServiceConfig[]): Map<string, number> {
   }
   services.forEach((s) => depth(s.id))
   return memo
+}
+
+/**
+ * Opening this view straight after another page that also shows a graph (Live system -> Chaos Lab) left every node unmeasured,
+ * so React Flow kept them hidden and the card stayed empty. If the nodes are not measured shortly after mounting, ask for a new
+ * measurement and fit the view again.
+ */
+function MeasureGuard({ ids }: { ids: string }) {
+  const initialized = useNodesInitialized()
+  const updateNodeInternals = useUpdateNodeInternals()
+  const { fitView } = useReactFlow()
+  useEffect(() => {
+    if (initialized) return
+    const timer = window.setTimeout(() => {
+      updateNodeInternals(ids.split(','))
+      window.requestAnimationFrame(() => void fitView({ padding: 0.15 }))
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [initialized, ids, updateNodeInternals, fitView])
+  return null
 }
 
 function useNarrow(): boolean {
@@ -151,6 +183,7 @@ export default function Topology({
         proOptions={{ hideAttribution: true }}
       >
         <Background gap={20} color="#1e293b" />
+        <MeasureGuard ids={services.map((s) => s.id).join(',')} />
       </ReactFlow>
     </div>
   )

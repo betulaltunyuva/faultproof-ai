@@ -3,7 +3,11 @@
 The API key is sent in a request header and is never put in URLs, logs or error messages (every message is scrubbed).
 Failures are told apart, because they need different reactions:
 
-* 429 with a *per-minute* limit and 503 (overload): retried with exponential backoff (the server's own hint wins, capped);
+* 429 with a *per-minute* limit: retried with exponential backoff (the server's own hint wins, capped);
+* 503 (the model is overloaded): retried once after a longer wait. If it is still overloaded (or the call times out), no
+  request at all is sent for a cooldown that doubles while the overload lasts (60 s, 120 s, ... up to 10 min). On the free
+  tier the refused attempts evidently count against the small daily quota too: on 2026-12-14/15, five
+  retries per call during a "high demand" outage used up the whole day's quota in about ten minutes;
 * 429 with a *daily* quota: never retried; afterwards no request is sent at all until the quota is due to reset;
 * timeouts and connection errors: retried a couple of times, then reported as such;
 * 401/403/404: the key or model is wrong, retrying is pointless;
@@ -37,7 +41,8 @@ from app.llm.base import (
 log = logging.getLogger("faultproof.llm")
 
 BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
-RETRYABLE_STATUS = frozenset({429, 503})
+RETRYABLE_STATUS = frozenset({429})  # rate limits; an overload (503) has its own, smaller budget
+OVERLOAD_STATUS = 503
 _RETRY_DELAY = re.compile(r"(\d+(?:\.\d+)?)s")
 _KEY_SHAPE = re.compile(r"AIza[0-9A-Za-z_\-]{20,}")
 DEFAULT_QUOTA_COOLDOWN_S = 3600.0
@@ -55,6 +60,10 @@ class GeminiProvider(LLMProvider):
         timeout_s: float = 120.0,  # gemini-3.x on the free tier often needs more than 60 s under load
         max_retries: int = 4,
         max_network_retries: int = 2,
+        max_overload_retries: int = 1,
+        overload_delay_s: float = 20.0,
+        overload_cooldown_s: float = 60.0,
+        max_overload_cooldown_s: float = 600.0,
         base_delay_s: float = 3.0,
         max_delay_s: float = 30.0,
         max_requests_per_minute: int | None = None,
@@ -71,6 +80,12 @@ class GeminiProvider(LLMProvider):
         self._client = httpx.AsyncClient(timeout=timeout_s, transport=transport)
         self._max_retries = max_retries
         self._max_network_retries = max_network_retries
+        self._max_overload_retries = max_overload_retries
+        self._overload_delay_s = overload_delay_s
+        self._overload_cooldown_s = overload_cooldown_s
+        self._max_overload_cooldown_s = max_overload_cooldown_s
+        self._overload_until: float | None = None
+        self._overload_streak = 0
         self._base_delay_s = base_delay_s
         self._max_delay_s = max_delay_s
         self._sleep = sleep
@@ -78,7 +93,7 @@ class GeminiProvider(LLMProvider):
         self._rpm = max_requests_per_minute
         self._sent: deque[float] = deque()
         self._quota_until: float | None = None
-        self.counters = {"http_requests": 0, "retries": 0, "throttled_waits": 0, "quota_blocked": 0}
+        self.counters = {"http_requests": 0, "retries": 0, "throttled_waits": 0, "quota_blocked": 0, "overload_blocked": 0}
 
     def __repr__(self) -> str:  # never expose the key
         return f"GeminiProvider(model={self._model!r})"
@@ -102,8 +117,24 @@ class GeminiProvider(LLMProvider):
             return None
         return left
 
+    def overload_remaining_s(self) -> float | None:
+        if self._overload_until is None:
+            return None
+        left = self._overload_until - self._clock()
+        if left <= 0:
+            self._overload_until = None
+            return None
+        return left
+
+    def _overloaded(self) -> None:
+        """The model stayed overloaded (or did not answer in time) for a whole call: pause before the next request."""
+        self._overload_streak += 1
+        cooldown = min(self._overload_cooldown_s * (2 ** (self._overload_streak - 1)), self._max_overload_cooldown_s)
+        self._overload_until = self._clock() + cooldown
+
     def diagnostics(self) -> dict[str, Any]:
-        return {**self.counters, "quota_remaining_s": self.quota_remaining_s(), "max_requests_per_minute": self._rpm}
+        return {**self.counters, "quota_remaining_s": self.quota_remaining_s(), "overload_remaining_s": self.overload_remaining_s(),
+                "max_requests_per_minute": self._rpm}
 
     async def _throttle(self) -> None:
         """Client-side rate limit: never more than ``max_requests_per_minute`` requests in any 60 s window."""
@@ -129,6 +160,12 @@ class GeminiProvider(LLMProvider):
             err = LLMQuotaExhausted(f"gemini daily quota exhausted earlier; no request sent (resets in about {remaining:.0f}s)")
             err.retry_after_s = remaining
             raise err
+        pause = self.overload_remaining_s()
+        if pause is not None:
+            self.counters["overload_blocked"] += 1
+            err = LLMUnavailable(f"gemini was overloaded on the last call; no request sent for about {pause:.0f}s more")
+            err.retry_after_s = pause
+            raise err
 
         body = {
             "systemInstruction": {"parts": [{"text": instructions}]},
@@ -140,6 +177,7 @@ class GeminiProvider(LLMProvider):
 
         status_attempt = 0
         network_attempt = 0
+        overload_attempt = 0
         while True:
             await self._throttle()
             self.counters["http_requests"] += 1
@@ -153,6 +191,7 @@ class GeminiProvider(LLMProvider):
                     log.warning("gemini timed out; retrying in %.0fs (%d/%d)", delay, network_attempt, self._max_network_retries)
                     await self._sleep(delay)
                     continue
+                self._overloaded()
                 raise LLMTimeout(f"gemini request timed out ({type(exc).__name__})") from exc
             except httpx.HTTPError as exc:
                 if network_attempt < self._max_network_retries:
@@ -182,8 +221,19 @@ class GeminiProvider(LLMProvider):
                 log.warning("gemini busy (HTTP %d); retrying in %.0fs (%d/%d)", resp.status_code, delay, status_attempt, self._max_retries)
                 await self._sleep(delay)
                 continue
+            if resp.status_code == OVERLOAD_STATUS:
+                if overload_attempt < self._max_overload_retries:
+                    hint = self._server_delay_hint(resp)
+                    delay = min(max(hint if hint is not None else self._overload_delay_s * (2**overload_attempt), 1.0), self._max_delay_s)
+                    overload_attempt += 1
+                    self.counters["retries"] += 1
+                    log.warning("gemini overloaded (HTTP 503); retrying in %.0fs (%d/%d)", delay, overload_attempt, self._max_overload_retries)
+                    await self._sleep(delay)
+                    continue
+                self._overloaded()
             if resp.status_code != 200:
                 raise self._http_error(resp)
+            self._overload_streak = 0
             return self._extract_text(resp)
 
     def _http_error(self, resp: httpx.Response) -> LLMError:

@@ -120,13 +120,13 @@ safe or unsafe; the agents' analysis made them slower (60-62 s median). No false
 With a mock LLM the report finds **no supported difference** between graph RCA and the multi-agent systems, or between the
 multi-agent variants: a mock answers the same way in all of them, and these numbers say nothing about a real model.
 The failed-recovery and safety scenarios are run only for the systems that have a Safety and a Verification step.
-**No real-LLM ablation has been run** (the free-tier quota does not cover the ~110 calls), so the dashboard shows no ablation numbers.
+**No real-LLM ablation has been run** (the free-tier quota does not cover the ~110 calls); the dashboard's Experiments tab shows the mock ablation, labelled "MOCK LLM: pipeline check, not evidence about a real model".
 
 ## 7. AI failure resilience
 
 `backend/app/llm/gemini.py` tells 429 (per minute), the **daily quota**, 503/5xx, timeouts, connection errors and a refused
 key apart, retries the transient ones with backoff (the server's hint wins, capped), keeps below `LLM_MAX_RPM` and, once the daily quota is
-gone, sends **no further request** until it is due to reset. Every message is scrubbed of the API key. `MeteredProvider` counts requests,
+gone, sends **no further request** until it is due to reset. An overload (503) gets one retry after a longer wait; if the model is still overloaded or the call times out, no request is sent for a cooldown that doubles while the overload lasts (60 s up to 10 min). This came from a live finding: during a Gemini "high demand" outage on 2026-12-14/15, five retries per call used up the free tier's whole daily quota in about ten minutes (the refused attempts evidently count too). Every message is scrubbed of the API key. `MeteredProvider` counts requests,
 latency, failures by kind and estimated tokens/cost (`LLM_PRICE_IN_PER_1M` / `LLM_PRICE_OUT_PER_1M`; without prices no cost is claimed), reuses the
 validated answer to an identical question for a few minutes, and drives the header badge: **AI Available / Degraded Mode /
 Quota Exhausted / Unavailable**, and **Mock LLM** (never shown as a live model). If the model is unreachable and

@@ -343,3 +343,57 @@ async def test_a_recovery_is_never_called_successful_without_verification(tmp_pa
     rig.docker.heals_on = set()  # the restart executes but fixes nothing
     outcome = await rig.run()
     assert outcome.status != "recovered" and rig.stored().verification_status == "failed"
+
+
+# --- an overloaded model must not eat the daily quota (seen live on 2026-12-14/15) -----------------------------------------------
+
+
+async def test_an_overload_is_retried_once_then_no_request_is_sent_during_a_cooldown() -> None:
+    overloaded = error_reply(503, "This model is currently experiencing high demand.")
+    gemini, seen, clock = provider([overloaded])
+    with pytest.raises(LLMUnavailable, match="503"):
+        await gemini.complete("diagnosis", "i", {})
+    assert len(seen) == 2 and clock.sleeps == [20.0]  # one retry, after a longer wait than a rate limit gets
+    with pytest.raises(LLMUnavailable, match="no request sent") as err:
+        await gemini.complete("planning", "i", {})
+    assert len(seen) == 2 and err.value.retry_after_s == pytest.approx(60.0)  # the second call costs nothing
+    assert gemini.diagnostics()["overload_blocked"] == 1
+    clock.now += 61
+    with pytest.raises(LLMUnavailable, match="503"):
+        await gemini.complete("planning", "i", {})
+    assert len(seen) == 4 and gemini.overload_remaining_s() == pytest.approx(120.0)  # still overloaded: the pause doubles
+
+
+async def test_the_overload_cooldown_is_capped_and_a_good_answer_ends_it() -> None:
+    gemini, seen, clock = provider([error_reply(503)] * 12 + [gemini_reply()], max_overload_retries=0)
+    for _ in range(6):
+        with pytest.raises(LLMUnavailable):
+            await gemini.complete("t", "i", {})
+        clock.now += gemini.overload_remaining_s() + 1
+    assert len(seen) == 6
+    with pytest.raises(LLMUnavailable):
+        await gemini.complete("t", "i", {})
+    assert gemini.overload_remaining_s() == pytest.approx(600.0)  # 60, 120, 240, 480, 600, 600 ...
+    gemini, seen, clock = provider([error_reply(503), gemini_reply(), error_reply(503)], max_overload_retries=0)
+    with pytest.raises(LLMUnavailable):
+        await gemini.complete("t", "i", {})
+    clock.now += 61
+    assert await gemini.complete("t", "i", {}) == GOOD
+    with pytest.raises(LLMUnavailable):
+        await gemini.complete("t", "i", {})
+    assert gemini.overload_remaining_s() == pytest.approx(60.0)  # the streak started again
+
+
+async def test_a_call_that_keeps_timing_out_also_pauses_the_next_request() -> None:
+    gemini, seen, _ = provider([httpx.ReadTimeout("slow")], max_network_retries=1)
+    with pytest.raises(LLMTimeout):
+        await gemini.complete("t", "i", {})
+    with pytest.raises(LLMUnavailable, match="no request sent"):
+        await gemini.complete("t", "i", {})
+    assert len(seen) == 2
+
+
+async def test_rate_limits_keep_their_own_larger_retry_budget() -> None:
+    gemini, seen, _ = provider([error_reply(429, "slow down")] * 3 + [gemini_reply()])
+    assert await gemini.complete("t", "i", {}) == GOOD
+    assert len(seen) == 4 and gemini.overload_remaining_s() is None
