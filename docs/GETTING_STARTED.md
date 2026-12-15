@@ -20,6 +20,15 @@ docs/               Architecture, features, this guide and per-feature reports
 
 **Prerequisites:** Python 3.11, Node.js LTS, Docker Desktop (running).
 
+**Everything with one command:** `powershell -ExecutionPolicy Bypass -File scripts\start_demo.ps1` does all of the steps
+below (the first run creates `backend\.venv`, installs the Python and dashboard packages and copies `.env.example` to `.env`),
+starts the executor and the backend with `FAULTPROOF_EXECUTOR_URL` and `FAULTPROOF_CHAOS_LAB=1` (and the Toxiproxy URL when it
+is up), the dashboard, and traffic for all three systems, then opens http://localhost:5173. Options: `-NoBuild` (do not
+rebuild the images), `-NoTraffic`, `-NoBrowser`; `-Stop` stops what it started (the Docker containers keep running).
+Logs: `.demo\logs\`.
+
+Step by step:
+
 ```powershell
 # 1. Demo system + Prometheus
 docker compose up -d --build

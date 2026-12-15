@@ -20,6 +20,10 @@ system works again — instead of just claiming it does.
 - **Safety in depth:** the model can never run a command; every action passes rule-based checks and an allow-listed
   executor.
 
+![Chaos Lab: a bad deploy of the order service is found, rolled back and verified](docs/images/chaos-lab.png)
+<sub>Chaos Lab, a real run on Docker (with the mock LLM, as the badge says): a bad release of `order` is detected after 13.5 s, the agents name `order` as the root
+cause, the simulator tries the rollback in a throw-away copy first, Safety approves it, and a real checkout proves the fix.</sub>
+
 ---
 
 ## The problem
@@ -149,6 +153,11 @@ flowchart LR
 
 Details, the shared `IncidentState` and the full safety design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+| Overview | Every incident as a story |
+|---|---|
+| <img src="docs/images/overview.png" alt="Overview: three systems, the latest incident and its pipeline" width="440"> | <img src="docs/images/incident-story.png" alt="Incident story: what happened, why, what we did, the proof" width="440"> |
+| Three systems, the latest incident with each agent's step and time, and the measured evidence. | What happened, why (root cause with evidence and stated uncertainty), what was done and who approved it, and the proof. |
+
 ---
 
 ## Safety: the model suggests, it never acts
@@ -197,6 +206,15 @@ Each is described, with what was verified and how, in [docs/FEATURES.md](docs/FE
 ## Quick start (Windows / PowerShell)
 
 Needs Python 3.11, Node.js LTS and Docker Desktop. `LLM_PROVIDER=mock` runs everything without an API key.
+
+**One command** (first run installs everything; starts the three demo systems, the recovery executor, the backend with the
+Chaos Lab, the dashboard and real traffic for all three systems, then opens the dashboard):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start_demo.ps1
+```
+
+Stop it with `scripts\start_demo.ps1 -Stop`. Logs are in `.demo\logs\`. Or step by step:
 No `py` launcher (or it does not find 3.11)? Use the full path of Python 3.11's `python.exe` instead of `py -3.11`.
 
 ```powershell
