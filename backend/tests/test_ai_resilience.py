@@ -350,7 +350,7 @@ async def test_a_recovery_is_never_called_successful_without_verification(tmp_pa
 
 async def test_an_overload_is_retried_once_then_no_request_is_sent_during_a_cooldown() -> None:
     overloaded = error_reply(503, "This model is currently experiencing high demand.")
-    gemini, seen, clock = provider([overloaded])
+    gemini, seen, clock = provider([overloaded], max_overload_wait_s=0)  # waiting out a short pause is tested below
     with pytest.raises(LLMUnavailable, match="503"):
         await gemini.complete("diagnosis", "i", {})
     assert len(seen) == 2 and clock.sleeps == [20.0]  # one retry, after a longer wait than a rate limit gets
@@ -385,7 +385,7 @@ async def test_the_overload_cooldown_is_capped_and_a_good_answer_ends_it() -> No
 
 
 async def test_a_call_that_keeps_timing_out_also_pauses_the_next_request() -> None:
-    gemini, seen, _ = provider([httpx.ReadTimeout("slow")], max_network_retries=1)
+    gemini, seen, _ = provider([httpx.ReadTimeout("slow")], max_network_retries=1, max_overload_wait_s=0)
     with pytest.raises(LLMTimeout):
         await gemini.complete("t", "i", {})
     with pytest.raises(LLMUnavailable, match="no request sent"):
@@ -397,3 +397,19 @@ async def test_rate_limits_keep_their_own_larger_retry_budget() -> None:
     gemini, seen, _ = provider([error_reply(429, "slow down")] * 3 + [gemini_reply()])
     assert await gemini.complete("t", "i", {}) == GOOD
     assert len(seen) == 4 and gemini.overload_remaining_s() is None
+
+
+async def test_a_call_during_a_short_overload_pause_waits_it_out_instead_of_failing() -> None:
+    """Failing at once made the experiment repeat the whole analysis (seen on 2026-12-16), which costs more requests than waiting."""
+    gemini, seen, clock = provider([error_reply(503, "high demand"), gemini_reply()], max_overload_retries=0)
+    with pytest.raises(LLMUnavailable):
+        await gemini.complete("diagnosis", "i", {})
+    assert await gemini.complete("planning", "i", {}) == GOOD
+    assert len(seen) == 2 and clock.sleeps == [pytest.approx(60.0)] and gemini.diagnostics()["overload_waits"] == 1
+    gemini, seen, clock = provider([error_reply(503)], max_overload_retries=0)
+    for _ in range(2):
+        with pytest.raises(LLMUnavailable):
+            await gemini.complete("t", "i", {})  # the second call waits 60 s, is refused again: the pause becomes 120 s
+    with pytest.raises(LLMUnavailable, match="no request sent"):
+        await gemini.complete("t", "i", {})  # a long pause is not waited for
+    assert len(seen) == 2

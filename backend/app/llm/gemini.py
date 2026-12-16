@@ -5,7 +5,8 @@ Failures are told apart, because they need different reactions:
 
 * 429 with a *per-minute* limit: retried with exponential backoff (the server's own hint wins, capped);
 * 503 (the model is overloaded): retried once after a longer wait. If it is still overloaded (or the call times out), no
-  request at all is sent for a cooldown that doubles while the overload lasts (60 s, 120 s, ... up to 10 min). On the free
+  request at all is sent for a cooldown that doubles while the overload lasts (60 s, 120 s, ... up to 10 min). A call that
+  arrives during a short cooldown (up to 90 s) waits it out and then tries once, instead of failing at once. On the free
   tier the refused attempts evidently count against the small daily quota too: on 2026-12-14/15, five
   retries per call during a "high demand" outage used up the whole day's quota in about ten minutes;
 * 429 with a *daily* quota: never retried; afterwards no request is sent at all until the quota is due to reset;
@@ -64,6 +65,7 @@ class GeminiProvider(LLMProvider):
         overload_delay_s: float = 20.0,
         overload_cooldown_s: float = 60.0,
         max_overload_cooldown_s: float = 600.0,
+        max_overload_wait_s: float = 90.0,
         base_delay_s: float = 3.0,
         max_delay_s: float = 30.0,
         max_requests_per_minute: int | None = None,
@@ -84,6 +86,7 @@ class GeminiProvider(LLMProvider):
         self._overload_delay_s = overload_delay_s
         self._overload_cooldown_s = overload_cooldown_s
         self._max_overload_cooldown_s = max_overload_cooldown_s
+        self._max_overload_wait_s = max_overload_wait_s
         self._overload_until: float | None = None
         self._overload_streak = 0
         self._base_delay_s = base_delay_s
@@ -93,7 +96,7 @@ class GeminiProvider(LLMProvider):
         self._rpm = max_requests_per_minute
         self._sent: deque[float] = deque()
         self._quota_until: float | None = None
-        self.counters = {"http_requests": 0, "retries": 0, "throttled_waits": 0, "quota_blocked": 0, "overload_blocked": 0}
+        self.counters = {"http_requests": 0, "retries": 0, "throttled_waits": 0, "quota_blocked": 0, "overload_blocked": 0, "overload_waits": 0}
 
     def __repr__(self) -> str:  # never expose the key
         return f"GeminiProvider(model={self._model!r})"
@@ -161,6 +164,12 @@ class GeminiProvider(LLMProvider):
             err.retry_after_s = remaining
             raise err
         pause = self.overload_remaining_s()
+        if pause is not None and pause <= self._max_overload_wait_s:
+            # A short pause: waiting costs no request, while failing now would make the caller repeat its whole analysis.
+            self.counters["overload_waits"] += 1
+            log.warning("gemini was overloaded on the last call; waiting %.0fs before the next request", pause)
+            await self._sleep(pause)
+            pause = self.overload_remaining_s()
         if pause is not None:
             self.counters["overload_blocked"] += 1
             err = LLMUnavailable(f"gemini was overloaded on the last call; no request sent for about {pause:.0f}s more")
