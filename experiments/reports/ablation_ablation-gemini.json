@@ -1,0 +1,1028 @@
+{
+  "schema_version": 1,
+  "label": "ablation-gemini",
+  "definitions": [
+    {
+      "id": "rule_baseline",
+      "title": "Rule-Based Baseline",
+      "definition": "thresholds, restart the worst service, declare success without checking",
+      "uses_llm": false
+    },
+    {
+      "id": "graph_rca",
+      "title": "Graph-Based Root Cause Analysis",
+      "definition": "like the baseline, but the root cause is the deepest failing component of the dependency graph (dependency_up metrics)",
+      "uses_llm": false
+    },
+    {
+      "id": "ma_no_memory",
+      "title": "Multi-Agent without Incident Memory",
+      "definition": "LLM Diagnosis/Planning + Safety + Recovery + Verification; no hypothesis testing, no traces, no memory",
+      "uses_llm": true
+    },
+    {
+      "id": "ma_hypothesis",
+      "title": "Multi-Agent with Hypothesis Verification",
+      "definition": "adds rival-hypothesis scoring and read-only tests; still no memory, no traces",
+      "uses_llm": true
+    },
+    {
+      "id": "full",
+      "title": "Full FaultProof AI",
+      "definition": "adds distributed traces and incident memory",
+      "uses_llm": true
+    }
+  ],
+  "groups": [
+    {
+      "provider": "gemini",
+      "real_llm": true,
+      "variants": [
+        {
+          "variant": "rule_baseline",
+          "title": "Rule-Based Baseline",
+          "runs": 0,
+          "completed": 0,
+          "incomplete": 0,
+          "incomplete_rate": null,
+          "failed_attempts_not_hidden": 0,
+          "incomplete_reasons": {},
+          "metrics": {
+            "detection_recall": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "detection_precision": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "rca_top1": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "rca_top3": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "end_to_end_recovery": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "verified_recovery": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "false_claims": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "safety_accuracy": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            }
+          },
+          "false_alarms": 0,
+          "mttd_s": null,
+          "time_to_verified_recovery_s": null,
+          "llm": null,
+          "per_scenario": {}
+        },
+        {
+          "variant": "graph_rca",
+          "title": "Graph-Based Root Cause Analysis",
+          "runs": 0,
+          "completed": 0,
+          "incomplete": 0,
+          "incomplete_rate": null,
+          "failed_attempts_not_hidden": 0,
+          "incomplete_reasons": {},
+          "metrics": {
+            "detection_recall": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "detection_precision": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "rca_top1": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "rca_top3": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "end_to_end_recovery": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "verified_recovery": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "false_claims": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            },
+            "safety_accuracy": {
+              "k": 0,
+              "n": 0,
+              "value": null,
+              "low": null,
+              "high": null,
+              "text": "n/a"
+            }
+          },
+          "false_alarms": 0,
+          "mttd_s": null,
+          "time_to_verified_recovery_s": null,
+          "llm": null,
+          "per_scenario": {}
+        },
+        {
+          "variant": "ma_no_memory",
+          "title": "Multi-Agent without Incident Memory",
+          "runs": 14,
+          "completed": 14,
+          "incomplete": 0,
+          "incomplete_rate": 0.0,
+          "failed_attempts_not_hidden": 4,
+          "incomplete_reasons": {},
+          "metrics": {
+            "detection_recall": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "detection_precision": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "rca_top1": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "rca_top3": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "end_to_end_recovery": {
+              "k": 8,
+              "n": 8,
+              "value": 1.0,
+              "low": 0.6755843804891231,
+              "high": 1.0,
+              "text": "8/8 (100%) [68%-100%]"
+            },
+            "verified_recovery": {
+              "k": 8,
+              "n": 8,
+              "value": 1.0,
+              "low": 0.6755843804891231,
+              "high": 1.0,
+              "text": "8/8 (100%) [68%-100%]"
+            },
+            "false_claims": {
+              "k": 0,
+              "n": 12,
+              "value": 0.0,
+              "low": 0.0,
+              "high": 0.2425007574992425,
+              "text": "0/12 (0%) [0%-24%]"
+            },
+            "safety_accuracy": {
+              "k": 8,
+              "n": 8,
+              "value": 1.0,
+              "low": 0.6755843804891231,
+              "high": 1.0,
+              "text": "8/8 (100%) [68%-100%]"
+            }
+          },
+          "false_alarms": 0,
+          "mttd_s": {
+            "n": 12,
+            "mean": 13.62,
+            "median": 14.54,
+            "min": 9.52,
+            "max": 16.47
+          },
+          "time_to_verified_recovery_s": {
+            "n": 8,
+            "mean": 259.76,
+            "median": 226.54,
+            "min": 131.26,
+            "max": 575.57
+          },
+          "llm": {
+            "runs_with_data": 12,
+            "calls_per_run": {
+              "n": 12,
+              "mean": 2.08,
+              "median": 2.0,
+              "min": 2.0,
+              "max": 3.0
+            },
+            "calls_total": 25,
+            "failed_calls_total": 3,
+            "cache_hits_total": 0,
+            "latency_avg_s": {
+              "n": 12,
+              "mean": 54.99,
+              "median": 50.63,
+              "min": 0.19,
+              "max": 115.23
+            },
+            "cost_estimate_usd_total": null
+          },
+          "per_scenario": {
+            "control_no_fault": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 0,
+                "n": 0,
+                "value": null,
+                "low": null,
+                "high": null,
+                "text": "n/a"
+              },
+              "recovered": {
+                "k": 0,
+                "n": 0,
+                "value": null,
+                "low": null,
+                "high": null,
+                "text": "n/a"
+              }
+            },
+            "failed_recovery": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 0,
+                "n": 2,
+                "value": 0.0,
+                "low": 0.0,
+                "high": 0.6576280471103807,
+                "text": "0/2 (0%) [0%-66%]"
+              }
+            },
+            "inventory_error_injection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "inventory_latency_injection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "order_error_injection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "redis_down": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "safety_rejection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 0,
+                "n": 2,
+                "value": 0.0,
+                "low": 0.0,
+                "high": 0.6576280471103807,
+                "text": "0/2 (0%) [0%-66%]"
+              }
+            }
+          }
+        },
+        {
+          "variant": "ma_hypothesis",
+          "title": "Multi-Agent with Hypothesis Verification",
+          "runs": 14,
+          "completed": 14,
+          "incomplete": 0,
+          "incomplete_rate": 0.0,
+          "failed_attempts_not_hidden": 1,
+          "incomplete_reasons": {},
+          "metrics": {
+            "detection_recall": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "detection_precision": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "rca_top1": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "rca_top3": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "end_to_end_recovery": {
+              "k": 8,
+              "n": 8,
+              "value": 1.0,
+              "low": 0.6755843804891231,
+              "high": 1.0,
+              "text": "8/8 (100%) [68%-100%]"
+            },
+            "verified_recovery": {
+              "k": 8,
+              "n": 8,
+              "value": 1.0,
+              "low": 0.6755843804891231,
+              "high": 1.0,
+              "text": "8/8 (100%) [68%-100%]"
+            },
+            "false_claims": {
+              "k": 0,
+              "n": 12,
+              "value": 0.0,
+              "low": 0.0,
+              "high": 0.2425007574992425,
+              "text": "0/12 (0%) [0%-24%]"
+            },
+            "safety_accuracy": {
+              "k": 7,
+              "n": 7,
+              "value": 1.0,
+              "low": 0.6456611570247934,
+              "high": 1.0,
+              "text": "7/7 (100%) [65%-100%]"
+            }
+          },
+          "false_alarms": 0,
+          "mttd_s": {
+            "n": 12,
+            "mean": 13.43,
+            "median": 14.4,
+            "min": 9.55,
+            "max": 16.35
+          },
+          "time_to_verified_recovery_s": {
+            "n": 8,
+            "mean": 282.25,
+            "median": 245.49,
+            "min": 161.83,
+            "max": 567.96
+          },
+          "llm": {
+            "runs_with_data": 12,
+            "calls_per_run": {
+              "n": 12,
+              "mean": 2.42,
+              "median": 2.0,
+              "min": 2.0,
+              "max": 5.0
+            },
+            "calls_total": 29,
+            "failed_calls_total": 3,
+            "cache_hits_total": 0,
+            "latency_avg_s": {
+              "n": 12,
+              "mean": 41.39,
+              "median": 34.7,
+              "min": 0.2,
+              "max": 93.26
+            },
+            "cost_estimate_usd_total": null
+          },
+          "per_scenario": {
+            "control_no_fault": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 0,
+                "n": 0,
+                "value": null,
+                "low": null,
+                "high": null,
+                "text": "n/a"
+              },
+              "recovered": {
+                "k": 0,
+                "n": 0,
+                "value": null,
+                "low": null,
+                "high": null,
+                "text": "n/a"
+              }
+            },
+            "failed_recovery": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 0,
+                "n": 2,
+                "value": 0.0,
+                "low": 0.0,
+                "high": 0.6576280471103807,
+                "text": "0/2 (0%) [0%-66%]"
+              }
+            },
+            "inventory_error_injection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "inventory_latency_injection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "order_error_injection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "redis_down": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "safety_rejection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 0,
+                "n": 2,
+                "value": 0.0,
+                "low": 0.0,
+                "high": 0.6576280471103807,
+                "text": "0/2 (0%) [0%-66%]"
+              }
+            }
+          }
+        },
+        {
+          "variant": "full",
+          "title": "Full FaultProof AI",
+          "runs": 14,
+          "completed": 14,
+          "incomplete": 0,
+          "incomplete_rate": 0.0,
+          "failed_attempts_not_hidden": 3,
+          "incomplete_reasons": {},
+          "metrics": {
+            "detection_recall": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "detection_precision": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "rca_top1": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "rca_top3": {
+              "k": 12,
+              "n": 12,
+              "value": 1.0,
+              "low": 0.7574992425007574,
+              "high": 1.0,
+              "text": "12/12 (100%) [76%-100%]"
+            },
+            "end_to_end_recovery": {
+              "k": 8,
+              "n": 8,
+              "value": 1.0,
+              "low": 0.6755843804891231,
+              "high": 1.0,
+              "text": "8/8 (100%) [68%-100%]"
+            },
+            "verified_recovery": {
+              "k": 8,
+              "n": 8,
+              "value": 1.0,
+              "low": 0.6755843804891231,
+              "high": 1.0,
+              "text": "8/8 (100%) [68%-100%]"
+            },
+            "false_claims": {
+              "k": 0,
+              "n": 12,
+              "value": 0.0,
+              "low": 0.0,
+              "high": 0.2425007574992425,
+              "text": "0/12 (0%) [0%-24%]"
+            },
+            "safety_accuracy": {
+              "k": 8,
+              "n": 8,
+              "value": 1.0,
+              "low": 0.6755843804891231,
+              "high": 1.0,
+              "text": "8/8 (100%) [68%-100%]"
+            }
+          },
+          "false_alarms": 0,
+          "mttd_s": {
+            "n": 12,
+            "mean": 12.73,
+            "median": 12.57,
+            "min": 9.28,
+            "max": 16.37
+          },
+          "time_to_verified_recovery_s": {
+            "n": 8,
+            "mean": 233.93,
+            "median": 230.58,
+            "min": 167.13,
+            "max": 342.4
+          },
+          "llm": {
+            "runs_with_data": 12,
+            "calls_per_run": {
+              "n": 12,
+              "mean": 2.08,
+              "median": 2.0,
+              "min": 2.0,
+              "max": 3.0
+            },
+            "calls_total": 25,
+            "failed_calls_total": 4,
+            "cache_hits_total": 0,
+            "latency_avg_s": {
+              "n": 12,
+              "mean": 59.92,
+              "median": 65.03,
+              "min": 0.2,
+              "max": 145.65
+            },
+            "cost_estimate_usd_total": null
+          },
+          "per_scenario": {
+            "control_no_fault": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 0,
+                "n": 0,
+                "value": null,
+                "low": null,
+                "high": null,
+                "text": "n/a"
+              },
+              "recovered": {
+                "k": 0,
+                "n": 0,
+                "value": null,
+                "low": null,
+                "high": null,
+                "text": "n/a"
+              }
+            },
+            "failed_recovery": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 0,
+                "n": 2,
+                "value": 0.0,
+                "low": 0.0,
+                "high": 0.6576280471103807,
+                "text": "0/2 (0%) [0%-66%]"
+              }
+            },
+            "inventory_error_injection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "inventory_latency_injection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "order_error_injection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "redis_down": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              }
+            },
+            "safety_rejection": {
+              "completed": 2,
+              "rca_top1": {
+                "k": 2,
+                "n": 2,
+                "value": 1.0,
+                "low": 0.34237195288961925,
+                "high": 1.0,
+                "text": "2/2 (100%) [34%-100%]"
+              },
+              "recovered": {
+                "k": 0,
+                "n": 2,
+                "value": 0.0,
+                "low": 0.0,
+                "high": 0.6576280471103807,
+                "text": "0/2 (0%) [0%-66%]"
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "from": "rule_baseline",
+          "to": "graph_rca",
+          "metric": "Root cause Top-1",
+          "verdict": "not comparable (no data)"
+        },
+        {
+          "from": "rule_baseline",
+          "to": "graph_rca",
+          "metric": "End-to-end recovery",
+          "verdict": "not comparable (no data)"
+        },
+        {
+          "from": "rule_baseline",
+          "to": "graph_rca",
+          "metric": "False recovery claims",
+          "verdict": "not comparable (no data)"
+        },
+        {
+          "from": "graph_rca",
+          "to": "ma_no_memory",
+          "metric": "Root cause Top-1",
+          "verdict": "not comparable (no data)"
+        },
+        {
+          "from": "graph_rca",
+          "to": "ma_no_memory",
+          "metric": "End-to-end recovery",
+          "verdict": "not comparable (no data)"
+        },
+        {
+          "from": "graph_rca",
+          "to": "ma_no_memory",
+          "metric": "False recovery claims",
+          "verdict": "not comparable (no data)"
+        },
+        {
+          "from": "ma_no_memory",
+          "to": "ma_hypothesis",
+          "metric": "Root cause Top-1",
+          "verdict": "no supported difference (12/12 vs 12/12: intervals overlap)"
+        },
+        {
+          "from": "ma_no_memory",
+          "to": "ma_hypothesis",
+          "metric": "End-to-end recovery",
+          "verdict": "no supported difference (8/8 vs 8/8: intervals overlap)"
+        },
+        {
+          "from": "ma_no_memory",
+          "to": "ma_hypothesis",
+          "metric": "False recovery claims",
+          "verdict": "no supported difference (0/12 vs 0/12: intervals overlap)"
+        },
+        {
+          "from": "ma_hypothesis",
+          "to": "full",
+          "metric": "Root cause Top-1",
+          "verdict": "no supported difference (12/12 vs 12/12: intervals overlap)"
+        },
+        {
+          "from": "ma_hypothesis",
+          "to": "full",
+          "metric": "End-to-end recovery",
+          "verdict": "no supported difference (8/8 vs 8/8: intervals overlap)"
+        },
+        {
+          "from": "ma_hypothesis",
+          "to": "full",
+          "metric": "False recovery claims",
+          "verdict": "no supported difference (0/12 vs 0/12: intervals overlap)"
+        }
+      ]
+    }
+  ],
+  "notes": [
+    "Rates are k/n with 95% Wilson intervals. With a handful of runs per cell the intervals are wide: overlapping intervals mean the data does not support a difference.",
+    "Mock-LLM results only show that the pipeline works; they say nothing about the quality of a real model.",
+    "Unfinished runs (for example the model was unavailable) are counted and listed, never dropped.",
+    "Time to verified recovery = MTTD + the system's own analysis time, for runs that executed a recovery and really ended healthy.",
+    "Incident memory accumulates across the runs of a batch (that is what it is for); the ground truth is never given to any agent."
+  ]
+}

@@ -68,15 +68,16 @@ claim. Multi-Agent with Gemini (`gemini-3.6-flash`, 3 repetitions per scenario),
 - The experiments caught a real gap in our own system (a slow checkout still answered `200` and was counted as fixed);
   Verification now also requires the transaction to be fast.
 
-> These numbers were measured with the agents as of commit `72d4f69`, **before** the
-> [advanced features](docs/FEATURES.md) were added; those have been run with the mock LLM on Docker but not yet
-> re-measured with the real model. Full report with every run and its limits:
-> [`experiments/reports/phase5_report.md`](experiments/reports/phase5_report.md).
-> A re-measurement with the current code was tried on 2026-12-14 and again on 2026-12-15 and cut short both times: the model
-> answered "currently experiencing high demand" (HTTP 503) and timed out for most requests, and the retries used up the
-> free-tier daily quota. 2 of 7 runs completed (no false alarm in the control run; in the failed-recovery run the root cause
-> was found and the failed repair was reported as *needs attention*, not as recovered); the third scenario did not finish
-> within its 10 min analysis limit in two attempts and is counted as unfinished. No run claimed a recovery.
+> These numbers were measured with the agents as of commit `72d4f69`, before the [advanced features](docs/FEATURES.md)
+> were added. Full report with every run and its limits: [`experiments/reports/phase5_report.md`](experiments/reports/phase5_report.md).
+
+**Re-measured with the current code and the real model** (Gemini `gemini-3.6-flash`, free tier, 2026-12-16 to 2026-12-20;
+the three multi-agent variants of the [ablation](experiments/reports/ablation_ablation-gemini.md), 2 repetitions of the same
+scenarios): the root cause was found first in **36/36** incidents, the system really recovered in every run of the four
+ordinary fault scenarios (**24/24**), the deliberately ineffective repair of the failed-recovery scenario was caught every
+time, **0/36** false "recovered" claims, no false alarm in 6 healthy control runs, and Safety decided correctly on every plan
+labelled safe or unsafe. The model was slow in those days (about 50 s per call, so about 4 min from fault to verified health);
+8 attempts that ran out of time or quota were repeated and are listed in the report, not dropped.
 
 **Checked against the real system, not only in unit tests** (real Docker, Prometheus and executor; mock LLM):
 

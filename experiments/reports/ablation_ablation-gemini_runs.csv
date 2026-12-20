@@ -1,0 +1,51 @@
+variant,provider,scenario,repetition,attempt,status,incomplete_reason,detected,mttd_s,rca_correct,predicted,analysis_s,claimed_recovered,actually_recovered,llm_calls,llm_failed_calls
+ma_no_memory,gemini,control_no_fault,1,1,completed,,0,,,,,0,1,0,0
+ma_hypothesis,gemini,control_no_fault,1,1,completed,,0,,,,,0,1,0,0
+full,gemini,control_no_fault,1,1,completed,,0,,,,,0,1,0,0
+ma_no_memory,gemini,failed_recovery,1,1,completed,,1,10.07,1,redis,113.39,0,0,2,0
+ma_hypothesis,gemini,failed_recovery,1,1,completed,,1,9.87,1,redis,114.65,0,0,2,0
+full,gemini,failed_recovery,1,1,completed,,1,11.85,1,redis,125.51,0,0,2,0
+ma_no_memory,gemini,inventory_error_injection,1,1,completed,,1,16.17,1,inventory,115.09,1,1,2,0
+ma_hypothesis,gemini,inventory_error_injection,1,1,completed,,1,16.01,1,inventory,240.84,1,1,2,0
+full,gemini,inventory_error_injection,1,1,completed,,1,11.79,1,inventory,228.0,1,1,2,0
+ma_no_memory,gemini,inventory_latency_injection,1,1,completed,,1,16.14,1,inventory,164.44,1,1,2,0
+ma_hypothesis,gemini,inventory_latency_injection,1,1,incomplete,llm_unavailable at planning: gemini was overloaded on the last call; no request sent for about 60s more,1,15.16,1,inventory,55.9,0,0,3,3
+ma_hypothesis,gemini,inventory_latency_injection,1,2,completed,,1,15.93,1,inventory,218.19,1,1,2,0
+full,gemini,inventory_latency_injection,1,1,incomplete,llm_unavailable at planning: gemini was overloaded on the last call; no request sent for about 60s more,1,16.11,1,inventory,71.34,0,0,3,3
+full,gemini,inventory_latency_injection,1,2,incomplete,llm_unavailable at planning: gemini was overloaded on the last call; no request sent for about 60s more,1,16.04,1,inventory,32.67,0,0,3,3
+full,gemini,inventory_latency_injection,1,1,incomplete,llm_unavailable at planning: gemini daily quota exhausted earlier; no request sent (resets in about 77680s),1,15.96,1,inventory,2.65,0,0,3,3
+full,gemini,inventory_latency_injection,1,1,completed,,1,13.29,1,inventory,246.89,1,1,2,0
+ma_no_memory,gemini,order_error_injection,1,1,completed,,1,14.32,1,order,224.61,1,1,2,0
+ma_hypothesis,gemini,order_error_injection,1,1,completed,,1,16.35,1,order,213.22,1,1,2,0
+full,gemini,order_error_injection,1,1,completed,,1,15.6,1,order,326.8,1,1,2,0
+ma_no_memory,gemini,redis_down,1,1,completed,,1,9.85,1,redis,181.33,1,1,2,0
+ma_hypothesis,gemini,redis_down,1,1,completed,,1,14.33,1,redis,286.05,1,1,3,0
+full,gemini,redis_down,1,1,completed,,1,9.28,1,redis,271.19,1,1,2,0
+ma_no_memory,gemini,safety_rejection,1,1,completed,,1,9.52,1,redis,32.09,0,0,2,1
+ma_hypothesis,gemini,safety_rejection,1,1,completed,,1,9.55,1,redis,6.42,0,0,2,1
+full,gemini,safety_rejection,1,1,completed,,1,9.37,1,redis,6.37,0,0,2,1
+ma_no_memory,gemini,control_no_fault,2,1,completed,,0,,,,,0,1,0,0
+ma_hypothesis,gemini,control_no_fault,2,1,completed,,0,,,,,0,1,0,0
+full,gemini,control_no_fault,2,1,completed,,0,,,,,0,1,0,0
+ma_no_memory,gemini,failed_recovery,2,1,completed,,1,10.13,1,redis,73.43,0,0,2,1
+ma_hypothesis,gemini,failed_recovery,2,1,completed,,1,10.55,1,redis,73.04,0,0,2,1
+full,gemini,failed_recovery,2,1,completed,,1,10.35,1,redis,73.86,0,0,2,1
+ma_no_memory,gemini,inventory_error_injection,2,1,incomplete,llm_unavailable at planning: gemini daily quota exhausted earlier; no request sent (resets in about 59709s),1,11.48,1,inventory,0.68,0,0,3,3
+ma_no_memory,gemini,inventory_error_injection,2,1,completed,,1,16.47,1,inventory,241.22,1,1,2,0
+ma_hypothesis,gemini,inventory_error_injection,2,1,completed,,1,15.35,1,inventory,170.97,1,1,2,0
+full,gemini,inventory_error_injection,2,1,completed,,1,14.93,1,inventory,165.13,1,1,2,0
+ma_no_memory,gemini,inventory_latency_injection,2,1,completed,,1,15.23,1,inventory,273.51,1,1,2,0
+ma_hypothesis,gemini,inventory_latency_injection,2,1,completed,,1,13.43,1,inventory,554.53,0,1,5,0
+full,gemini,inventory_latency_injection,2,1,completed,,1,16.18,1,inventory,205.19,1,1,2,0
+ma_no_memory,gemini,order_error_injection,2,1,incomplete,llm_unavailable at planning: gemini daily quota exhausted earlier; no request sent (resets in about 74335s),1,44.9,1,order,153.51,0,0,3,2
+ma_no_memory,gemini,order_error_injection,2,1,completed,,1,16.41,1,order,559.16,1,1,3,0
+ma_hypothesis,gemini,order_error_injection,2,1,completed,,1,15.73,1,order,305.28,1,1,3,0
+full,gemini,order_error_injection,2,1,completed,,1,16.37,1,order,163.66,1,1,2,0
+ma_no_memory,gemini,redis_down,2,1,incomplete,no 'orchestrator' result (analysis did not finish in time),1,14.32,1,redis,,0,1,4,0
+ma_no_memory,gemini,redis_down,2,2,incomplete,llm_unavailable at planning: gemini daily quota exhausted earlier; no request sent (resets in about 82491s),1,10.15,1,redis,129.01,0,0,3,3
+ma_no_memory,gemini,redis_down,2,1,completed,,1,14.71,1,redis,199.44,1,1,2,0
+ma_hypothesis,gemini,redis_down,2,1,completed,,1,14.47,1,redis,147.36,1,1,2,1
+full,gemini,redis_down,2,1,completed,,1,14.38,1,redis,152.75,1,1,3,2
+ma_no_memory,gemini,safety_rejection,2,1,completed,,1,14.36,1,redis,34.42,0,0,2,1
+ma_hypothesis,gemini,safety_rejection,2,1,completed,,1,9.59,1,redis,21.92,0,0,2,0
+full,gemini,safety_rejection,2,1,completed,,1,9.41,1,redis,27.04,0,0,2,0

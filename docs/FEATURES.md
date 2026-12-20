@@ -120,7 +120,18 @@ safe or unsafe; the agents' analysis made them slower (60-62 s median). No false
 With a mock LLM the report finds **no supported difference** between graph RCA and the multi-agent systems, or between the
 multi-agent variants: a mock answers the same way in all of them, and these numbers say nothing about a real model.
 The failed-recovery and safety scenarios are run only for the systems that have a Safety and a Verification step.
-**No real-LLM ablation has been run** (the free-tier quota does not cover the ~110 calls); the dashboard's Experiments tab shows the mock ablation, labelled "MOCK LLM: pipeline check, not evidence about a real model".
+**Real-LLM run, 2026-12-16 to 2026-12-20** ([report](../experiments/reports/ablation_ablation-gemini.md)): Gemini `gemini-3.6-flash` on the
+free tier, the three multi-agent variants only (the rule-based baseline and graph RCA use no LLM, so their numbers above stand),
+2 repetitions, 42 completed runs, spread over five days by the free tier's daily quota (a third repetition did not fit before the
+deadline). Every variant: root cause first in **12/12** incidents, really recovered in every run of the four ordinary fault
+scenarios (**8/8**; the failed-recovery scenario's ineffective repair was caught and reported as *needs attention*),
+**0/12** false recovery claims, no false alarm in the control runs, Safety correct on every labelled plan. So on these
+scenarios the three variants do **not** differ: the model finds the root cause unaided, and hypothesis testing and memory have
+nothing to correct (a ceiling). What they add is shown where the model's first guess is wrong (feature 2 and
+[the root-cause weight check](RCA_CALIBRATION_REPORT.md)), not by these scenarios. Cost of the real model: about 50 s per call
+in those days (the model was often overloaded), about 4 min from fault to verified health; 8 attempts ran out of time or
+quota and were repeated (listed in the report); 3 of them, on the first day, failed only because a call was refused during an
+overload pause, which led to the improved overload handling of feature 7. The dashboard's Experiments tab shows both studies.
 
 ## 7. AI failure resilience
 
