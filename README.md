@@ -240,40 +240,33 @@ sequenceDiagram
 ## 🏗️ Architecture
 
 ```mermaid
-flowchart LR
-    UI["🖥️ Dashboard<br/>React + TypeScript"]
-    YAML[["📄 systems/*.yaml<br/>services · dependencies<br/>thresholds · policies"]]
+flowchart TB
+    UI["🖥️ Dashboard · React + TypeScript"]
+    YAML[["📄 systems/*.yaml · services, dependencies, thresholds, policies"]]
 
-    subgraph FP["⚙️ FaultProof AI backend (FastAPI)"]
-        direction TB
-        MON["Monitoring"]
-        ORC{{"Orchestrator<br/>LangGraph"}}
-        DIA["Diagnosis"] --> PLA["Planning"] --> SAF["Safety<br/>rules only"] --> REC["Recovery"] --> VER["Verification"]
-        MON --> ORC --> DIA
-        DB[("SQLite<br/>incidents · decisions<br/>memory · checkpoints")]
+    subgraph FP["⚙️ FaultProof AI backend · FastAPI + LangGraph"]
+        direction LR
+        MON["Monitoring"] --> DIA["Diagnosis"] --> PLA["Planning<br/>+ simulator"] --> SAF["Safety<br/>rules only"] --> REC["Recovery"] --> VER["Verification"]
     end
 
-    GEM["🤖 Gemini<br/>(mock for tests)"]
-    EXE["🔒 recovery-executor<br/>only component with Docker access"]
+    GEM["🤖 Gemini · mock for tests"]
+    DB[("🗄️ SQLite · incidents, decisions,<br/>memory, checkpoints")]
+    EXE["🔒 recovery-executor<br/>the only component with Docker access"]
+    OBS[("📈 Prometheus · 🔎 Jaeger")]
 
-    subgraph SYS["🐳 Monitored systems (Docker)"]
+    subgraph SYS["🐳 Monitored systems · Docker"]
+        direction LR
         GW[gateway] --> ORD[order] --> INV[inventory] --> RD[(redis)]
     end
 
-    PROM[("📈 Prometheus")]
-    JAE[("🔎 Jaeger")]
-
     UI -- REST --> FP
     YAML --> FP
-    YAML --> EXE
-    DIA <--> GEM
-    PLA <--> GEM
+    FP <--> GEM
     FP --> DB
-    SYS -- metrics --> PROM --> MON
-    SYS -- traces --> JAE --> DIA
-    REC -- "signed grant" --> EXE
+    SYS -- "metrics · traces" --> OBS --> FP
+    FP -- "signed, single-use grant" --> EXE
     EXE -- "restart · rollback" --> SYS
-    VER -- "real transaction" --> SYS
+    FP -. "real transaction" .-> SYS
 ```
 
 Details, the shared `IncidentState` and the full safety design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
