@@ -56,7 +56,9 @@ class DockerFaultDriver:
     # --- docker ---
     @staticmethod
     def _docker(*args: str) -> None:
-        proc = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=60)
+        # stdin closed: a docker CLI that sees an interactive console may run Docker Desktop's CLI hooks after the command and
+        # wait for them (seen when the backend was started from a hidden PowerShell window: `docker stop` never returned)
+        proc = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         if proc.returncode != 0:
             raise DriverError(f"docker {args[0]} failed: {proc.stderr.strip()[:200]}")
 
@@ -142,7 +144,7 @@ class DockerFaultDriver:
             if fault.type in LEAK_FAULTS:
                 return self._leaked(fault)
             if fault.type == "stop_container":
-                proc = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", fault.container or ""], capture_output=True, text=True, timeout=20)
+                proc = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", fault.container or ""], capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
                 return None if proc.returncode != 0 else proc.stdout.strip() != "true"
             if fault.type == "chaos":
                 state = httpx.get(f"{fault.service_url}/chaos", timeout=5.0).json()

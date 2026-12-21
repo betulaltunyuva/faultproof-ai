@@ -306,3 +306,23 @@ def test_the_deploy_of_an_independent_cause_stays_in_its_evidence_when_logs_pile
     found = analyze_faults(COMMERCE, incident, [*logs, change], {"order"}, [])  # type: ignore[arg-type]
     order = next(f for f in found.faults if f.root_cause == "order")
     assert order.evidence_ids[0] == "change:order:deploy" and len(order.evidence_ids) <= MAX_EVIDENCE_PER_FAULT
+
+
+def test_docker_commands_run_with_stdin_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Started from a hidden PowerShell window (scripts/start_demo.ps1) the backend's `docker stop` never returned: a docker
+    CLI that sees an interactive console may wait for Docker Desktop's CLI hooks. Every docker call gets a closed stdin."""
+    import subprocess
+
+    from app.experiments import stack
+
+    calls: list[dict[str, Any]] = []
+
+    def fake_run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess:
+        calls.append({"args": args, **kwargs})
+        return subprocess.CompletedProcess(args, 0, stdout="true\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    DockerFaultDriver._docker("stop", "demo-redis")
+    stack.docker("ps")
+    assert [c["args"][:2] for c in calls] == [["docker", "stop"], ["docker", "ps"]]
+    assert all(c.get("stdin") is subprocess.DEVNULL for c in calls)

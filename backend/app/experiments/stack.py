@@ -26,7 +26,7 @@ def now_iso() -> str:
 
 
 def docker(*args: str, check: bool = True) -> str:
-    proc = subprocess.run(["docker", *args], capture_output=True, text=True)
+    proc = subprocess.run(["docker", *args], capture_output=True, text=True, stdin=subprocess.DEVNULL)  # see chaos/driver.py
     if check and proc.returncode != 0:
         raise RuntimeError(f"docker {' '.join(args)} failed: {proc.stderr.strip()}")
     return proc.stdout.strip()

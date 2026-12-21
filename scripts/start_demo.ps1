@@ -41,13 +41,28 @@ function Wait-Url([string]$Url, [int]$Seconds, [string]$What) {
     throw "$What did not answer at $Url within $Seconds s (logs: $Logs)"
 }
 
+# A line of .demo\pids.txt: "<pid> <start time> <name>". The start time tells our process apart from an unrelated one that got
+# the same pid after a reboot or a crash, so a stale file never makes -Stop kill somebody else's program.
+function Get-DemoProcesses {
+    if (-not (Test-Path $PidFile)) { return @() }
+    foreach ($line in Get-Content $PidFile) {
+        $parts = $line -split ' ', 3
+        if ($parts.Count -lt 3) { continue }
+        $proc = Get-Process -Id ([int]$parts[0]) -ErrorAction SilentlyContinue
+        $alive = $null -ne $proc -and $proc.StartTime.ToFileTimeUtc().ToString() -eq $parts[1]
+        [pscustomobject]@{ Id = [int]$parts[0]; Name = $parts[2]; Alive = $alive }
+    }
+}
+
 function Stop-Demo {
     if (-not (Test-Path $PidFile)) { Say 'nothing to stop (no .demo\pids.txt)'; return }
-    foreach ($line in Get-Content $PidFile) {
-        $parts = $line -split ' ', 2
-        if ($parts.Count -lt 2) { continue }
-        $null = & taskkill.exe /PID $parts[0] /T /F 2>&1   # the whole tree (npm starts node, uvicorn may start workers)
-        Say "stopped $($parts[1]) (pid $($parts[0]))"
+    foreach ($p in Get-DemoProcesses) {
+        if ($p.Alive) {
+            $null = & taskkill.exe /PID $p.Id /T /F 2>&1   # the whole tree (npm starts node, uvicorn may start workers)
+            Say "stopped $($p.Name) (pid $($p.Id))"
+        } else {
+            Say "$($p.Name) was not running any more"
+        }
     }
     Remove-Item $PidFile -Force
     Say 'Docker containers keep running; stop them with: docker compose -f compose.yaml -f compose.chaos.yaml -f compose.fileproc.yaml stop'
@@ -58,7 +73,7 @@ function Start-Part([string]$Name, [string]$Exe, [string[]]$Arguments) {
     $err = Join-Path $Logs "$Name.err.log"
     $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -WorkingDirectory $Root -WindowStyle Hidden `
         -RedirectStandardOutput $out -RedirectStandardError $err -PassThru
-    Add-Content -Path $PidFile -Value "$($p.Id) $Name"
+    Add-Content -Path $PidFile -Value "$($p.Id) $($p.StartTime.ToFileTimeUtc()) $Name"
     Say "started $Name (pid $($p.Id), log .demo\logs\$Name.log)"
 }
 
@@ -80,7 +95,11 @@ if ($Stop) { Stop-Demo; return }
 
 New-Item -ItemType Directory -Force -Path $Logs | Out-Null
 if (Test-Path $PidFile) {
-    throw 'The demo seems to be running already (.demo\pids.txt exists). Stop it first: scripts\start_demo.ps1 -Stop'
+    if (@(Get-DemoProcesses | Where-Object { $_.Alive }).Count -gt 0) {
+        throw 'The demo is running already. Stop it first: scripts\start_demo.ps1 -Stop'
+    }
+    Remove-Item $PidFile -Force   # left over from a reboot or a crash: none of its processes runs any more
+    Say 'removed a stale .demo\pids.txt (its processes no longer run)'
 }
 foreach ($port in 8000, 8200, 5173) {
     if (Test-Url "http://127.0.0.1:$port/") { throw "Port $port is already in use. Stop whatever runs there first." }

@@ -96,7 +96,7 @@ class DockerComposeRuntime:
 
     async def _run(self, *args: str, env: dict[str, str] | None = None, timeout: float | None = None) -> str:
         proc = await asyncio.create_subprocess_exec(
-            "docker", *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env={**os.environ, **(env or {})}
+            "docker", *args, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env={**os.environ, **(env or {})}
         )
         try:
             out, _ = await asyncio.wait_for(proc.communicate(), timeout or self._timeout)
