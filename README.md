@@ -71,7 +71,7 @@ repair of the failed-recovery scenario was caught every time, no false alarm in 
 on every plan labelled safe or unsafe. The model was slow in those days (about 50 s per call, about 4 min from fault to verified
 health); 8 attempts that ran out of time or quota were repeated and are listed in the report, not dropped.</sub>
 
-The first measurement with Gemini (before the advanced features, commit `72d4f69`), with 95 % Wilson intervals:
+The first measurement with Gemini (before the advanced features, commit `bd680db`), with 95 % Wilson intervals:
 
 | Metric | Multi-Agent | Baseline |
 |---|---|---|
