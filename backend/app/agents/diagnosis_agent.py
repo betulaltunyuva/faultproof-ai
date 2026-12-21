@@ -481,7 +481,10 @@ class DiagnosisAgent:
         if top is None:
             return notes
         cited = {i for c in run.result.candidates if c.service == top for i in c.evidence_ids}
-        leaked = [e for e in run.evidence if e.service == top and e.id in cited and (e.kind == "container" or ":resource:" in e.id)]
+        # only an exhausted resource: an OOM kill or a saturated pool / memory. A container that was stopped or crashed for another
+        # reason ("not_running", "missing") ran out of nothing; calling it a leak would be a false warning.
+        leaked = [e for e in run.evidence if e.service == top and e.id in cited
+                  and ((e.kind == "container" and e.id.endswith(":oom_killed")) or ":resource:" in e.id)]
         if leaked:
             notes.append(
                 f"Recurrence risk: '{top}' ran out of a resource it holds itself ({leaked[0].id}). A restart returns the resource but not the cause: if a defect in its code leaked it, "

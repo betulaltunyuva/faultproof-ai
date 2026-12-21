@@ -507,3 +507,18 @@ async def test_a_rollback_of_the_configuration_does_not_return_leaked_connection
     assert actions[0] == ("rollback_config", "executed")  # the configuration reset was carried out ...
     assert [v.output.get("verified") for v in rig.decisions("verification")] == [False, True]  # ... and verification did NOT pass: the connections were still held
     assert actions[-1] == ("restart", "executed") and rig.docker.restarted == ["fake-worker"]  # the retry switched to the restart, which returned them
+
+
+def test_a_stopped_container_is_not_called_a_resource_leak_but_an_oom_kill_is() -> None:
+    """Seen in the demo: Redis stopped, and the incident story warned that redis 'ran out of a resource it holds itself'."""
+    from types import SimpleNamespace
+
+    from app.agents.diagnosis_agent import DiagnosisAgent
+
+    def notes(evidence_id: str) -> list[str]:
+        run = SimpleNamespace(result=SimpleNamespace(candidates=[SimpleNamespace(service="redis", evidence_ids=[evidence_id])]),
+                              evidence=[SimpleNamespace(id=evidence_id, kind="container", service="redis")])
+        return DiagnosisAgent._recurrence_notes(SimpleNamespace(last_matches=[]), run)  # type: ignore[arg-type]
+
+    assert notes("container:redis:not_running") == [] and notes("container:redis:missing") == []
+    assert any("Recurrence risk" in n for n in notes("container:redis:oom_killed"))

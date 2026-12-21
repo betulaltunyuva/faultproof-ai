@@ -169,7 +169,8 @@ class GeminiProvider(LLMProvider):
             self.counters["overload_waits"] += 1
             log.warning("gemini was overloaded on the last call; waiting %.0fs before the next request", pause)
             await self._sleep(pause)
-            pause = self.overload_remaining_s()
+            # the pause is over: a timer that wakes a few milliseconds early must not refuse the request it waited for
+            self._overload_until, pause = None, None
         if pause is not None:
             self.counters["overload_blocked"] += 1
             err = LLMUnavailable(f"gemini was overloaded on the last call; no request sent for about {pause:.0f}s more")

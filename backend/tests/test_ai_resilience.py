@@ -413,3 +413,19 @@ async def test_a_call_during_a_short_overload_pause_waits_it_out_instead_of_fail
     with pytest.raises(LLMUnavailable, match="no request sent"):
         await gemini.complete("t", "i", {})  # a long pause is not waited for
     assert len(seen) == 2
+
+
+async def test_a_wait_that_ends_a_moment_early_still_sends_the_request() -> None:
+    """Seen live on 2026-12-21: after waiting out the pause, 'no request sent for about 0s more' refused the call."""
+    clock = Clock()
+
+    async def early_sleep(seconds: float) -> None:  # a timer that wakes 50 ms early
+        clock.sleeps.append(seconds)
+        clock.now += seconds - 0.05
+
+    gemini, seen, _ = provider([error_reply(503), gemini_reply()], clock=clock, max_overload_retries=0)
+    gemini._sleep = early_sleep
+    with pytest.raises(LLMUnavailable):
+        await gemini.complete("diagnosis", "i", {})
+    assert await gemini.complete("planning", "i", {}) == GOOD
+    assert len(seen) == 2
