@@ -109,7 +109,7 @@ without memory, with hypothesis verification, and the full system, with k/n, 95%
 calls/latency/estimated cost, unfinished-run rate and failed calls, in separate sections for mock and real LLM. The report states for each
 step whether the data supports a difference. Phase 5 results are never touched. See [`experiments/README.md`](../experiments/README.md).
 **Mock-LLM run, 2026-12-12 and 2026-12-14** ([report](../experiments/reports/ablation_ablation-mock.md)): 3 repetitions, 93 runs, all
-completed (the first repetition on 2026-12-12, the second and third on 2026-12-14 with the code of `e45034d`; two runs of the first
+completed (the first repetition on 2026-12-12, the second and third on 2026-12-14 with the code of `5521b75`; two runs of the first
 repetition were started again because an alarm opened during warm-up, before any fault). The rule-based baseline detected all 12
 faults but restarted the wrong service in 9 of 12 (root cause 3/12, 25 %), the system stayed broken in 9 of 12 and it **declared
 success 9 times out of 12**. Graph-based RCA found the root cause 12/12, really recovered 12/12 with no false claim, in 14.6 s median

@@ -374,7 +374,7 @@
   "runs": [
    {
     "rep": 1,
-    "label": "before the demand-drop rule (code of 5ca63bb)",
+    "label": "before the demand-drop rule (code of a55bbd2)",
     "minutes": 20.0,
     "incidents": 0,
     "warnings": [

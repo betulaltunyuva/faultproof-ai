@@ -51,7 +51,7 @@ How to read the levels: the static thresholds are 1000 ms (latency) and 20 % (er
 
 | Run | Note | Minutes | Warnings | Incidents |
 |---|---|---|---|---|
-| 1 | before the demand-drop rule (code of 5ca63bb) | 20 | 3: order:throughput (throughput_drop, 913 s after the start); inventory:throughput (throughput_drop, 907 s after the start); gateway:throughput (throughput_drop, 907 s after the start) | 0 |
+| 1 | before the demand-drop rule (code of a55bbd2) | 20 | 3: order:throughput (throughput_drop, 913 s after the start); inventory:throughput (throughput_drop, 907 s after the start); gateway:throughput (throughput_drop, 907 s after the start) | 0 |
 | 2 | after the demand-drop rule | 20 | 1: order:cpu (cpu_growth, 500 s after the start) | 0 |
 
 ## 4. What the predictive layer itself concluded about its warnings
