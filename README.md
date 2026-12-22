@@ -90,7 +90,7 @@ agents found Redis and fixed it in every run. Full report: [`experiments/reports
 |---|---|
 | 🧪 [Acceptance suite](docs/ACCEPTANCE_REPORT.md): every Chaos Lab scenario, plus crash cases (backend killed mid-run, executor killed mid-action, locked database) | **41 / 41**; the first full run found 4 real bugs, all fixed |
 | 🎯 [Root-cause weights](docs/RCA_CALIBRATION_REPORT.md) against 25 incidents with a known root cause | hand-set weights **24 / 25**; weights fitted to the data only 19 / 25 on held-out scenarios, so the hand-set ones stay |
-| 🔮 [Predictive early warnings](docs/PREDICTIVE_VALIDATION_REPORT.md) on gradual faults | a warning **before** the incident in **9 / 9** runs (memory leak: 32–40 s ahead); a false alarm found on healthy traffic was fixed |
+| 🔮 [Predictive early warnings](docs/PREDICTIVE_VALIDATION_REPORT.md) on gradual faults | a warning **before** the incident in **9 / 12** runs: every memory leak (32–40 s ahead), error and latency ramp, but none of the 3 worker slowdowns, where the learned anomaly detection opened the incident first; a false alarm found on healthy traffic was fixed |
 | 📈 [Learned anomaly detection](docs/ANOMALY_SOAK_REPORT.md) | found **5 / 5** injected faults against 2 / 5 for the thresholds; no false alarm in 2.7 h of healthy traffic |
 | 🧬 [Ablation](experiments/reports/ablation_ablation-mock.md): which component adds what (93 runs) | graph RCA over the rule baseline is a supported gain (root cause 3/12 → 12/12, false claims 9/12 → 0/12) |
 | ⏱️ [Recovery time](docs/MTTR_REPORT.md) profiled per stage | median MTTR 72.7 s → 63.5 s (−13 %) with the same actions and 12/12 recoveries |

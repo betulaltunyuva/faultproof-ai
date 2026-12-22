@@ -10,5 +10,5 @@
 | 9 | Advanced Root Cause Reasoning | **DONE** – `docs/ADVANCED_ROOT_CAUSE_REASONING_REPORT.md` (Phase 0: recovery-state reconciliation fixed) |
 | – | Final regression + `docs/ADVANCED_FEATURES_FINAL_REPORT.md` | **DONE** |
 
-Rules: no commit/push (CLAUDE.md); no final benchmarks; no real Gemini experiments; mock and real-Docker results reported separately.
+Rules: no commit/push; no final benchmarks; no real Gemini experiments; mock and real-Docker results reported separately.
 Test command: `backend\.venv\Scripts\python.exe -m pytest backend/tests` (≈3-4 min). Frontend: `cd frontend; npm run build`.
